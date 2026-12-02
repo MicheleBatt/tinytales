@@ -1,23 +1,39 @@
 open_day:
+  organization: creola
+  user: michele
   title: Open Day di novembre
   body: Vieni a conoscerci sabato 21 novembre!
   status: published
   publish_at: 2026-10-26 10:51:00 +0100
 
 promemoria:
+  organization: creola
+  user: michele
   title: Promemoria Open Day
   body: Mancano pochi giorni all'Open Day!
   status: scheduled
   publish_at: 2026-11-18 20:30:00 +0100
 
 mensa:
+  organization: creola
+  user: michele
   title: La nostra mensa
   body: Cosa si mangia alla nostra scuola?
   status: draft
   publish_at: 2026-11-12 20:30:00 +0100
 
 festa_di_natale:
+  organization: creola
+  user: michele
   title: Festa di Natale
   body: Sta arrivando la festa di Natale!
   status: draft
   notes: Manca la data della festa.
+
+recita_san_michele:
+  organization: san_michele
+  user: michele
+  title: Recita di fine anno alla San Michele
+  body: Vi aspettiamo alla recita!
+  status: published
+  publish_at: 2026-11-05 20:30:00 +0100

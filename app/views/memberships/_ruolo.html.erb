@@ -1,0 +1,13 @@
+<fieldset class="campo">
+  <legend>Ruolo</legend>
+  <div class="scelte scelte-ruolo">
+    <% Membership::ROLES.each do |role, label| %>
+      <label class="scelta">
+        <%= f.radio_button :role, role, checked: membership.role == role %>
+        <span><strong><%= label %></strong> ·
+          <%= role == "editor" ? "crea e modifica i contenuti (post, musicoteca, Claude) e gestisce i membri" :
+                                 "vede tutti i contenuti, ma non crea né modifica niente" %></span>
+      </label>
+    <% end %>
+  </div>
+</fieldset>

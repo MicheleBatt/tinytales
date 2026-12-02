@@ -19,5 +19,12 @@ module ActiveSupport
   end
 end
 
+# L'app è riservata: nei test d'integrazione si entra già come Michele (i test sull'accesso escono prima).
+class ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  setup { sign_in users(:michele) }
+end
+
 # I file caricati durante i test (Active Storage del test, in tmp/storage) non servono dopo: via a fine esecuzione.
 Minitest.after_run { FileUtils.rm_rf(Dir.glob(Rails.root.join("tmp/storage/*"))) }

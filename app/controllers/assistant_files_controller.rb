@@ -2,10 +2,12 @@
 # e da aggiungere al form con «Applica». Si trovano per nome dentro la conversazione:
 # durante una risposta stanno ancora nella cartella di lavoro, dopo sono in Active Storage.
 class AssistantFilesController < ApplicationController
+  include OrganizationScoped
+
   ALLOWED = /\.(jpe?g|png|gif|webp|heic|heif|mp4|mov|m4v|webm|txt|md|csv|pdf)\z/i
 
   def show
-    conversation = AssistantConversation.find_by(token: params[:token])
+    conversation = @organization.assistant_conversations.find_by(token: params[:token])
     return head(:not_found) unless conversation && params[:name].to_s.match?(ALLOWED)
 
     if (path = conversation.outbox_file(params[:name]))

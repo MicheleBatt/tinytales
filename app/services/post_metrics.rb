@@ -57,7 +57,11 @@ class PostMetrics
     0
   end
 
-  def brake(page, result)
+  def brake(page, result) = self.class.brake(page, result, now: @now)
+
+  # Il freno: vicino ai limiti di chiamate del social, o se ha risposto «troppe chiamate», per un po' la pagina
+  # non si interroga più (anche per le statistiche della pagina, PageMetrics).
+  def self.brake(page, result, now:)
     regain = (result.usage&.regain_minutes || 0).minutes
     pause = if result.rate_limited
               [ regain, PAUSE_AT_LIMIT ].max
@@ -66,8 +70,8 @@ class PostMetrics
             end
     return unless pause
 
-    page.update_column(:metrics_paused_until, @now + pause)
+    page.update_column(:metrics_paused_until, now + pause)
     Rails.logger.warn("[statistiche #{page.platform_label}] vicino ai limiti di Meta " \
-                      "(uso #{result.usage&.percent || '?'}%): letture sospese fino a #{I18n.l(@now + pause, format: :short)}")
+                      "(uso #{result.usage&.percent || '?'}%): letture sospese fino a #{I18n.l(now + pause, format: :short)}")
   end
 end

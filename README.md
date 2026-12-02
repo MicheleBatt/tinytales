@@ -24,6 +24,38 @@ bin/rails db:prepare   # crea il database PostgreSQL e la pagina Facebook
 che fa fallire alcuni comandi di Rails, come `active_storage:install`, con «Invalid DATABASE provided».
 In quel caso: `env -u DATABASE bin/rails …`.
 
+## Utenti e accesso
+
+L'app è riservata: si entra da http://localhost:4500/accesso/entra con email e password (gemma Devise).
+Non ci si registra dal sito e la password non si recupera per email: gli utenti li gestiscono gli amministratori
+nell'area «Utenti» (menu con il proprio nome, in alto a destra: dati, password e organizzazioni), oppure da terminale:
+
+```bash
+env -u DATABASE bin/rails users:create                    # nuovo utente: chiede nome, cognome, email e password
+env -u DATABASE bin/rails users:password EMAIL=<email>    # cambia email (facoltativo) e password di un utente
+env -u DATABASE bin/rails users:list                      # elenco degli utenti, con ruolo e organizzazioni
+env -u DATABASE bin/rails users:admin EMAIL=<email>       # rende amministratore (TOGLI=1 per togliere il ruolo)
+```
+
+**Chi può fare cosa** (permessi con la gemma cancancan, tutti in `app/models/ability.rb`):
+- **amministratore** (`users.role = "admin"`): massimi privilegi, su tutte le risorse, anche delle organizzazioni di cui
+  non è membro. Solo lui vede l'elenco di tutte le organizzazioni e l'area «Utenti», crea ed elimina le organizzazioni
+  e gestisce gli utenti;
+- **editor** di un'organizzazione: lettura e scrittura su quell'organizzazione. Ne modifica le impostazioni (dati,
+  contesto, pagine social, analisi del contesto), ne crea, modifica e cancella post e brani (anche con Claude),
+  ne aggiunge e toglie i membri e ne cambia i ruoli (tranne il proprio);
+- **ospite** di un'organizzazione: solo lettura. Vede post, musicoteca, report PDF, informazioni e membri.
+
+Chi non è amministratore non vede niente delle organizzazioni a cui non appartiene, nemmeno che esistono:
+quelle pagine, come l'elenco di tutte le organizzazioni e l'area «Utenti», per lui rispondono «pagina non trovata».
+
+Si entra solo da amministratore o da membro di almeno un'organizzazione: un utente appena creato entra quando
+qualcuno lo aggiunge ai membri (nell'area «Utenti», o dalla scheda dell'organizzazione, «Aggiungi un membro»). Dopo l'accesso si arriva ai post della prima organizzazione di cui si fa parte,
+o all'elenco delle organizzazioni.
+
+La password (almeno 10 caratteri) non compare mentre la scrivi e nel database è salvata solo cifrata.
+Ogni post ricorda l'utente che l'ha creato, anche quando l'ha preparato Claude: è chi l'ha creato o approvato nell'app.
+
 ## Dati
 
 Database PostgreSQL `tinytales_development`, sul server locale con l'utente di sistema.
@@ -113,9 +145,13 @@ un ruolo sull'app. Basta l'accesso standard, senza revisione di Meta, perché se
 4. Nel terminale:
    ```bash
    cd ~/Progetti/tinytales
-   env -u DATABASE bin/rails social:facebook:connect   # chiede ID app, chiave segreta e token (questi due non compaiono a schermo)
-   env -u DATABASE bin/rails social:facebook:check     # verifica: deve stampare il nome della pagina
+   env -u DATABASE bin/rails social:facebook:connect ORGANIZZAZIONE=1   # chiede ID app, chiave segreta e token (questi due non compaiono a schermo)
+   env -u DATABASE bin/rails social:facebook:check ORGANIZZAZIONE=1     # verifica: deve stampare il nome della pagina
    ```
+   `ORGANIZZAZIONE` è l'id o il nome dell'organizzazione di cui collegare la pagina; finché nell'app ce n'è una sola
+   si può omettere. Ogni organizzazione ha la sua pagina Facebook, con il suo token. Il comando collega una pagina
+   già registrata: prima, in **Organizzazioni → Modifica**, compila nome e indirizzo della pagina e salva (anche senza
+   abilitarla). Dallo stesso form una pagina si abilita o disabilita: disabilitandola se ne cancella il token.
 
 L'app salva solo il token della pagina, **cifrato** nel database (le chiavi sono nelle credenziali di Rails,
 protette da `config/master.key`, che non va mai condiviso né messo in git). ID app e chiave segreta non vengono salvati.

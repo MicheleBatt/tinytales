@@ -1,0 +1,23 @@
+<%# La pagina d'accesso (Devise): email e password, con «Ricordami». Niente registrazione né recupero password:
+    gli utenti e le password si gestiscono da terminale (bin/rails users:create, users:password). %>
+<% content_for :title, "Entra · TinyTales" %>
+
+<div class="accesso">
+  <h1 class="pagina-titolo">Entra in TinyTales</h1>
+  <p class="pagina-sotto">Le pagine social delle organizzazioni, i loro post e Claude.</p>
+
+  <%= form_for resource, as: resource_name, url: session_path(resource_name), html: { class: "modulo riquadro accesso-modulo" } do |f| %>
+    <div class="campo">
+      <%= f.label :email, "Email" %>
+      <%= f.email_field :email, autofocus: true, autocomplete: "username", required: true %>
+    </div>
+    <%= render "shared/campo_password", f:, field: :password, label: "Password", autocomplete: "current-password", required: true %>
+    <% if devise_mapping.rememberable? %>
+      <label class="scelta"><%= f.check_box :remember_me %><span>Ricordami su questo computer</span></label>
+    <% end %>
+    <div class="barra-azioni">
+      <%= f.submit "Entra", class: "bottone bottone-principale" %>
+    </div>
+  <% end %>
+  <p class="aiuto">Password dimenticata? Si cambia da terminale: <code>bin/rails users:password EMAIL=…</code></p>
+</div>

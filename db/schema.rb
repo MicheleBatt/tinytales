@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -45,9 +45,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_150000) do
   create_table "assistant_conversations", force: :cascade do |t|
     t.string "claude_session_id"
     t.datetime "created_at", null: false
+    t.bigint "organization_id", null: false
     t.bigint "post_id"
     t.string "token", null: false
     t.datetime "updated_at", null: false
+    t.index ["organization_id"], name: "index_assistant_conversations_on_organization_id"
     t.index ["post_id"], name: "index_assistant_conversations_on_post_id", unique: true
     t.index ["token"], name: "index_assistant_conversations_on_token", unique: true
   end
@@ -63,6 +65,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_150000) do
     t.check_constraint "role::text = ANY (ARRAY['user'::character varying, 'assistant'::character varying]::text[])", name: "assistant_messages_role_valid"
   end
 
+  create_table "memberships", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "organization_id", null: false
+    t.string "role", default: "guest", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["organization_id", "user_id"], name: "index_memberships_on_organization_id_and_user_id", unique: true
+    t.index ["organization_id"], name: "index_memberships_on_organization_id"
+    t.index ["user_id"], name: "index_memberships_on_user_id"
+    t.check_constraint "role::text = ANY (ARRAY['guest'::character varying, 'editor'::character varying]::text[])", name: "memberships_role_check"
+  end
+
   create_table "music_tracks", force: :cascade do |t|
     t.string "author"
     t.datetime "created_at", null: false
@@ -72,6 +86,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_150000) do
     t.string "license", null: false
     t.string "moods", default: [], null: false, array: true
     t.text "notes"
+    t.bigint "organization_id", null: false
     t.string "source_tags"
     t.string "source_url", null: false
     t.string "suitable_for"
@@ -79,7 +94,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_150000) do
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.boolean "vocals", default: false, null: false
+    t.index ["organization_id"], name: "index_music_tracks_on_organization_id"
     t.index ["title"], name: "index_music_tracks_on_title"
+  end
+
+  create_table "organizations", force: :cascade do |t|
+    t.text "assistant_instructions"
+    t.text "communication_profile"
+    t.string "context_url"
+    t.datetime "created_at", null: false
+    t.boolean "deleted", default: false, null: false
+    t.string "description"
+    t.string "email"
+    t.string "name", null: false
+    t.string "phone"
+    t.datetime "profile_analyzed_at"
+    t.text "report_preface"
+    t.datetime "updated_at", null: false
+    t.index "lower((name)::text)", name: "index_organizations_on_lower_name", unique: true
   end
 
   create_table "posts", force: :cascade do |t|
@@ -87,12 +119,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_150000) do
     t.datetime "created_at", null: false
     t.bigint "media_order", default: [], null: false, array: true
     t.text "notes"
+    t.bigint "organization_id", null: false
     t.datetime "publish_at"
     t.string "status", default: "draft", null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["organization_id"], name: "index_posts_on_organization_id"
     t.index ["publish_at"], name: "index_posts_on_publish_at"
     t.index ["status"], name: "index_posts_on_status"
+    t.index ["user_id"], name: "index_posts_on_user_id"
     t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'scheduled'::character varying, 'published'::character varying]::text[])", name: "posts_status_valid"
   end
 
@@ -129,23 +165,63 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_150000) do
     t.index ["social_page_id"], name: "index_publications_on_social_page_id"
   end
 
+  create_table "social_page_metrics", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "engagements"
+    t.integer "followers"
+    t.date "measured_on", null: false
+    t.integer "page_visits"
+    t.integer "reach"
+    t.integer "reach_week"
+    t.bigint "social_page_id", null: false
+    t.datetime "updated_at", null: false
+    t.integer "views"
+    t.index ["social_page_id", "measured_on"], name: "index_social_page_metrics_on_social_page_id_and_measured_on", unique: true
+    t.index ["social_page_id"], name: "index_social_page_metrics_on_social_page_id"
+  end
+
   create_table "social_pages", force: :cascade do |t|
     t.text "access_token"
     t.datetime "created_at", null: false
     t.string "external_id"
     t.datetime "metrics_paused_until"
     t.string "name", null: false
+    t.bigint "organization_id", null: false
+    t.datetime "page_metrics_read_at"
     t.string "platform", null: false
     t.datetime "updated_at", null: false
     t.string "url", null: false
+    t.index ["organization_id", "platform"], name: "index_social_pages_on_organization_id_and_platform", unique: true
+    t.index ["organization_id"], name: "index_social_pages_on_organization_id"
     t.index ["url"], name: "index_social_pages_on_url", unique: true
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "email", default: "", null: false
+    t.string "encrypted_password", default: "", null: false
+    t.string "first_name", null: false
+    t.string "last_name", null: false
+    t.datetime "remember_created_at"
+    t.string "role"
+    t.datetime "updated_at", null: false
+    t.index ["email"], name: "index_users_on_email", unique: true
+    t.check_constraint "role IS NULL OR role::text = 'admin'::text", name: "users_role_check"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "assistant_conversations", "organizations"
   add_foreign_key "assistant_conversations", "posts", on_delete: :cascade
   add_foreign_key "assistant_messages", "assistant_conversations", on_delete: :cascade
+  add_foreign_key "memberships", "organizations"
+  add_foreign_key "memberships", "users", on_delete: :cascade
+  add_foreign_key "music_tracks", "organizations"
+  add_foreign_key "posts", "organizations"
+  add_foreign_key "posts", "users"
   add_foreign_key "publication_metrics", "publications", on_delete: :cascade
   add_foreign_key "publications", "posts", on_delete: :cascade
   add_foreign_key "publications", "social_pages"
+  add_foreign_key "social_page_metrics", "social_pages"
+  add_foreign_key "social_pages", "organizations"
 end

@@ -1,0 +1,100 @@
+<% content_for :title, "#{@organization.name} · TinyTales" %>
+
+<nav class="briciole">
+  <% if can?(:index, Organization) %><%= link_to "Organizzazioni", organizations_path %> ›<% end %>
+  <%= @organization.name %>
+</nav>
+
+<div class="titolo-con-azione pagina-testa">
+  <div class="testa-organizzazione">
+    <%= render "logo", organization: @organization, size: :large %>
+    <div>
+      <h1 class="pagina-titolo"><%= @organization.name %></h1>
+      <% if @organization.description %><p class="pagina-sotto"><%= @organization.description %></p><% end %>
+      <p class="pagina-sotto">Registrata il <%= l(@organization.created_at.to_date, format: :long) %></p>
+    </div>
+  </div>
+  <div class="azioni-testa">
+    <%= link_to "Vai ai post", organization_posts_path(@organization), class: "bottone bottone-principale" %>
+    <% if can?(:update, @organization) %><%= link_to "Modifica", edit_organization_path(@organization), class: "bottone" %><% end %>
+    <% if can?(:destroy, @organization) %>
+    <%= button_to "Elimina", organization_path(@organization), method: :delete, class: "bottone bottone-pericolo",
+                  form: { data: { turbo_confirm: "«#{@organization.name}» sparirà dall'app, con i suoi post e la sua musicoteca. " \
+                                                  "Niente viene cancellato davvero: i post già pubblicati o programmati sui social restano lì, " \
+                                                  "e per recuperarla basta creare una nuova organizzazione con lo stesso nome.",
+                                  confirm_title: "Eliminare l'organizzazione?", confirm_button: "Elimina", confirm_tone: "pericolo" } } %>
+    <% end %>
+  </div>
+</div>
+
+<div class="schede-organizzazione">
+  <section class="riquadro">
+    <h2>Contatti</h2>
+    <dl class="dati-organizzazione">
+      <dt>Email</dt>
+      <dd><%= @organization.email ? mail_to(@organization.email) : tag.span("non indicata", class: "vuoto") %></dd>
+      <dt>Telefono</dt>
+      <dd><%= @organization.phone ? link_to(@organization.phone, "tel:#{@organization.phone.delete('^0-9+')}") : tag.span("non indicato", class: "vuoto") %></dd>
+      <dt>Istruzioni</dt>
+      <dd><%= @organization.assistant_instructions ? "#{number_with_delimiter(@organization.assistant_instructions.length, delimiter: '.')} caratteri per Claude" : tag.span("nessuna istruzione per Claude", class: "vuoto") %></dd>
+      <dt>Contesto</dt>
+      <dd>
+        <% if @organization.context_web? %>
+          <%= link_to @organization.context_url, @organization.context_url, target: "_blank", rel: "noopener" %>
+        <% elsif @organization.context_url %>
+          <code><%= @organization.context_url %></code>
+          <% unless @organization.context_root %><span class="pill pill-late">cartella non trovata</span><% end %>
+        <% else %>
+          <span class="vuoto">non indicato</span>
+        <% end %>
+      </dd>
+    </dl>
+  </section>
+
+  <section class="riquadro">
+    <h2>Pagine social</h2>
+    <% if @organization.social_pages.empty? %>
+      <p class="vuoto">Nessuna pagina social: aggiungila con «Modifica».</p>
+    <% else %>
+      <ul class="elenco-social">
+        <% @organization.social_pages.by_name.each do |page| %>
+          <li>
+            <strong><%= page.platform_label %></strong>
+            <%= link_to page.name, page.url, target: "_blank", rel: "noopener" %>
+            <% if page.connected? %>
+              <span class="pill pill-published">abilitata</span>
+            <% else %>
+              <span class="pill pill-neutra">non abilitata</span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+      <p class="aiuto">L'app pubblica solo sulle pagine abilitate.</p>
+    <% end %>
+  </section>
+
+  <section class="riquadro">
+    <h2>Contenuti</h2>
+    <dl class="dati-organizzazione">
+      <dt>Post</dt>
+      <dd>
+        <%= link_to pluralize(@post_counts.values.sum, "post", plural: "post"), organization_posts_path(@organization) %>
+        <% if @post_counts.any? %>
+          <span class="vuoto">(<%= { "draft" => [ "bozza", "bozze" ], "scheduled" => [ "programmato", "programmati" ], "published" => [ "pubblicato", "pubblicati" ] }
+                      .filter_map { |status, (one, many)| "#{@post_counts[status]} #{@post_counts[status] == 1 ? one : many}" if @post_counts[status] }.join(", ") %>)</span>
+        <% end %>
+      </dd>
+      <dt>Musicoteca</dt>
+      <dd><%= link_to pluralize(@tracks_count, "brano", plural: "brani"), organization_music_tracks_path(@organization) %></dd>
+    </dl>
+  </section>
+</div>
+
+<%# Le statistiche si vedono subito con le letture salvate; poi il browser le chiede aggiornate dai social. %>
+<div data-controller="stats-refresh" data-stats-refresh-url-value="<%= organization_social_stats_path(@organization) %>">
+  <%= render "statistiche_social", organization: @organization %>
+</div>
+
+<%= render "membri", organization: @organization, memberships: @memberships %>
+
+<%= render "analisi", organization: @organization %>

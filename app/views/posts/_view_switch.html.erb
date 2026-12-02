@@ -2,7 +2,7 @@
     cambia vista senza ricaricare la pagina. %>
 <nav class="scelta-vista" aria-label="Vista dell'elenco">
   <% [ [ "lista", "Lista" ], [ "griglia", "Griglia" ], [ "calendario", "Calendario" ] ].each do |view, label| %>
-    <%= link_to posts_path(request.query_parameters.except("vista", "mese").merge(vista: view)),
+    <%= link_to organization_posts_path(@organization, request.query_parameters.except("vista", "mese").merge(vista: view)),
                 class: "icona-vista", title: "Vista a #{label.downcase}", "aria-pressed": (@view == view).to_s,
                 data: { view: view, view_switch_target: "button", action: "view-switch#show" } do %>
       <% case view %>

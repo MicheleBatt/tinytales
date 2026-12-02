@@ -1,0 +1,6 @@
+<% content_for :title, "Nuovo utente · TinyTales" %>
+
+<nav class="briciole"><%= link_to "Utenti", admin_users_path %> › Nuovo utente</nav>
+<h1 class="pagina-titolo">Nuovo utente</h1>
+
+<%= render "form", user: @user %>

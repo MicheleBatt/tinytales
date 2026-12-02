@@ -5,6 +5,7 @@
     <div class="scheda-meta">
       <span class="scheda-data"><%= publish_time(post) %></span>
       <% if post.publish_at %><span class="scheda-quando"><%= days_label(post.publish_at) %></span><% end %>
+      <span class="scheda-autore">creato da <%= post.user.full_name %></span>
     </div>
     <h2 id="anteprima-titolo-<%= post.id %>"><%= post.title %></h2>
     <div class="scheda-stato">
@@ -69,6 +70,6 @@
   <%= render "posts/grafici", post:, points: stats_points, contesto: "popup" %>
 
   <footer class="anteprima-piede">
-    <%= link_to "Apri la pagina del post →", post_path(post), class: "anteprima-link" %>
+    <%= link_to "Apri la pagina del post →", organization_post_path(@organization, post), class: "anteprima-link" %>
   </footer>
 </article>

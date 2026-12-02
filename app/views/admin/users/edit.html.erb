@@ -1,0 +1,6 @@
+<% content_for :title, "Modifica: #{@user.full_name} · TinyTales" %>
+
+<nav class="briciole"><%= link_to "Utenti", admin_users_path %> › <%= @user.first_name_in_database %> <%= @user.last_name_in_database %></nav>
+<h1 class="pagina-titolo">Modifica l'utente</h1>
+
+<%= render "form", user: @user %>

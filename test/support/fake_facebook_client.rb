@@ -37,11 +37,20 @@ class FakeFacebookClient
     @gets[path] = response
   end
 
+  # Una risposta per gli indirizzi della batch che corrispondono: respond_to_batch(/period=week/, { "data" => [...] }).
+  # Vince sulle risposte preparate con insights.
+  def respond_to_batch(pattern, response)
+    @batch_responses = (@batch_responses || []) << [ pattern, response ]
+  end
+
   # Come la batch del client vero: per ogni indirizzo la risposta preparata con insights, o un corpo vuoto.
   def batch(paths)
     @batches << paths
     record(:batch, "", { paths: })
     paths.map do |path|
+      prepared = (@batch_responses || []).reverse.find { |pattern, _| path.match?(pattern) }
+      next prepared.last if prepared
+
       id = path[%r{\A[^/?]+}]
       path.include?("/insights") ? @insights.fetch(id, {}) : (@reactions[id] || {})
     end

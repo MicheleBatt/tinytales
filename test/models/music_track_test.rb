@@ -6,7 +6,7 @@ class MusicTrackTest < ActiveSupport::TestCase
   end
 
   def track(**attributes)
-    MusicTrack.new({ title: "Giornata felice", author: "Qualcuno", source_url: "https://pixabay.com/music/giornata-123/",
+    organizations(:creola).music_tracks.new({ title: "Giornata felice", author: "Qualcuno", source_url: "https://pixabay.com/music/giornata-123/",
                      license: "Pixabay Content License", moods: %w[allegra giocosa], tempo: "vivace",
                      instruments: "ukulele", suitable_for: "feste", audio: audio }.merge(attributes))
   end

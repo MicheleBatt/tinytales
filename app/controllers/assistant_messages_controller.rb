@@ -2,6 +2,7 @@
 # la risposta di Claude Code un pezzo alla volta, una riga JSON per evento (application/x-ndjson).
 class AssistantMessagesController < ApplicationController
   include ActionController::Live
+  include OrganizationScoped
 
   # Nei test si sostituisce con un finto, per non lanciare Claude Code.
   cattr_accessor :runner_class, default: AssistantRunner
@@ -24,6 +25,8 @@ class AssistantMessagesController < ApplicationController
   rescue AssistantConversation::UploadError => error
     conversation&.clear_outbox!
     render json: { error: error.message }, status: :unprocessable_content
+  rescue ActiveRecord::RecordInvalid
+    render json: { error: "Questa chat appartiene a un'altra organizzazione." }, status: :unprocessable_content
   end
 
   private
@@ -78,11 +81,11 @@ class AssistantMessagesController < ApplicationController
     conversation.clear_outbox!
   end
 
-  # La conversazione si riconosce dal token; per un post salvato si lega al post.
+  # La conversazione si riconosce dal token, fra quelle dell'organizzazione; per un post salvato si lega al post.
   def find_conversation
-    post = Post.find_by(id: params[:post_id]) if params[:post_id].present?
+    post = @organization.posts.find_by(id: params[:post_id]) if params[:post_id].present?
     conversation = post&.assistant_conversation ||
-                   AssistantConversation.find_or_create_by!(token: params.require(:token))
+                   @organization.assistant_conversations.find_or_create_by!(token: params.require(:token))
     conversation.update!(post:) if post && conversation.post_id.nil?
     conversation
   end

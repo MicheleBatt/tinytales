@@ -40,6 +40,32 @@ class Assistant::VideoTest < ActiveSupport::TestCase
     assert_match "xfade=transition=slideleft:duration=0.5:offset=1.5", cmd[cmd.index("-filter_complex") + 1]
   end
 
+  test "senza indicazioni il ritmo è calmo: transizioni di 1,4 secondi, più brevi solo se le scene sono corte" do
+    v = video("scene" => [ scene("durata" => 6), scene("durata" => 6, "transizione" => { "tipo" => "dissolve" }), scene("durata" => 6) ])
+    graph = v.command[v.command.index("-filter_complex") + 1]
+    assert_match "xfade=transition=fade:duration=1.4:offset=4.6", graph
+    assert_match "xfade=transition=dissolve:duration=1.4:offset=9.2", graph
+    assert_in_delta 15.2, v.duration
+
+    short = video("scene" => [ scene("durata" => 1), scene("durata" => 6) ])
+    assert_match "xfade=transition=fade:duration=0.5:offset=0.5", short.command.join(" "), "metà della scena più breve"
+
+    slow = video("scene" => [ scene("durata" => 7, "transizione" => { "tipo" => "fade", "durata" => 2.5 }), scene("durata" => 7) ])
+    assert_match "xfade=transition=fade:duration=2.5:", slow.command.join(" ")
+    assert_raises(Assistant::Video::Error) { video("scene" => [ scene("transizione" => { "tipo" => "fade", "durata" => 2.6 }), scene ]) }
+  end
+
+  test "il video parte sempre sulla prima scena: la dissolvenza iniziale non si usa, quella finale sì" do
+    v = video("dissolvenza_iniziale" => 1.5, "dissolvenza_finale" => 1, "scene" => [ scene("durata" => 6) ])
+    graph = v.command[v.command.index("-filter_complex") + 1]
+    assert_no_match(/fade=t=in:st=0/, graph.split(";").last, "niente schermo nero all'inizio")
+    assert_match "fade=t=out:st=5:d=1", graph
+    v.instance_variable_set(:@output, LOGO)
+    assert_includes v.summary, "la «dissolvenza_iniziale» non si usa"
+
+    assert_not_includes video("scene" => [ scene ]).tap { |x| x.instance_variable_set(:@output, LOGO) }.summary, "dissolvenza_iniziale"
+  end
+
   test "un taglio unisce le scene senza transizione e senza accorciarle" do
     v = video("scene" => [ scene("transizione" => "taglio"), scene ])
     assert_in_delta 4, v.duration
@@ -86,7 +112,7 @@ class Assistant::VideoTest < ActiveSupport::TestCase
     # un collegamento nella cartella di lavoro non porta fuori
     link = @outbox.join("foto.png")
     File.symlink("/etc/hostname", link)
-    refused({ "uscita" => "x.mp4", "scene" => [ scene("immagine" => link.to_s) ] }, "solo file del sito")
+    refused({ "uscita" => "x.mp4", "scene" => [ scene("immagine" => link.to_s) ] }, "solo file del contesto")
   end
 
   test "formati ammessi in base al tipo di file" do
@@ -164,6 +190,6 @@ class Assistant::VideoTest < ActiveSupport::TestCase
 
   test "una traccia come file solo se allegata nella chat" do
     refused({ "uscita" => "x.mp4", "musica" => { "file" => Rails.root.join("test/fixtures/files/brano.mp3").to_s },
-              "scene" => [ scene ] }, /solo file del sito|solo tracce allegate/)
+              "scene" => [ scene ] }, /solo file del contesto|solo tracce allegate/)
   end
 end

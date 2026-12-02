@@ -1,4 +1,4 @@
-# «Proponi post con Claude» dall'elenco dei post.
+# «Proponi post con Claude» dall'elenco dei post di un'organizzazione (indirizzi sotto /organizzazioni/:id).
 #   POST   /proposte          avvia Claude in background e trasmette, una riga JSON per evento:
 #                             { type: "activity" | "status", text: }, { type: "proposal", proposal: },
 #                             { type: "rejected", text: }, { type: "done", summary:, error: }
@@ -7,6 +7,7 @@
 #   GET    /proposte/:token/file/:name un file di una proposta, per l'anteprima
 class PostSuggestionsController < ApplicationController
   include ActionController::Live
+  include OrganizationScoped
 
   # Nei test si sostituisce con un finto, per non lanciare Claude Code.
   cattr_accessor :runner_class, default: SuggestionRunner
@@ -14,7 +15,7 @@ class PostSuggestionsController < ApplicationController
   before_action :set_batch, except: :create
 
   def create
-    batch = PostSuggestionBatch.find(params[:token])
+    batch = PostSuggestionBatch.find(params[:token], @organization)
     if batch
       stream_proposals(batch)
     else
@@ -23,13 +24,13 @@ class PostSuggestionsController < ApplicationController
   end
 
   def approve
-    posts = @batch.approve!(params[:ids])
+    posts = @batch.approve!(params[:ids], user: current_user)
     flash[:notice] = case posts.size
     when 0 then "Nessuna bozza creata."
     when 1 then "Creata 1 bozza proposta da Claude: «#{posts.first.title}»."
     else "Create #{posts.size} bozze proposte da Claude."
     end
-    render json: { created: posts.size, redirect: posts_path }
+    render json: { created: posts.size, redirect: organization_posts_path(@organization) }
   rescue ActiveRecord::RecordInvalid => error
     render json: { error: "Non sono riuscito a creare le bozze: #{error.record.errors.full_messages.to_sentence}." },
            status: :unprocessable_content
@@ -80,7 +81,7 @@ class PostSuggestionsController < ApplicationController
   end
 
   def set_batch
-    @batch = PostSuggestionBatch.find(params[:token]) or head(:not_found)
+    @batch = PostSuggestionBatch.find(params[:token], @organization) or head(:not_found)
   end
 
   # Le proposte che Claude ha salvato come file dall'ultimo controllo.
@@ -101,7 +102,7 @@ class PostSuggestionsController < ApplicationController
       "date" => helpers.l(time, format: :short),
       "when" => helpers.days_label(time),
       "files" => proposal["files"].map do |name|
-        { "url" => post_suggestion_file_path(batch.token, name), "name" => name,
+        { "url" => organization_post_suggestion_file_path(@organization, batch.token, name), "name" => name,
           "video" => name.match?(/\.(mp4|mov|m4v|webm)\z/i) }
       end
     )

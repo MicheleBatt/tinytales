@@ -8,7 +8,7 @@ module Assistant
   #
   # Claude non usa mai ffmpeg direttamente: ffmpeg può leggere da internet e da qualsiasi file (anche
   # attraverso i filtri) e scrivere ovunque. Il comando lo costruisce questa classe, con valori controllati:
-  # - legge solo file del sito, delle risorse dell'assistente, degli allegati dei post e della cartella di lavoro;
+  # - legge solo file del contesto dell'organizzazione, delle risorse dell'assistente, degli allegati dei post e della cartella di lavoro;
   # - per ogni file sceglie lei il formato (niente playlist o altri formati che rimandano ad altri file)
   #   e ammette solo il protocollo «file»;
   # - nel filtro entrano solo numeri e parole di elenchi fissi, mai testo libero;
@@ -19,8 +19,7 @@ module Assistant
     class Error < StandardError; end
 
     APP_ROOT = File.expand_path("../..", __dir__)
-    SITE_ROOT = ENV.fetch("ASSISTANT_SITE_ROOT", "/home/michele/Progetti/scuola-infanzia-creola")
-    OUTBOX_ROOTS = %w[tmp/assistant tmp/proposte].map { |dir| File.join(APP_ROOT, dir) }.freeze
+    OUTBOX_ROOTS = %w[tmp/assistant tmp/proposte tmp/analisi].map { |dir| File.join(APP_ROOT, dir) }.freeze
     TOKEN = /\A[a-f0-9-]{36}\z/
     FFMPEG = ENV.fetch("FFMPEG_BIN", "ffmpeg")
     FFPROBE = ENV.fetch("FFPROBE_BIN", "ffprobe")
@@ -31,6 +30,9 @@ module Assistant
     MAX_SCENES = 20
     MAX_LAYERS = 6
     SCENE_DURATION = (0.5..15)
+    # Transizioni e movimenti predefiniti lenti: chi guarda deve avere il tempo di vedere ogni foto.
+    DEFAULT_TRANSITION = 1.4
+    DEFAULT_ZOOM = 0.08
     TIMEOUT = 300
 
     MOVEMENTS = %w[fermo zoom-avanti zoom-indietro scorri-sinistra scorri-destra scorri-su scorri-giu].freeze
@@ -56,8 +58,11 @@ module Assistant
     #
     # I file allegati ai post stanno in Active Storage, che sul disco li salva senza estensione: il formato
     # lo dice l'app (stored_extension: percorso → «.jpg», oppure nil), che conosce anche la cartella (storage_root).
+    #
+    # La cartella di contesto dell'organizzazione (context_root), da cui si possono prendere foto e video:
+    # la imposta l'app; senza, da lì non si legge niente.
     class << self
-      attr_accessor :music_resolver, :stored_extension
+      attr_accessor :music_resolver, :stored_extension, :context_root
       attr_writer :storage_root
 
       def storage_root = @storage_root || File.join(APP_ROOT, "storage")
@@ -97,7 +102,9 @@ module Assistant
       size = File.size(output) / 1024.0 / 1024
       "Video creato: #{output}\n#{width}×#{height}, #{num_it(@total)} s, #{@scenes.size} scene, " \
         "#{@audio ? "musica #{@music_title}" : 'senza audio'}, #{format('%.1f', size).tr('.', ',')} MB.\n" \
-        "Per controllarlo: #{File.join(APP_ROOT, 'bin/assistant')} fotogrammi #{output}"
+        "Per controllarlo: #{File.join(APP_ROOT, 'bin/assistant')} fotogrammi #{output}" +
+        (@ignored_fade_in ? "\nNota: la «dissolvenza_iniziale» non si usa e l'ho tolta: il video parte già sulla prima scena, " \
+                            "così l'anteprima sui social non è nera. Non metterla nelle prossime ricette." : "")
     end
 
     # --- Controllo del video finito -------------------------------------------------------------------
@@ -254,7 +261,7 @@ module Assistant
       d = number(scene["durata"], "#{label}, «durata»", SCENE_DURATION)
       movement = choice(scene.fetch("movimento", "fermo"), MOVEMENTS, "#{label}, «movimento»")
       fit = choice(scene.fetch("adattamento", "riempi"), FITS, "#{label}, «adattamento»")
-      zoom = number(scene.fetch("intensita", 0.12), "#{label}, «intensita»", (0.02..0.4))
+      zoom = number(scene.fetch("intensita", DEFAULT_ZOOM), "#{label}, «intensita»", (0.02..0.4))
 
       index =
         if scene["immagine"] && !scene["video"]
@@ -317,7 +324,7 @@ module Assistant
       path = readable(layer["immagine"], IMAGES, "#{label}, «immagine»")
       start = number(layer.fetch("inizio", 0), "#{label}, «inizio»", (0..d))
       entry = choice(layer.fetch("entrata", "dissolvenza"), ENTRIES, "#{label}, «entrata»")
-      speed = number(layer.fetch("durata_entrata", 0.6), "#{label}, «durata_entrata»", (0.1..3))
+      speed = number(layer.fetch("durata_entrata", 1.0), "#{label}, «durata_entrata»", (0.1..3))
       stop = layer["fine"] && number(layer["fine"], "#{label}, «fine»", (start..d))
 
       index = add_input([ "-loop", "1", "-framerate", FPS.to_s, "-t", num(d), *input_args_for(path) ])
@@ -349,7 +356,9 @@ module Assistant
       type = choice(spec.fetch("tipo", "fade"), TRANSITIONS, "#{label}, «transizione»")
       return nil if type == "taglio"
 
-      { type:, duration: number(spec.fetch("durata", 0.7), "#{label}, durata della transizione", (0.2..2)) }
+      # Senza durata, quella predefinita (lenta), che join_scenes accorcia se le scene sono brevi.
+      { type:, duration: number(spec.fetch("durata", DEFAULT_TRANSITION), "#{label}, durata della transizione", (0.2..2.5)),
+        default: !spec.key?("durata") }
     end
 
     def join_scenes(streams)
@@ -358,7 +367,9 @@ module Assistant
       streams.each_cons(2).with_index(1) do |(previous, scene), i|
         out = "j#{i}"
         if (t = previous[:transition])
-          if t[:duration] >= [ previous[:duration], scene[:duration] ].min
+          shortest = [ previous[:duration], scene[:duration] ].min
+          t = t.merge(duration: [ t[:duration], (shortest / 2.0).round(2) ].min) if t[:default]
+          if t[:duration] >= shortest
             raise Error, "Scena #{i}: la transizione (#{num_it(t[:duration])} s) dev'essere più corta delle due scene che unisce."
           end
 
@@ -373,11 +384,12 @@ module Assistant
       current
     end
 
+    # Niente dissolvenza iniziale, mai: il primo fotogramma è quello che si vede sui social prima che il video parta,
+    # e dev'essere la prima scena, non uno schermo nero. Una «dissolvenza_iniziale» nella ricetta si ignora (e si dice).
     def finish(video)
-      fade_in = number(@recipe.fetch("dissolvenza_iniziale", 0), "«dissolvenza_iniziale»", (0..3))
+      @ignored_fade_in = number(@recipe.fetch("dissolvenza_iniziale", 0), "«dissolvenza_iniziale»", (0..3)).positive?
       fade_out = number(@recipe.fetch("dissolvenza_finale", 0.8), "«dissolvenza_finale»", (0..3))
       chain = []
-      chain << "fade=t=in:st=0:d=#{num(fade_in)}" if fade_in.positive?
       chain << "fade=t=out:st=#{num([ @total - fade_out, 0 ].max)}:d=#{num(fade_out)}" if fade_out.positive?
       chain << "format=yuv420p"
       @filters << "[#{video}]#{chain.join(',')}[v]"
@@ -428,17 +440,17 @@ module Assistant
 
     # --- Valori ---------------------------------------------------------------------------------------
 
-    # Un file che si può leggere: nel sito, nelle risorse dell'assistente, negli allegati dei post
+    # Un file che si può leggere: nella cartella di contesto, nelle risorse dell'assistente, negli allegati dei post
     # o nella cartella di lavoro, con un'estensione ammessa e mai fra i segreti.
     def readable(value, kinds, label)
       raise Error, "#{label}: manca il percorso del file." if value.to_s.empty?
 
       path = self.class.real_path(value)
       storage = File.exist?(self.class.storage_root) ? File.realpath(self.class.storage_root) : nil
-      roots = [ SITE_ROOT, File.join(APP_ROOT, "lib/assistant/risorse"), outbox ]
+      roots = [ self.class.context_root, File.join(APP_ROOT, "lib/assistant/risorse"), outbox ].compact
                 .select { |root| File.exist?(root) }.map { |root| File.realpath(root) } + [ storage ].compact
       unless roots.any? { |root| path.start_with?("#{root}/") } && FORBIDDEN.none? { |pattern| path.match?(pattern) }
-        raise Error, "#{label}: puoi usare solo file del sito, delle risorse, dei post o della cartella di lavoro (#{value})."
+        raise Error, "#{label}: puoi usare solo file del contesto, delle risorse, dei post o della cartella di lavoro (#{value})."
       end
 
       ext = File.extname(path).downcase

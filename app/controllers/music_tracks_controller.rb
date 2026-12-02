@@ -1,5 +1,8 @@
-# La musicoteca: i brani che Claude può usare come sottofondo dei video montati nella chat.
+# La musicoteca di un'organizzazione: i brani che Claude può usare come sottofondo dei video montati nella chat.
 class MusicTracksController < ApplicationController
+  include OrganizationScoped
+  self.read_only_actions = %i[index]
+
   SEARCH_FIELDS = %i[title_or_author_or_instruments_or_suitable_for_or_notes_or_source_tags_cont
                      with_mood tempo_eq voice state s].freeze
   SORTS = { "title asc" => "Titolo A → Z", "title desc" => "Titolo Z → A", "created_at desc" => "Aggiunti di recente",
@@ -9,7 +12,7 @@ class MusicTracksController < ApplicationController
   before_action :set_track, only: %i[edit update destroy]
 
   def index
-    @q = MusicTrack.ransack(search_params)
+    @q = @organization.music_tracks.ransack(search_params)
     @q.sorts = [ "title asc" ] if @q.sorts.empty?
     tracks = @q.result.order(:id)
 
@@ -17,17 +20,17 @@ class MusicTracksController < ApplicationController
     @pages = [ (@total.to_f / PER_PAGE).ceil, 1 ].max
     @page = params[:page].to_i.clamp(1, @pages)
     @tracks = tracks.with_attached_audio.offset((@page - 1) * PER_PAGE).limit(PER_PAGE)
-    @library_empty = !MusicTrack.exists?
+    @library_empty = !@organization.music_tracks.exists?
   end
 
   def new
-    @track = MusicTrack.new
+    @track = @organization.music_tracks.new
   end
 
   def create
-    @track = MusicTrack.new(track_params)
+    @track = @organization.music_tracks.new(track_params)
     if @track.save
-      redirect_to music_tracks_path, notice: "Brano «#{@track.title}» aggiunto alla musicoteca.", status: :see_other
+      redirect_to organization_music_tracks_path(@organization), notice: "Brano «#{@track.title}» aggiunto alla musicoteca.", status: :see_other
     else
       discard_audio_change
       render :new, status: :unprocessable_content
@@ -39,7 +42,7 @@ class MusicTracksController < ApplicationController
 
   def update
     if @track.update(track_params)
-      redirect_to music_tracks_path, notice: "Brano «#{@track.title}» aggiornato.", status: :see_other
+      redirect_to organization_music_tracks_path(@organization), notice: "Brano «#{@track.title}» aggiornato.", status: :see_other
     else
       discard_audio_change
       render :edit, status: :unprocessable_content
@@ -50,7 +53,7 @@ class MusicTracksController < ApplicationController
   # Risponde con i campi da mettere nel form: non salva niente.
   def autofill
     upload = params[:audio].presence
-    track = MusicTrack.find_by(id: params[:track_id]) if params[:track_id].present?
+    track = @organization.music_tracks.find_by(id: params[:track_id]) if params[:track_id].present?
 
     if upload.respond_to?(:tempfile)
       extension = File.extname(upload.original_filename.to_s).downcase
@@ -72,13 +75,13 @@ class MusicTracksController < ApplicationController
 
   def destroy
     @track.destroy!
-    redirect_to music_tracks_path, notice: "Brano «#{@track.title}» eliminato dalla musicoteca.", status: :see_other
+    redirect_to organization_music_tracks_path(@organization), notice: "Brano «#{@track.title}» eliminato dalla musicoteca.", status: :see_other
   end
 
   private
 
   def set_track
-    @track = MusicTrack.find(params[:id])
+    @track = @organization.music_tracks.find(params[:id])
   end
 
   # Solo i filtri previsti, e un ordine fra quelli dell'elenco.

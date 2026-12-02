@@ -16,32 +16,32 @@ class PostsReportControllerTest < ActionDispatch::IntegrationTest
     PostsReport.text_of = nil
   end
 
-  test "l'homepage ha «Esporta PDF» a destra della musicoteca, collegato al form dei filtri" do
-    get root_path
+  test "l'elenco dei post ha «Esporta PDF» a destra della musicoteca, collegato al form dei filtri" do
+    get organization_posts_path(organizations(:creola))
     buttons = css_select(".azioni-testa .bottone").map { |b| b.text.strip }
     assert_equal buttons.index("♪ Musicoteca") + 1, buttons.index("⤓ Esporta PDF")
     assert_select "button.bottone-esporta[type=button][form=filtri-post][data-controller=report-export]" \
-                  "[data-action='report-export#download'][data-report-export-url-value=?]", report_posts_path
+                  "[data-action='report-export#download'][data-report-export-url-value=?]", report_organization_posts_path(organizations(:creola))
     assert_select "form#filtri-post input[type=submit][value=Filtra]"
   end
 
   test "un post senza allegati lo dice nella sua pagina del report" do
-    get report_posts_path
+    get report_organization_posts_path(organizations(:creola))
     assert_includes @printed.last, "Nessuna immagine o video al momento allegati"
   end
 
   test "il report si scarica come PDF, con tutti i post" do
-    get report_posts_path
+    get report_organization_posts_path(organizations(:creola))
     assert_response :success
     assert_equal "application/pdf", response.media_type
-    assert_match(/attachment; filename="report-post-scuola-creola-2026-11-16.pdf"/, response.headers["Content-Disposition"])
+    assert_match(/attachment; filename="report-post-scuola-dell-infanzia-santa-maria-goretti-2026-11-16.pdf"/, response.headers["Content-Disposition"])
     assert_equal "%PDF-1.4 finto", response.body
     %w[Open\ Day\ di\ novembre Promemoria\ Open\ Day La\ nostra\ mensa Festa\ di\ Natale].each { |title| assert_includes @printed.last, title }
     assert_includes @printed.last, "nessuno: tutti i post presenti"
   end
 
   test "il report segue i filtri dell'elenco e li riporta nel frontespizio" do
-    get report_posts_path, params: { q: { status_eq: "draft", publish_at_lteq: "2026-11-12" } }
+    get report_organization_posts_path(organizations(:creola)), params: { q: { status_eq: "draft", publish_at_lteq: "2026-11-12" } }
     assert_response :success
     html = @printed.last
     assert_includes html, "La nostra mensa"
@@ -52,7 +52,7 @@ class PostsReportControllerTest < ActionDispatch::IntegrationTest
 
   test "se il PDF non si può fare, arriva un errore leggibile" do
     PostsReport.printer = ->(_html, _pdf) { raise PostsReport::Error, "Chrome non è stato trovato." }
-    get report_posts_path
+    get report_organization_posts_path(organizations(:creola))
     assert_response :internal_server_error
     assert_equal "Chrome non è stato trovato.", response.parsed_body["error"]
   end

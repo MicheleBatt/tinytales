@@ -661,11 +661,10 @@ fieldset[disabled] .scelta { opacity: 0.6; cursor: not-allowed; }
 .campo input.campo-titolo { font-size: 18px; font-weight: 600; }
 .campo input.campo-titolo::placeholder, .testo-modificabile::placeholder { color: #9AA1B0; font-weight: 400; }
 .riga-campi { display: grid; grid-template-columns: minmax(200px, 0.8fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
-.scelte { display: flex; flex-wrap: wrap; gap: 6px; }
-.scelta { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--linea-forte); background: var(--superficie); border-radius: var(--raggio); padding: 4px 10px 4px 8px; cursor: pointer; font-size: 13px; }
-.scelta:has(input:checked) { border-color: var(--blu); background: var(--blu-chiaro); color: var(--blu); }
-.scelta-draft:has(input:checked) { border-color: var(--giallo); background: var(--giallo-chiaro); color: var(--giallo); }
-.scelta-published:has(input:checked) { border-color: var(--verde); background: var(--verde-chiaro); color: var(--verde); }
+.scelte { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+/* Caselle e pulsanti di scelta liberi, con la loro etichetta accanto: nessun riquadro intorno. */
+.scelta { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
+.scelta input[type=checkbox], .scelta input[type=radio] { margin: 0; accent-color: var(--blu); }
 .aiuto { font-size: 12.5px; color: var(--tenue); margin: 0 0 6px; }
 .aiuto.aiuto-attenzione { color: var(--giallo); }
 .campo .aiuto { margin: 3px 0 0; font-size: 12px; }
@@ -1033,3 +1032,154 @@ span.scaricabile { display: block; }
 .paginazione { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
 .paginazione-stato { font-size: 13px; color: var(--tenue); }
 .bottone.disattivo { opacity: 0.45; cursor: default; pointer-events: none; }
+
+/* Organizzazioni */
+/* Colonne a larghezza fissa per i pulsanti: con «auto» l'intestazione (senza pulsanti) e le righe avrebbero colonne
+   diverse, e i titoli non starebbero sopra il loro contenuto. */
+.elenco-organizzazioni .elenco-testa, .elenco-organizzazioni .riga { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 0.8fr) 60px 170px; }
+.elenco-organizzazioni .elenco-testa, .elenco-utenti .elenco-testa { justify-items: start; text-align: left; }
+.riga-organizzazione:hover { background: none; }
+.riga-organizzazione .riga-titolo { color: var(--inchiostro); text-decoration: none; }
+.riga-organizzazione .riga-titolo:hover { color: var(--blu); }
+.logo-organizzazione { width: 48px; height: 48px; border-radius: var(--raggio); border: 1px solid var(--linea); background: var(--superficie);
+  display: grid; place-items: center; overflow: hidden; flex: none; }
+.logo-organizzazione img { width: 100%; height: 100%; object-fit: contain; }
+.logo-organizzazione-grande { width: 88px; height: 88px; }
+.logo-iniziali { font-weight: 600; font-size: 15px; color: var(--blu); }
+.logo-organizzazione-grande .logo-iniziali { font-size: 24px; }
+.testa-organizzazione { display: flex; align-items: center; gap: 14px; }
+.azioni-testa form { margin: 0; }
+.schede-organizzazione { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.dati-organizzazione { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14px; }
+.dati-organizzazione dt { color: var(--tenue); font-size: 12.5px; padding-top: 1px; }
+.dati-organizzazione dd { margin: 0; overflow-wrap: anywhere; }
+.riga-campi-due { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+.campo input[type="email"], .campo input[type="tel"], .campo input[type="password"] {
+  font: inherit; font-size: 14px; color: var(--inchiostro); background: var(--superficie);
+  border: 1px solid var(--linea-forte); border-radius: var(--raggio); padding: 7px 9px; width: 100%;
+}
+.logo-attuale { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.pagina-social { border: 1px solid var(--linea); border-radius: var(--raggio); padding: 10px 14px 12px; margin: 10px 0 0; }
+.pagina-social legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.pagina-social > .aiuto { display: block; margin: 10px 0 0; }
+
+@media (max-width: 860px) {
+  .elenco-organizzazioni .riga { grid-template-columns: 48px minmax(0, 1fr); }
+  .elenco-organizzazioni .riga > :nth-child(n+3) { grid-column: 2; }
+  .schede-organizzazione, .riga-campi-due { grid-template-columns: 1fr; }
+}
+.istruzioni-claude { font-family: var(--mono); font-size: 13px; line-height: 1.5; resize: vertical; }
+.profilo-comunicativo { margin-top: 14px; }
+.profilo-testo summary { cursor: pointer; font-size: 13px; font-weight: 600; margin: 6px 0; }
+.testo-markdown { font-size: 14px; line-height: 1.55; max-width: 80ch; }
+.testo-markdown h3, .testo-markdown h4, .testo-markdown h5, .testo-markdown h6 { margin: 16px 0 6px; font-size: 15px; }
+.testo-markdown h3 { font-size: 17px; }
+.testo-markdown p { margin: 0 0 8px; }
+.testo-markdown ul, .testo-markdown ol { margin: 0 0 8px; padding-left: 20px; }
+.testo-markdown .evidenza { border-left: 3px solid var(--blu); background: var(--superficie-2); padding: 6px 10px; margin: 0 0 8px; }
+.testo-markdown code { font-family: var(--mono); font-size: 12.5px; background: var(--superficie-2); padding: 0 4px; border-radius: 3px; }
+
+/* Accesso e utente */
+.accesso { max-width: 420px; margin: 48px auto 0; }
+.accesso-modulo { margin-top: 16px; }
+.accesso-modulo .campo input[type="email"], .accesso-modulo .campo input[type="password"] { font-size: 15px; }
+.accesso .aiuto { margin-top: 12px; }
+.form-esci { display: inline; margin: 0; }
+.scheda-autore { font-size: 12.5px; color: var(--tenue); }
+.accesso-modulo .scelta { align-self: flex-start; }
+.accesso-modulo .barra-azioni { position: static; background: none; padding: 0; margin: 0; box-shadow: none; }
+
+/* Menu dell'utente nella testata */
+.menu-utente { position: relative; margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--linea); }
+.menu-utente summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.menu-utente summary::-webkit-details-marker { display: none; }
+.menu-utente summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.menu-utente[open] summary { color: var(--inchiostro); background: var(--superficie-2); }
+.menu-utente-voci { position: absolute; right: 0; top: calc(100% + 6px); min-width: 180px; max-width: 280px; z-index: 50; display: flex; flex-direction: column;
+  background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); box-shadow: var(--ombra); padding: 4px; }
+.menu-utente-voce { display: block; width: 100%; text-align: left; font: inherit; font-size: 13.5px; color: var(--inchiostro); text-decoration: none;
+  background: none; border: 0; padding: 7px 10px; border-radius: 4px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* le voci troppo lunghe finiscono con «…» (il nome intero nel title) */
+.menu-utente-voce:hover, .menu-utente-voce:focus-visible { background: var(--superficie-2); color: var(--inchiostro); }
+.menu-utente .form-esci { display: block; }
+
+/* Campo password con «mostra/nascondi» */
+.campo-password { position: relative; display: flex; }
+.campo-password input { flex: 1; padding-right: 40px !important; }
+.mostra-password { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 32px; height: 30px; border: 0; background: none; color: var(--tenue); cursor: pointer; border-radius: 4px; }
+.mostra-password:hover, .mostra-password:focus-visible { color: var(--inchiostro); background: var(--superficie-2); }
+.mostra-password .occhio-chiuso, .password-visibile .mostra-password .occhio-aperto { display: none; }
+.password-visibile .mostra-password .occhio-chiuso { display: block; }
+
+/* Il mio account */
+.iniziali-utente { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--blu-chiaro); color: var(--blu); font-weight: 600; font-size: 22px; }
+.elenco-post-utente { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.elenco-post-utente li { display: flex; flex-direction: column; }
+.elenco-post-utente .vuoto { font-size: 12.5px; }
+.modulo-account { max-width: 820px; }
+.modulo .riquadro .riga-campi-due + .campo { margin-top: 12px; }
+
+/* Membri dell'organizzazione */
+.membri { margin-top: 14px; }
+.riquadro .elenco-membri { list-style: none; padding: 0; margin: 0 0 16px; display: block; }
+.elenco-membri li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--linea); flex-wrap: wrap; }
+.elenco-membri li:first-child { border-top: 0; }
+.membro-nome { display: flex; flex-direction: column; flex: 1; min-width: 200px; font-size: 14px; }
+.membro-nome .vuoto { font-size: 12.5px; }
+.elenco-membri form { margin: 0; }
+.bottone.bottone-piccolo { padding: 3px 10px; font-size: 12.5px; }
+.aggiungi-membro { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.aggiungi-membro .campo { flex: 1; min-width: 200px; }
+.aggiungi-membro .campo:nth-of-type(2) { flex: 0 0 150px; min-width: 0; }
+.scelte-ruolo { flex-direction: column; align-items: flex-start; }
+.scelte-ruolo { gap: 8px; }
+.scelte-ruolo .scelta { align-items: flex-start; }
+.scelte-ruolo .scelta input { margin-top: 2px; }
+.righe-appartenenze { display: flex; flex-direction: column; }
+.riga-appartenenza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--linea); }
+.riga-appartenenza:first-child { border-top: 0; }
+.riga-appartenenza select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--linea-forte); border-radius: var(--raggio); background: var(--superficie); }
+.elenco-utenti .elenco-testa, .elenco-utenti .riga { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 60px 110px; }
+.riga-utente:hover { background: none; }
+/* Nella colonna «Organizzazioni» un badge per riga: il ruolo di amministratore e ogni organizzazione. */
+.segni-utente { flex-direction: column; align-items: flex-start; }
+.segni-utente .pill { max-width: 100%; white-space: normal; } /* un nome lungo va a capo dentro il suo badge */
+.menu-utente-separatore { border-top: 1px solid var(--linea); margin: 4px 0; }
+.menu-utente-organizzazione { display: flex; align-items: center; gap: 8px; }
+.menu-utente-logo { width: 22px; height: 22px; flex: none; object-fit: contain; border-radius: 4px; }
+.menu-utente-iniziali { display: grid; place-items: center; background: var(--blu-chiaro); color: var(--blu); font-size: 9.5px; font-weight: 600; }
+.menu-utente-testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Statistiche delle pagine social nella scheda dell'organizzazione: un blocco per pagina, tre grafici per riga. */
+.statistiche-social { margin-top: 18px; }
+.statistiche-pagina { margin-top: 10px; }
+.statistiche-pagina + .statistiche-pagina { margin-top: 22px; }
+.statistiche-pagina-testa { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+.statistiche-pagina-testa h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 0; }
+.statistiche-pagina-testa h3 a { color: var(--inchiostro); text-decoration: none; }
+.statistiche-pagina-testa h3 a:hover { color: var(--blu); }
+.grafici-pagina { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.grafico-pagina figcaption, .grafico-classifica figcaption { flex-wrap: wrap; }
+.grafico-titolo { flex: 1; }
+.grafico-numero { font-size: 20px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.grafico-dettaglio { flex-basis: 100%; text-align: right; font-size: 11.5px; font-weight: 400; color: var(--tenue); margin-top: -4px; }
+.grafico-nota { margin: 6px 0 4px; font-size: 11.5px; line-height: 1.4; color: var(--tenue); }
+.grafico-pagina > .vuoto, .grafico-classifica > .vuoto { font-size: 13px; margin: 24px 0; text-align: center; }
+.classifica-post { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 9px; }
+.classifica-riga { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; }
+.classifica-titolo { color: var(--inchiostro); text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.classifica-titolo:hover { color: var(--blu); }
+.classifica-numero { font-weight: 600; font-variant-numeric: tabular-nums; }
+.classifica-barra { display: block; height: 6px; margin: 3px 0 2px; min-width: 4px; background: var(--blu); border-radius: 0 4px 4px 0; }
+.classifica-dettagli { font-size: 11px; color: var(--tenue); }
+@media (max-width: 1100px) { .grafici-pagina { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .grafici-pagina { grid-template-columns: minmax(0, 1fr); } }
+/* I filtri per periodo di una pagina social: periodi pronti, date, «Filtra», «Azzera» ed «Esporta PDF» su una riga. */
+.filtri.filtri-statistiche { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.filtri-statistiche .filtro { flex: 0 0 auto; }
+.filtri-statistiche .filtro input[type=date] { width: 150px; }
+.filtri-statistiche .scelta-vista { height: 32px; }
+.filtri-statistiche .icona-vista { padding: 0 10px; }
+.etichetta-filtro { font-size: 12px; font-weight: 500; color: var(--tenue); }
+.filtri-statistiche .filtri-azioni { margin-left: auto; }

@@ -1,13 +1,14 @@
 <% content_for :title, "#{@post.title} · TinyTales" %>
 
 <nav class="briciole">
-  <%= link_to "Tutti i post", posts_path %> ›
-  <%= link_to status_label(@post.status), posts_path(q: { status_eq: @post.status }) %>
+  <%= link_to "Tutti i post", organization_posts_path(@organization) %> ›
+  <%= link_to status_label(@post.status), organization_posts_path(@organization, q: { status_eq: @post.status }) %>
 </nav>
 
 <header class="dettaglio-testa">
   <div class="scheda-meta">
     <span class="scheda-data"><%= publish_time(@post) %></span>
+    <span class="scheda-autore">creato da <%= @post.user.full_name %></span>
     <% if @post.publish_at %><span class="scheda-quando"><%= days_label(@post.publish_at) %></span><% end %>
   </div>
   <h1><%= @post.title %></h1>
@@ -65,8 +66,8 @@
         </li>
       <% end %>
     </ul>
-    <% if !@post.draft? && @post.publications.any? { |p| p.sync_error.present? } %>
-      <%= button_to "Riprova la sincronizzazione", resync_post_path(@post), method: :patch, class: "bottone bottone-secondario",
+    <% if !@post.draft? && @post.publications.any? { |p| p.sync_error.present? } && can?(:edit_content, @organization) %>
+      <%= button_to "Riprova la sincronizzazione", resync_organization_post_path(@organization, @post), method: :patch, class: "bottone bottone-secondario",
                     form: { data: { busy_message: "Sincronizzazione con i social in corso…" } } %>
     <% end %>
   </section>

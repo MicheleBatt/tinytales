@@ -1,0 +1,27 @@
+<% content_for :title, "#{@membership.user.full_name} · #{@organization.name} · TinyTales" %>
+
+<nav class="briciole">
+  <%= link_to @organization.name, organization_path(@organization) %> ›
+  <%= link_to "Membri", organization_path(@organization, anchor: "membri") %> › <%= @membership.user.full_name %>
+</nav>
+<div class="titolo-con-azione pagina-testa">
+  <div>
+    <h1 class="pagina-titolo"><%= @membership.user.full_name %></h1>
+    <p class="pagina-sotto"><%= @membership.user.email %> · membro di «<%= @organization.name %>»</p>
+  </div>
+</div>
+
+<%= form_with model: [ @organization, @membership ], class: "modulo modulo-account" do |f| %>
+  <% if @membership.errors.any? %>
+    <div class="avviso avviso-ritardo" role="alert">
+      <ul><% @membership.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <section class="riquadro">
+    <%= render "ruolo", f:, membership: @membership %>
+  </section>
+  <div class="barra-azioni">
+    <%= f.submit "Salva", class: "bottone bottone-principale" %>
+    <%= link_to "Annulla", organization_path(@organization, anchor: "membri"), class: "bottone bottone-secondario" %>
+  </div>
+<% end %>

@@ -10,6 +10,9 @@ module SocialPublishers
     end
   end
 
+  # I social su cui l'app sa pubblicare: solo queste pagine si possono abilitare.
+  PLATFORMS = %w[facebook].freeze
+
   def self.for(page)
     case page.platform
     when "facebook" then Facebook.new(page)

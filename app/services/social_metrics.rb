@@ -23,4 +23,7 @@ module SocialMetrics
     when "facebook" then Facebook.new(page)
     end
   end
+
+  # Le piattaforme di cui l'app sa leggere anche le statistiche della pagina (follower, visualizzazioni…).
+  def self.page_stats?(page) = self.for(page).respond_to?(:read_page)
 end

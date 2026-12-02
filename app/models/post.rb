@@ -1,8 +1,11 @@
-# Un post da pubblicare su una o più pagine social della scuola.
+# Un post da pubblicare su una o più pagine social della sua organizzazione.
 class Post < ApplicationRecord
   enum :status, { draft: "draft", scheduled: "scheduled", published: "published" },
        default: :draft, validate: true
 
+  belongs_to :organization
+  # Chi l'ha creato nell'app (anche se l'ha preparato Claude): obbligatorio, e non si cambia dal form.
+  belongs_to :user
   has_many :publications, dependent: :destroy
   has_many :social_pages, through: :publications
   has_one :assistant_conversation, dependent: :destroy

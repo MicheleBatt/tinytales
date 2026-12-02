@@ -1,4 +1,4 @@
-<%= link_to post, class: "scheda riga #{'scheda-ritardo' if post.overdue? && post.scheduled?}", id: dom_id(post), role: "row" do %>
+<%= link_to [ @organization, post ], class: "scheda riga #{'scheda-ritardo' if post.overdue? && post.scheduled?}", id: dom_id(post), role: "row" do %>
   <%# Clic sulla miniatura: anteprima a tutto schermo (controller lightbox sul body), con ← → sugli altri file del post.
       Clic sul resto della riga o della scheda: pagina del post. %>
   <% if (cover = post.cover) %>

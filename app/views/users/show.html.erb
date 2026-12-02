@@ -1,0 +1,52 @@
+<% content_for :title, "Il mio account · TinyTales" %>
+
+<div class="titolo-con-azione pagina-testa">
+  <div class="testa-organizzazione">
+    <span class="iniziali-utente" aria-hidden="true"><%= "#{@user.first_name.first}#{@user.last_name.first}".upcase %></span>
+    <div>
+      <h1 class="pagina-titolo"><%= @user.full_name %></h1>
+      <p class="pagina-sotto">Il mio account</p>
+    </div>
+  </div>
+  <div class="azioni-testa">
+    <%= link_to "Modifica", edit_user_path(@user), class: "bottone bottone-principale" %>
+  </div>
+</div>
+
+<div class="schede-organizzazione">
+  <section class="riquadro">
+    <h2>Dati</h2>
+    <dl class="dati-organizzazione">
+      <dt>Nome</dt><dd><%= @user.first_name %></dd>
+      <dt>Cognome</dt><dd><%= @user.last_name %></dd>
+      <dt>Email</dt><dd><%= @user.email %></dd>
+      <dt>Password</dt><dd><span class="vuoto">••••••••••</span></dd>
+    </dl>
+    <p class="aiuto">Con l'email e la password entri in TinyTales. Le cambi con «Modifica».</p>
+  </section>
+
+  <section class="riquadro">
+    <h2>Accesso</h2>
+    <dl class="dati-organizzazione">
+      <dt>Utente dal</dt><dd><%= l(@user.created_at.to_date, format: :long) %></dd>
+      <dt>Aggiornato</dt><dd><%= l(@user.updated_at, format: :long) %></dd>
+    </dl>
+  </section>
+
+  <section class="riquadro">
+    <h2>Post creati</h2>
+    <% if @posts.empty? %>
+      <p class="vuoto">Ancora nessun post.</p>
+    <% else %>
+      <p class="aiuto"><%= pluralize(@posts_count, "post creato", plural: "post creati") %>, anche quelli preparati con Claude. Gli ultimi:</p>
+      <ul class="elenco-post-utente">
+        <% @posts.each do |post| %>
+          <li>
+            <%= link_to post.title, organization_post_path(post.organization, post) %>
+            <span class="vuoto"><%= post.organization.name %> · <%= l(post.created_at.to_date, format: :short) %></span>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+</div>

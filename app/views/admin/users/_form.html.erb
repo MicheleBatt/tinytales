@@ -1,0 +1,83 @@
+<%# Il form di un utente nell'area «Utenti» (solo amministratori): dati, ruolo, password e organizzazioni.
+    Le organizzazioni sono un form annidato (memberships_attributes): una riga per ciascuna, con «membro» e ruolo. %>
+<%= form_with model: [ :admin, user ], class: "modulo modulo-account" do |f| %>
+  <% if user.errors.any? %>
+    <div class="avviso avviso-ritardo" role="alert">
+      <strong>L'utente non è stato salvato.</strong> Correggi questi punti:
+      <ul><% user.errors.full_messages.uniq.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+
+  <section class="riquadro">
+    <h2>Dati</h2>
+    <div class="riga-campi riga-campi-due">
+      <div class="campo">
+        <%= f.label :first_name, "Nome" %>
+        <%= f.text_field :first_name, required: true, autocomplete: "off", "aria-invalid": user.errors.include?(:first_name) %>
+        <%= field_error(user, :first_name) %>
+      </div>
+      <div class="campo">
+        <%= f.label :last_name, "Cognome" %>
+        <%= f.text_field :last_name, required: true, autocomplete: "off", "aria-invalid": user.errors.include?(:last_name) %>
+        <%= field_error(user, :last_name) %>
+      </div>
+    </div>
+    <div class="campo">
+      <%= f.label :email, "Email" %>
+      <%= f.email_field :email, required: true, autocomplete: "off", "aria-invalid": user.errors.include?(:email) %>
+      <%= field_error(user, :email) %>
+      <span class="aiuto">È quella con cui entra in TinyTales.</span>
+    </div>
+    <fieldset class="campo">
+      <legend>Ruolo</legend>
+      <label class="scelta">
+        <%= f.check_box :admin, checked: user.admin?, disabled: user == current_user %>
+        <span>Amministratore: vede e fa tutto, anche creare ed eliminare organizzazioni e gestire gli utenti</span>
+      </label>
+      <% if user == current_user %>
+        <%= f.hidden_field :admin, value: "1" %>
+        <span class="aiuto">Non puoi toglierti da solo il ruolo di amministratore.</span>
+      <% end %>
+    </fieldset>
+  </section>
+
+  <section class="riquadro">
+    <h2><%= user.persisted? ? "Nuova password" : "Password" %></h2>
+    <p class="aiuto">
+      <%= user.persisted? ? "Lasciala vuota per non cambiarla." : "Comunicala all'utente: potrà cambiarla da «Il mio account»." %>
+      Almeno <%= User.password_length.min %> caratteri.
+    </p>
+    <div class="riga-campi riga-campi-due">
+      <%= render "shared/campo_password", f:, field: :password, label: user.persisted? ? "Nuova password" : "Password",
+                 autocomplete: "new-password", record: user, required: !user.persisted? %>
+      <%= render "shared/campo_password", f:, field: :password_confirmation, label: "Ripeti la password",
+                 autocomplete: "new-password", record: user, required: !user.persisted? %>
+    </div>
+  </section>
+
+  <section class="riquadro">
+    <h2>Organizzazioni</h2>
+    <p class="aiuto">Spunta quelle di cui fa parte e scegli il ruolo: l'<strong>ospite</strong> vede tutti i contenuti,
+      l'<strong>editor</strong> li crea e modifica e gestisce i membri. Senza nessuna organizzazione (e senza essere
+      amministratore) non può entrare in TinyTales.</p>
+    <% rows = user.memberships.select { |m| m.organization && !m.organization.deleted? }.sort_by { |m| m.organization.name.downcase } %>
+    <div class="righe-appartenenze">
+      <%= f.fields_for :memberships, rows do |m| %>
+        <% membership = m.object %>
+        <div class="riga-appartenenza">
+          <%= m.hidden_field :organization_id %>
+          <label class="scelta">
+            <%= m.check_box :member, checked: membership.member %>
+            <span><%= membership.organization.name %></span>
+          </label>
+          <%= m.select :role, Membership::ROLES.invert, {}, "aria-label": "Ruolo in #{membership.organization.name}" %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+
+  <div class="barra-azioni">
+    <%= f.submit user.persisted? ? "Salva le modifiche" : "Crea l'utente", class: "bottone bottone-principale" %>
+    <%= link_to "Annulla", admin_users_path, class: "bottone bottone-secondario" %>
+  </div>
+<% end %>

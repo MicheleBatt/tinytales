@@ -9,9 +9,14 @@
 #   bin/assistant facebook                    foto e video pubblicati sulla pagina Facebook della scuola
 #   bin/assistant facebook anteprime CARTELLA ID [ID…]   un foglio di anteprime numerate (fino a 12)
 #   bin/assistant facebook scarica CARTELLA ID [ID…]     scarica foto o video nella cartella di lavoro (fino a 10)
+#   bin/assistant sito pagina URL                        foto, video e pagine collegate di una pagina del sito di contesto
+#   bin/assistant sito anteprime CARTELLA URL N [N…]     un foglio di anteprime numerate (fino a 12)
+#   bin/assistant sito scarica CARTELLA URL N [N…]       scarica foto o video della pagina nella cartella di lavoro (fino a 10)
+#   bin/assistant sito aspetto CARTELLA URL              fotografie della pagina (computer e telefono), caratteri e colori
 # I file della ricetta e i video devono stare nella cartella di lavoro della chat, dove finiscono anche i risultati.
 USAGE = "Uso: bin/assistant posts | post ID | video RICETTA.json | fotogrammi VIDEO.mp4 [N] | " \
-        "fotogramma VIDEO.mp4 SECONDI | musica | facebook [anteprime|scarica CARTELLA ID…]".freeze
+        "fotogramma VIDEO.mp4 SECONDI | musica | facebook [anteprime|scarica CARTELLA ID…] | " \
+        "sito pagina URL | sito anteprime|scarica CARTELLA URL N… | sito aspetto CARTELLA URL".freeze
 command, *args = ARGV
 
 case command
@@ -35,6 +40,26 @@ when "facebook"
   ENV.delete("DATABASE")
   rails = [ "bin/rails", "assistant:facebook" ]
   rails += [ "AZIONE=#{action}", "CARTELLA=#{folder}", "IDS=#{ids.join(',')}" ] if action
+  exec(*rails)
+when "sito"
+  # Solo un indirizzo web e dei numeri: niente altro passa a Rails (il sito lo controlla l'app).
+  action, *rest = args
+  url = %r{\Ahttps?://[^\s]{1,2000}\z}i
+  valid = case action
+          when "pagina" then rest.size == 1 && rest[0].match?(url)
+          when "aspetto" then rest.size == 2 && rest[0].start_with?("/") && rest[1].match?(url)
+          when "anteprime", "scarica"
+            folder, page, *numbers = rest
+            folder.to_s.start_with?("/") && page.to_s.match?(url) && numbers.any? && numbers.all? { |n| n.match?(/\A\d{1,3}\z/) }
+          end
+  abort USAGE unless valid
+  Dir.chdir(File.expand_path("..", __dir__))
+  ENV.delete("DATABASE")
+  rails = [ "bin/rails", "assistant:sito", "AZIONE=#{action}" ]
+  rails += if action == "pagina" then [ "PAGINA=#{rest[0]}" ]
+           elsif action == "aspetto" then [ "CARTELLA=#{rest[0]}", "PAGINA=#{rest[1]}" ]
+           else [ "CARTELLA=#{rest[0]}", "PAGINA=#{rest[1]}", "NUMERI=#{rest[2..].join(',')}" ]
+           end
   exec(*rails)
 when "fotogrammi", "fotogramma"
   require_relative "../lib/assistant/video"

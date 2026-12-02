@@ -2,18 +2,20 @@ require "test_helper"
 
 class AssistantRunnerTest < ActiveSupport::TestCase
   setup do
-    @conversation = AssistantConversation.create!(token: SecureRandom.uuid, post: posts(:mensa))
+    @conversation = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, post: posts(:mensa))
   end
 
   teardown { FileUtils.rm_rf(@conversation.outbox) }
 
-  test "Claude parte dal sito e ha solo i permessi previsti" do
+  def context = Rails.root.join("test/fixtures/files/contesto").realpath
+
+  test "Claude parte dalla cartella di contesto e ha solo i permessi previsti" do
     cmd = AssistantRunner.new(@conversation).command
     allowed = cmd[(cmd.index("--allowedTools") + 1)...cmd.index("--disallowedTools")]
 
     assert_equal "-p", cmd[1]
     assert_not_includes allowed, "Read", "la lettura non è libera ovunque"
-    assert_includes allowed, "Read(/#{AssistantRunner::SITE_ROOT}/**)"
+    assert_includes allowed, "Read(/#{context}/**)"
     assert_includes allowed, "Read(/#{Rails.root}/**)"
     assert_includes allowed, "Edit(/#{@conversation.outbox}/**)"
     assert_includes allowed, "Bash(convert:*)"
@@ -38,12 +40,13 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_not env.key?("DATABASE")
     assert env.key?("HOME") && env.key?("PATH")
     assert_equal AssistantRunner::POLICY_ROOT.join(@conversation.outbox.basename.to_s).to_s, env["MAGICK_CONFIGURE_PATH"]
+    assert_equal organizations(:creola).id.to_s, env["TINYTALES_ORGANIZATION_ID"], "bin/assistant lavora sull'organizzazione della chat"
   ensure
     ENV.delete("SEGRETO_DI_PROVA_API_KEY")
     FileUtils.rm_rf(AssistantRunner::POLICY_ROOT.join(@conversation.outbox.basename.to_s))
   end
 
-  test "non legge i segreti dell'app né quello che sta fuori da sito, app e memoria" do
+  test "non legge i segreti dell'app né quello che sta fuori da contesto, app e memoria" do
     runner = AssistantRunner.new(@conversation)
     cmd = runner.command
     denied = cmd[(cmd.index("--disallowedTools") + 1)..]
@@ -55,7 +58,8 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_includes denied, "Read(/#{Rails.root}/log/**)"
     outside = runner.outside_paths
     inside = ->(dir, path) { "#{dir}/".start_with?("#{path}/") } # path è dir o una sua cartella superiore
-    readable = [ AssistantRunner::SITE_ROOT, Rails.root ] + (AssistantRunner::MEMORY_DIR.directory? ? [ AssistantRunner::MEMORY_DIR ] : [])
+    assert_includes denied, "Read(/#{context}/.env*)"
+    readable = [ context, Rails.root ]
     readable.each { |dir| assert_not outside.any? { |path| inside.(dir, path) }, "#{dir} deve restare leggibile" }
     assert_includes outside, File.join(Dir.home, ".ssh") if File.directory?(File.join(Dir.home, ".ssh"))
   end
@@ -66,7 +70,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_includes policy, %(pattern="{TEXT,TXT,URL,HTTP,HTTPS,FTP,EPHEMERAL,MSL}")
     assert_includes policy, %(<policy domain="path" rights="none" pattern="/*" />)
     assert_includes policy, %(rights="read|write" pattern="#{@conversation.outbox}/*")
-    assert policy.index(%(pattern="*.key")) > policy.index(%(rights="read" pattern="#{AssistantRunner::SITE_ROOT}/*")), "il divieto viene dopo, e vince"
+    assert policy.index(%(pattern="*.key")) > policy.index(%(rights="read" pattern="#{context}/*")), "il divieto viene dopo, e vince"
     assert_includes policy, %(<policy domain="delegate" rights="none" pattern="*" />)
     assert_includes policy, "PS,PS2,PS3,EPS"
     assert_includes policy, %(name="temporary-path" value="#{dir.join('tmp')}")
@@ -115,10 +119,12 @@ class AssistantRunnerTest < ActiveSupport::TestCase
   end
 
   test "la cartella della sessione di questa chat resta leggibile, quelle delle altre sessioni no" do
-    skip "serve la memoria del progetto di Claude" unless AssistantRunner::MEMORY_DIR.directory?
     own = SecureRandom.uuid
     other = SecureRandom.uuid
-    project = AssistantRunner::MEMORY_DIR.parent
+    project = AssistantRunner.new(@conversation).claude_project_dir
+    skip "serve la cartella dei progetti di Claude Code" unless project.parent.directory?
+    memory_existed = project.join("memory").directory?
+    project.join("memory").mkpath # la memoria del progetto rende leggibile la cartella di Claude Code
     [ own, other ].each { |id| project.join(id).mkpath }
     @conversation.update!(claude_session_id: own)
     denied = AssistantRunner.new(@conversation).command.then { |cmd| cmd[(cmd.index("--disallowedTools") + 1)..] }
@@ -131,6 +137,128 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_nil AssistantRunner.new(@conversation).own_session_dir
   ensure
     [ own, other ].each { |id| FileUtils.rm_rf(project.join(id)) if id && project.join(id).basename.to_s == id }
+    if project && !memory_existed
+      FileUtils.rmdir(project.join("memory")) if project.join("memory").directory? && project.join("memory").empty?
+      FileUtils.rmdir(project) if project.directory? && project.empty?
+    end
+  end
+
+  test "le istruzioni parlano dell'organizzazione e della sua cartella di contesto" do
+    prompt = AssistantRunner.new(@conversation).system_prompt
+    assert_includes prompt, "«#{organizations(:creola).name}»"
+    assert_includes prompt, "Il contesto dell'organizzazione è la cartella `#{context}`"
+    assert_not_includes prompt, "%{", "nessun segnaposto rimasto"
+    assert_equal context, AssistantRunner.new(@conversation).working_dir
+  end
+
+  test "le istruzioni sono quelle dell'organizzazione: i suoi dati, il suo logo, le sue regole" do
+    creola = organizations(:creola)
+    creola.logo.attach(io: file_fixture("sample.jpg").open, filename: "logo.jpg", content_type: "image/jpeg")
+    prompt = AssistantRunner.new(@conversation.reload).system_prompt
+    assert_includes prompt, "## L'organizzazione"
+    assert_includes prompt, "Contatti: email smgoretti@alice.it · telefono +39 334 625 0626."
+    assert_includes prompt, "Facebook «#{social_pages(:facebook).name}» (#{social_pages(:facebook).url}), abilitata alla pubblicazione"
+    assert_includes prompt, "Instagram «#{social_pages(:instagram).name}»"
+    assert_includes prompt, "`#{ActiveStorage::Blob.service.path_for(creola.logo.key)}` (JPEG, logo.jpg;"
+    assert_includes prompt, "### Istruzioni specifiche di «#{creola.name}»"
+    assert_includes prompt, "Pubblichiamo di solito martedì o giovedì alle 20.30."
+
+    other = organizations(:san_michele).assistant_conversations.create!(token: SecureRandom.uuid)
+    prompt = AssistantRunner.new(other).system_prompt
+    assert_includes prompt, "Sei l'assistente dei post social di «Scuola San Michele Arcangelo»"
+    assert_includes prompt, "Logo: nessun logo caricato nell'app."
+    assert_includes prompt, "Non ce ne sono ancora."
+    [ "Santa Maria Goretti", "Creola", "maestre", "orari_calendario", "#E8654A", "logo_trasparente", "20.30", "scuola dell'infanzia" ].each do |creola_only|
+      assert_not_includes prompt, creola_only, "nelle istruzioni generali non resta niente della scuola dell'infanzia"
+    end
+    assert_not_includes prompt, "%{"
+    assert_not_includes prompt, "sito di contesto («", "senza sito di contesto, niente sezione sul sito"
+    assert_not_includes prompt, "## Foto e video del sito di contesto"
+  ensure
+    FileUtils.rm_rf(other.outbox) if other
+  end
+
+  test "la regola d'oro della positività e il profilo comunicativo entrano nelle istruzioni" do
+    creola = organizations(:creola)
+    prompt = AssistantRunner.new(@conversation).system_prompt
+    assert_includes prompt, "## La regola d'oro: sempre positività"
+    assert_includes prompt, "Mai contenuti negativi, astiosi, polemici"
+    assert_includes prompt, "## Volti: sempre oscurati"
+    assert_includes prompt, "**mai pubblicare foto o video\ncon volti riconoscibili**"
+    assert_includes prompt, "-scale 6% -scale 300x340! -blur 0x8", "il comando d'esempio arriva intero (il %% del modello diventa %)"
+    assert_not_includes prompt, "a meno di dirlo esplicitamente"
+    assert_includes prompt, "### Profilo comunicativo di «#{creola.name}»\n\nNon c'è ancora"
+
+    creola.update_columns(communication_profile: "# Profilo\n\n## Tono di voce\nGioioso e tenero.", profile_analyzed_at: Time.zone.local(2026, 11, 30, 16))
+    prompt = AssistantRunner.new(@conversation.reload).system_prompt
+    assert_match(/L'hai scritto tu analizzando il contesto \(\S* ?30 novembre 2026\)/, prompt)
+    assert_includes prompt, "#### Profilo\n\n##### Tono di voce\nGioioso e tenero.", "i titoli del profilo stanno sotto la sua sezione"
+    assert prompt.index("### Profilo comunicativo") < prompt.index("### Istruzioni specifiche")
+    assert_includes prompt, "Valgono più del profilo comunicativo e delle istruzioni generali."
+    assert_includes prompt, "## Grafiche: varietà e fantasia", "le sezioni generali restano riconoscibili"
+
+    batch = PostSuggestionBatch.new(SecureRandom.uuid, creola)
+    proposals = SuggestionRunner.new(batch).system_prompt
+    assert_includes proposals, "## La regola d'oro: sempre positività"
+    assert_includes proposals, "## Volti: sempre oscurati"
+    assert_includes proposals, "Gioioso e tenero."
+  ensure
+    batch&.discard!
+  end
+
+  test "l'analisi del contesto: istruzioni proprie, senza il profilo attuale, con più turni" do
+    creola = organizations(:creola)
+    creola.update_columns(communication_profile: "Profilo vecchio da non ripetere")
+    analysis = ContextAnalysis.new(creola)
+    runner = ProfileRunner.new(analysis)
+    prompt = runner.system_prompt
+    assert_includes prompt, "# Analizza il contesto di «#{creola.name}» e scrivi il suo profilo comunicativo"
+    assert_includes prompt, "## La regola d'oro: sempre positività"
+    assert_includes prompt, "Il contesto dell'organizzazione è la cartella `#{context}`"
+    assert_includes prompt, "Pubblichiamo di solito martedì o giovedì alle 20.30.", "le istruzioni specifiche valgono anche qui"
+    assert_not_includes prompt, "Profilo vecchio da non ripetere"
+    assert_not_includes prompt, "%{"
+    assert_includes runner.prompt, analysis.outbox.join("profilo.md").to_s
+    cmd = runner.command
+    assert_equal "150", cmd[cmd.index("--max-turns") + 1]
+    assert_includes cmd, "Edit(/#{analysis.outbox}/**)"
+
+    creola.update_column(:context_url, "https://www.scuolainfanziacreola.it/")
+    prompt = ProfileRunner.new(ContextAnalysis.new(creola.reload, token: analysis.token)).system_prompt
+    assert_includes prompt, "sito aspetto"
+  ensure
+    analysis&.discard!
+  end
+
+  test "con un sito come contesto: Claude lo legge anche a internet spento, e solo quello" do
+    organizations(:creola).update_column(:context_url, "https://www.scuolainfanziacreola.it/chi-siamo.html")
+    runner = AssistantRunner.new(@conversation.reload)
+    cmd = runner.command
+    allowed = cmd[(cmd.index("--allowedTools") + 1)...cmd.index("--disallowedTools")]
+
+    assert_equal "Read,Glob,Grep,Edit,Write,Bash,WebFetch", cmd[cmd.index("--tools") + 1]
+    assert_includes allowed, "WebFetch(domain:scuolainfanziacreola.it)"
+    assert_includes allowed, "WebFetch(domain:www.scuolainfanziacreola.it)"
+    assert_not_includes allowed, "WebSearch"
+    assert_not_includes allowed, "WebFetch(domain:it.wikipedia.org)"
+    assert_not_includes allowed, "WebFetch"
+    assert_not runner.readable_roots.include?(context.to_s)
+    assert_equal @conversation.outbox, runner.working_dir
+    assert_includes runner.system_prompt, "Il contesto dell'organizzazione è il sito https://www.scuolainfanziacreola.it/chi-siamo.html"
+    assert_includes runner.prompt("ciao"), "[Internet: spento, tranne il sito di contesto dell'organizzazione (scuolainfanziacreola.it)"
+    assert_includes runner.system_prompt, "## Foto e video del sito di contesto"
+    assert_includes runner.system_prompt, "#{Rails.root.join('bin/assistant')} sito scarica #{@conversation.outbox} 'https://…' 1 2 …"
+  end
+
+  test "senza contesto Claude legge solo l'app, e lo sa" do
+    organizations(:creola).update_column(:context_url, nil)
+    runner = AssistantRunner.new(@conversation.reload)
+    assert_equal [ Rails.root.to_s ], runner.readable_roots
+    assert_equal "Read,Glob,Grep,Edit,Write,Bash", runner.command.then { |cmd| cmd[cmd.index("--tools") + 1] }
+    assert_includes runner.system_prompt, "non è indicato un contesto"
+    assert_not_includes runner.imagemagick_policy.join("policy.xml").read, "contesto"
+  ensure
+    FileUtils.rm_rf(AssistantRunner::POLICY_ROOT.join(@conversation.outbox.basename.to_s))
   end
 
   test "riprende la sessione di Claude della conversazione" do

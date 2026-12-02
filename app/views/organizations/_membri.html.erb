@@ -1,0 +1,38 @@
+<%# I membri dell'organizzazione, con il ruolo. Gli editor e gli admin li aggiungono e li modificano da pagine
+    apposite e li rimuovono da qui, dopo una conferma. %>
+<section class="riquadro membri" id="membri">
+  <div class="riquadro-testa">
+    <h2>Membri <span class="vuoto">(<%= memberships.size %>)</span></h2>
+    <% if can?(:manage_members, organization) %>
+      <%= link_to "Aggiungi un membro", new_organization_membership_path(organization), class: "bottone bottone-principale bottone-piccolo" %>
+    <% end %>
+  </div>
+  <p class="aiuto">Gli ospiti vedono tutti i contenuti; gli editor li creano e modificano e gestiscono anche i membri.</p>
+
+  <% if memberships.empty? %>
+    <p class="vuoto">Ancora nessun membro.</p>
+  <% else %>
+    <ul class="elenco-membri">
+      <% memberships.each do |membership| %>
+        <li id="<%= dom_id(membership) %>">
+          <span class="membro-nome">
+            <strong><%= membership.user.full_name %></strong>
+            <span class="vuoto"><%= membership.user.email %></span>
+          </span>
+          <span class="pill <%= membership.editor? ? 'pill-published' : 'pill-neutra' %>"><%= membership.role_label %></span>
+          <% if membership.user.admin? %><span class="pill pill-scheduled">Amministratore</span><% end %>
+          <% if can?(:update, membership) %>
+            <%= link_to "Modifica", edit_organization_membership_path(organization, membership), class: "bottone bottone-piccolo" %>
+          <% end %>
+          <% if can?(:destroy, membership) %>
+            <%= button_to "Rimuovi", organization_membership_path(organization, membership), method: :delete,
+                          class: "bottone bottone-piccolo bottone-pericolo", title: "Togli #{membership.user.full_name} dai membri",
+                          form: { data: { turbo_confirm: "#{membership.user.full_name} non farà più parte di «#{organization.name}»: non ne vedrà più i contenuti." \
+                                                         "#{" Se non fa parte di altre organizzazioni, non potrà più entrare nell'app." unless membership.user.admin?}",
+                                          confirm_title: "Rimuovere il membro?", confirm_button: "Rimuovi", confirm_tone: "pericolo" } } %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

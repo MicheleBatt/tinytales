@@ -2,7 +2,7 @@ require "test_helper"
 
 class SuggestionRunnerTest < ActiveSupport::TestCase
   setup do
-    @batch = PostSuggestionBatch.new(SecureRandom.uuid)
+    @batch = PostSuggestionBatch.new(SecureRandom.uuid, organizations(:creola))
     @runner = SuggestionRunner.new(@batch, today: Date.new(2026, 10, 27))
   end
 
@@ -24,6 +24,17 @@ class SuggestionRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "## Grafiche: varietà e fantasia"
     assert_includes prompt, "## Video", "anche le regole sui video della chat"
     assert_not_includes prompt, "## Come proporre modifiche al post"
+    assert_includes prompt, "## Foto e video della pagina Facebook", "anche i comandi per le foto di Facebook"
+    assert_includes prompt, "### Istruzioni specifiche di «#{organizations(:creola).name}»"
+    assert_includes prompt, "Pubblichiamo di solito martedì o giovedì alle 20.30."
+    assert_not_includes prompt, "%{"
+  end
+
+  test "con un sito come contesto, le proposte sanno prenderne foto e video" do
+    organizations(:creola).update_column(:context_url, "https://www.scuolainfanziacreola.it/")
+    prompt = SuggestionRunner.new(PostSuggestionBatch.new(@batch.token, organizations(:creola).reload)).system_prompt
+    assert_includes prompt, "## Foto e video del sito di contesto"
+    assert_includes prompt, "sito scarica #{@batch.outbox}"
   end
 
   test "la richiesta dice il periodo e elenca i post già presenti" do
@@ -32,6 +43,7 @@ class SuggestionRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "a mercoledì 27 gennaio 2027"
     assert_includes prompt, "Promemoria Open Day"
     assert_includes prompt, "senza data · Festa di Natale"
+    assert_not_includes prompt, posts(:recita_san_michele).title, "solo i post della propria organizzazione"
   end
 end
 

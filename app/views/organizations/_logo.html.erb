@@ -1,0 +1,8 @@
+<%# Il logo dell'organizzazione in piccolo, o le iniziali se non ce l'ha. %>
+<span class="logo-organizzazione <%= local_assigns[:size] == :large ? 'logo-organizzazione-grande' : '' %>">
+  <% if organization.logo.attached? %>
+    <%= image_tag organization.logo.variant(resize_to_limit: [ 240, 240 ]), alt: "Logo di #{organization.name}" %>
+  <% else %>
+    <span class="logo-iniziali" aria-hidden="true"><%= organization.name.split.reject { |word| word.size < 3 }.first(2).map(&:first).join.upcase %></span>
+  <% end %>
+</span>

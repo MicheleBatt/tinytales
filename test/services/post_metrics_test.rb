@@ -7,7 +7,7 @@ class PostMetricsTest < ActiveSupport::TestCase
     @open_day = publications(:open_day_facebook)
   end
 
-  def all_publications = Publication.includes(:post, :social_page).to_a
+  def all_publications = Publication.joins(:post).where(posts: { organization_id: organizations(:creola).id }).includes(:post, :social_page).to_a
 
   test "salva visualizzazioni e persone dei soli post pubblicati sui social, con una batch" do
     @facebook.insights("1234_999", views: 916, reach: 320)

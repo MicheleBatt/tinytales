@@ -10,21 +10,37 @@ class PostSuggestionBatch
   MAX_PROPOSALS = 12
   HORIZON = 3.months
   MEDIA = /\.(jpe?g|png|gif|webp|mp4|mov|m4v|webm)\z/i
+  # Il file, nella cartella della sessione, con l'id dell'organizzazione a cui appartiene.
+  OWNER_FILE = "organizzazione"
 
-  attr_reader :token
+  attr_reader :token, :organization
 
-  def self.find(token)
-    new(token) if token.to_s.match?(TOKEN_FORMAT)
+  # Una sessione appartiene all'organizzazione da cui è partita: da un'altra non si trova.
+  def self.find(token, organization)
+    return unless token.to_s.match?(TOKEN_FORMAT)
+
+    batch = new(token, organization)
+    batch if batch.owned?
   end
 
-  def initialize(token)
+  def initialize(token, organization)
     raise ArgumentError, "token non valido" unless token.to_s.match?(TOKEN_FORMAT)
 
     @token = token.to_s
+    @organization = organization
   end
 
+  # La cartella nasce segnata con l'organizzazione che l'ha creata, e resta sua.
+  def owned? = outbox.join(OWNER_FILE).read.strip == organization.id.to_s
+
   # La cartella di lavoro: Claude può scriverci, e da qui si servono le anteprime.
-  def outbox = ROOT.join(token).tap(&:mkpath)
+  def outbox
+    ROOT.join(token).tap do |dir|
+      dir.mkpath
+      owner = dir.join(OWNER_FILE)
+      owner.write(organization.id.to_s) unless owner.exist?
+    end
+  end
 
   # Il motore della chat lo usa per riprendere una conversazione: qui si parte sempre da zero.
   def claude_session_id = nil
@@ -87,16 +103,17 @@ class PostSuggestionBatch
     path if name.match?(MEDIA) && path.file? && path.realpath.to_s.start_with?(outbox.realpath.to_s + "/")
   end
 
-  # Crea le bozze delle proposte tenute (nell'ordine di Claude), tutte sulla pagina Facebook,
-  # poi cancella la cartella di lavoro. Tutto o niente.
-  def approve!(ids)
+  # Crea le bozze delle proposte tenute (nell'ordine di Claude), tutte sulla pagina Facebook
+  # dell'organizzazione (se è abilitata), poi cancella la cartella di lavoro. Tutto o niente.
+  # Le bozze sono dell'utente che le approva: le ha preparate Claude, ma le ha create lui.
+  def approve!(ids, user:)
     ids = Array(ids).map(&:to_i)
     chosen = proposals.select { |p| ids.include?(p["id"]) }
-    pages = SocialPage.where(platform: "facebook")
+    pages = organization.publishing_pages.select { |page| page.platform == "facebook" }
 
     posts = Post.transaction do
       chosen.map do |p|
-        post = Post.new(title: p["title"], body: p["body"].presence, notes: p["notes"].presence,
+        post = organization.posts.new(user:, title: p["title"], body: p["body"].presence, notes: p["notes"].presence,
                         publish_at: Time.zone.parse(p["publish_at"]), status: :draft, social_pages: pages)
         post.media = p["files"].filter_map { |name| file(name) }.map do |path|
           { io: path.open, filename: path.basename.to_s, content_type: Marcel::MimeType.for(path) }
@@ -124,8 +141,8 @@ class PostSuggestionBatch
     nil
   end
 
-  # Un file può venire dalla cartella di lavoro (grafiche create da Claude) o dalle immagini del sito:
-  # in questo secondo caso lo copiamo, così tutto ciò che serve sta in un posto solo.
+  # Un file può venire dalla cartella di lavoro (grafiche create da Claude) o dalla cartella di contesto
+  # dell'organizzazione: in questo secondo caso lo copiamo, così tutto ciò che serve sta in un posto solo.
   def import_file(path)
     path = Pathname(path.to_s.strip)
     return unless path.absolute? && path.file? && path.basename.to_s.match?(MEDIA)
@@ -133,8 +150,8 @@ class PostSuggestionBatch
     real = path.realpath.to_s
     return path.basename.to_s if real.start_with?(outbox.realpath.to_s + "/")
 
-    site_assets = AssistantRunner::SITE_ROOT.join("assets").realpath.to_s + "/"
-    return unless real.start_with?(site_assets)
+    context = organization.context_root or return
+    return unless real.start_with?("#{context}/")
 
     name = path.basename.to_s
     name = "#{path.basename('.*')}-#{SecureRandom.hex(2)}#{path.extname}" if outbox.join(name).exist?

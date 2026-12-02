@@ -31,7 +31,7 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
     @original_runner = PostSuggestionsController.runner_class
     PostSuggestionsController.runner_class = FakeRunner
     @token = SecureRandom.uuid
-    @batch = PostSuggestionBatch.new(@token)
+    @batch = PostSuggestionBatch.new(@token, organizations(:creola))
     graphic = @batch.outbox.join("auguri.png")
     FileUtils.cp(file_fixture("sample.jpg"), graphic)
     FakeRunner.proposals = [
@@ -53,7 +53,7 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
   end
 
   test "l'elenco ha il bottone e la finestra con la spiegazione" do
-    get posts_path
+    get organization_posts_path(organizations(:creola))
     assert_select ".azioni-testa button.bottone-claude[data-action='post-suggestions#open']", /Proponi post con Claude/
     assert_select "dialog.proposte .proposte-intro", /Nel database\s+non viene salvato niente/
   end
@@ -61,7 +61,7 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
   test "trasmette stato e proposte valide, scartando quelle fuori periodo, senza toccare il database" do
     travel_to Time.zone.local(2026, 10, 27, 10) do
       assert_no_difference "Post.count" do
-        post post_suggestions_path, params: { token: @token }
+        post organization_post_suggestions_path(organizations(:creola)), params: { token: @token }
       end
     end
     assert_response :success
@@ -86,17 +86,18 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
   end
 
   test "approvando, le proposte tenute diventano bozze su Facebook, con i file; poi la cartella sparisce" do
-    travel_to(Time.zone.local(2026, 10, 27, 10)) { post post_suggestions_path, params: { token: @token } }
+    travel_to(Time.zone.local(2026, 10, 27, 10)) { post organization_post_suggestions_path(organizations(:creola)), params: { token: @token } }
     ids = events.select { |e| e["type"] == "proposal" }.map { |e| e.dig("proposal", "id") }
 
     assert_difference "Post.count", 1 do
-      post approve_post_suggestions_path(@token), params: { ids: [ ids.first ] }
+      post organization_approve_post_suggestions_path(organizations(:creola), @token), params: { ids: [ ids.first ] }
     end
     assert_response :success
-    assert_equal({ "created" => 1, "redirect" => posts_path }, response.parsed_body)
+    assert_equal({ "created" => 1, "redirect" => organization_posts_path(organizations(:creola)) }, response.parsed_body)
 
     created = Post.order(:id).last
     assert created.draft?
+    assert_equal users(:michele), created.user, "le bozze preparate da Claude sono di chi le approva"
     assert_equal "Auguri di Natale", created.title
     assert_equal "Buon Natale!\nDa tutti noi.", created.body
     assert_equal Time.zone.local(2026, 12, 22, 20, 30), created.publish_at
@@ -105,26 +106,41 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
     assert_not PostSuggestionBatch::ROOT.join(@token).exist?
 
     follow_redirect! rescue nil
-    get posts_path
+    get organization_posts_path(organizations(:creola))
     assert_select ".flash, .avviso, [class*=notice]", /Creata 1 bozza proposta da Claude/
   end
 
   test "annulla tutto cancella proposte e file, senza creare niente" do
-    travel_to(Time.zone.local(2026, 10, 27, 10)) { post post_suggestions_path, params: { token: @token } }
+    travel_to(Time.zone.local(2026, 10, 27, 10)) { post organization_post_suggestions_path(organizations(:creola)), params: { token: @token } }
     assert_no_difference "Post.count" do
-      delete post_suggestion_path(@token)
+      delete organization_post_suggestion_path(organizations(:creola), @token)
     end
     assert_response :no_content
     assert_not PostSuggestionBatch::ROOT.join(@token).exist?
   end
 
+  test "una sessione di proposte non si usa dall'indirizzo di un'altra organizzazione" do
+    san_michele = organizations(:san_michele)
+    assert_nil PostSuggestionBatch.find(@token, san_michele)
+
+    assert_no_difference("Post.count") do
+      post organization_approve_post_suggestions_path(san_michele, @token), params: { ids: [ 1 ] }
+    end
+    assert_response :not_found
+    get organization_post_suggestion_file_path(san_michele, @token, "auguri.png")
+    assert_response :not_found
+    delete organization_post_suggestion_path(san_michele, @token)
+    assert_response :not_found
+    assert @batch.outbox.join("auguri.png").exist?
+  end
+
   test "token e file non validi non passano" do
-    post post_suggestions_path, params: { token: "../../etc" }
+    post organization_post_suggestions_path(organizations(:creola)), params: { token: "../../etc" }
     assert_response :unprocessable_content
 
-    get post_suggestion_file_path(@token, "proposte.json")
+    get organization_post_suggestion_file_path(organizations(:creola), @token, "proposte.json")
     assert_response :not_found
-    delete post_suggestion_path("non-un-token")
+    delete organization_post_suggestion_path(organizations(:creola), "non-un-token")
     assert_response :not_found
   end
 end

@@ -7,39 +7,42 @@
   </p>
 <% end %>
 
-<div data-controller="post-suggestions" data-post-suggestions-url-value="<%= post_suggestions_path %>">
+<div data-controller="post-suggestions" data-post-suggestions-url-value="<%= organization_post_suggestions_path(@organization) %>">
 <div class="titolo-con-azione pagina-testa">
   <div>
     <h1 class="pagina-titolo">Post</h1>
     <p class="pagina-sotto">I post delle pagine social della scuola</p>
   </div>
   <div class="azioni-testa">
+    <% editor = can?(:edit_content, @organization) %>
+    <% if editor %>
     <button type="button" class="bottone bottone-claude" data-action="post-suggestions#open"
             data-post-suggestions-target="opener" aria-haspopup="dialog"
             title="Claude esamina i prossimi tre mesi e propone dei post">
       <span class="stellina" aria-hidden="true">✦</span> <span class="etichetta">Proponi post con Claude</span>
     </button>
-    <%= link_to "♪ Musicoteca", music_tracks_path, class: "bottone bottone-secondario",
+    <% end %>
+    <%= link_to "♪ Musicoteca", organization_music_tracks_path(@organization), class: "bottone bottone-secondario",
                 title: "I brani che Claude può usare come sottofondo dei video" %>
     <%# type="button": con un submit qui, che precede «Filtra», il tasto Invio nei filtri esporterebbe il PDF. %>
     <button type="button" form="filtri-post" class="bottone bottone-secondario bottone-esporta"
             title="Il report in PDF dei post, con i filtri impostati qui sotto"
             data-controller="report-export" data-action="report-export#download"
-            data-report-export-url-value="<%= report_posts_path %>">⤓ Esporta PDF</button>
-    <%= link_to "Nuovo post", new_post_path, class: "bottone bottone-principale" %>
+            data-report-export-url-value="<%= report_organization_posts_path(@organization) %>">⤓ Esporta PDF</button>
+    <% if editor %><%= link_to "Nuovo post", new_organization_post_path(@organization), class: "bottone bottone-principale" %><% end %>
   </div>
 </div>
-<%= render "proposte" %>
+<%= render "proposte" if editor %>
 </div>
 
 <div class="barra-stati">
   <nav class="schede-stato" aria-label="Filtra per stato">
     <% current = params.dig(:q, :status_eq).presence %>
-    <%= link_to posts_path, class: [ "tab-stato", ("attiva" unless current) ], "aria-current": ("page" unless current) do %>
+    <%= link_to organization_posts_path(@organization), class: [ "tab-stato", ("attiva" unless current) ], "aria-current": ("page" unless current) do %>
       Tutti <span class="conteggio"><%= @counts.values.sum %></span>
     <% end %>
     <% [ [ "scheduled", "Programmati" ], [ "draft", "Bozze" ], [ "published", "Pubblicati" ] ].each do |status, label| %>
-      <%= link_to posts_path(q: { status_eq: status }), class: [ "tab-stato", "tab-stato-#{status}", ("attiva" if current == status) ],
+      <%= link_to organization_posts_path(@organization, q: { status_eq: status }), class: [ "tab-stato", "tab-stato-#{status}", ("attiva" if current == status) ],
                   "aria-current": ("page" if current == status) do %>
         <%= label %> <span class="conteggio"><%= @counts.fetch(status, 0) %></span>
       <% end %>
@@ -47,7 +50,7 @@
   </nav>
   <p class="prossimo">
     <% if @next_post %>
-      Prossimo in uscita: <%= link_to @next_post.title, @next_post %>
+      Prossimo in uscita: <%= link_to @next_post.title, [ @organization, @next_post ] %>
       <span class="data-mono"><%= publish_time(@next_post, format: :short) %></span> · <%= days_label(@next_post.publish_at) %>
     <% else %>
       Nessun post programmato
@@ -55,7 +58,7 @@
   </p>
 </div>
 
-<%= search_form_for @q, url: posts_path, html: { id: "filtri-post", class: "filtri", data: { turbo_action: "advance" } } do |f| %>
+<%= search_form_for @q, url: organization_posts_path(@organization), html: { id: "filtri-post", class: "filtri", data: { turbo_action: "advance" } } do |f| %>
   <% if @view == "calendario" %><%= hidden_field_tag :mese, @month.strftime("%Y-%m"), id: nil %><% end %>
   <div class="filtro filtro-largo filtro-cerca">
     <%= f.label :title_or_body_or_notes_cont, "Cerca" %>
@@ -92,7 +95,7 @@
   </label>
   <div class="filtri-azioni">
     <%= f.submit "Filtra", class: "bottone", name: nil %>
-    <%= link_to "Azzera", posts_path, class: "bottone bottone-secondario" %>
+    <%= link_to "Azzera", organization_posts_path(@organization), class: "bottone bottone-secondario" %>
   </div>
 <% end %>
 
@@ -125,6 +128,6 @@
       <%= render partial: "post", collection: @posts, locals: { stats: @stats } %>
     </div>
   <% else %>
-    <p class="vuoto">Nessun post corrisponde ai filtri. <%= link_to "Mostra tutti i post", posts_path %></p>
+    <p class="vuoto">Nessun post corrisponde ai filtri. <%= link_to "Mostra tutti i post", organization_posts_path(@organization) %></p>
   <% end %>
 </div>

@@ -17,6 +17,11 @@ gem "stimulus-rails"
 gem "pg", "~> 1.6"
 # Filtri di ricerca sull'elenco dei post
 gem "ransack", "~> 4.4"
+
+# Accesso all'app con email e password [https://github.com/heartcombo/devise]
+gem "devise", "~> 5.0"
+# Permessi: chi può vedere e fare cosa [https://github.com/CanCanCommunity/cancancan]
+gem "cancancan", "~> 3.6"
 # Miniature delle immagini allegate (Active Storage, con ImageMagick)
 gem "image_processing", "~> 1.14"
 

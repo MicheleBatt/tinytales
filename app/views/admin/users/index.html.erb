@@ -1,0 +1,37 @@
+<% content_for :title, "Utenti · TinyTales" %>
+
+<div class="titolo-con-azione pagina-testa">
+  <div>
+    <h1 class="pagina-titolo">Utenti</h1>
+    <p class="pagina-sotto">Chi può entrare in TinyTales, con il suo ruolo e le sue organizzazioni</p>
+  </div>
+  <div class="azioni-testa">
+    <%= link_to "Nuovo utente", new_admin_user_path, class: "bottone bottone-principale" %>
+  </div>
+</div>
+
+<div class="elenco-post elenco-utenti">
+  <div class="elenco-testa" aria-hidden="true">
+    <span>Utente</span><span>Organizzazioni</span><span>Post</span><span></span>
+  </div>
+  <% @users.each do |user| %>
+    <% memberships = user.memberships.select { |m| !m.organization.deleted? }.sort_by { |m| m.organization.name.downcase } %>
+    <div class="riga riga-utente" id="<%= dom_id(user) %>">
+      <div class="riga-principale">
+        <span class="riga-titolo"><%= user.full_name %><% if user == current_user %> <span class="vuoto">(tu)</span><% end %></span>
+        <span class="riga-estratto"><%= user.email %></span>
+      </div>
+      <div class="riga-segni-brano segni-utente">
+        <% if user.admin? %><span class="pill pill-scheduled">Amministratore</span><% end %>
+        <% memberships.each do |m| %>
+          <span class="pill <%= m.editor? ? 'pill-published' : 'pill-neutra' %>" title="<%= m.role_label %>"><%= m.organization.name %> · <%= m.role_label.downcase %></span>
+        <% end %>
+        <% if memberships.empty? && !user.admin? %><span class="pill pill-late">nessuna: non può entrare</span><% end %>
+      </div>
+      <span class="data-mono"><%= @post_counts.fetch(user.id, 0) %></span>
+      <div class="azioni-brano">
+        <%= link_to "Modifica", edit_admin_user_path(user), class: "bottone" %>
+      </div>
+    </div>
+  <% end %>
+</div>

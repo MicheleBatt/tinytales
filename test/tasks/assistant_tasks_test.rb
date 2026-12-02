@@ -6,7 +6,7 @@ class AssistantTasksTest < ActiveSupport::TestCase
 
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("assistant:import_files")
-    @conversation = AssistantConversation.create!(token: SecureRandom.uuid, post: posts(:mensa))
+    @conversation = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, post: posts(:mensa))
     folder = @conversation.outbox
     @user = @conversation.messages.create!(role: "user", content: "ecco", attachments: [ { "name" => "appunti.txt", "kind" => "testo" } ])
     @first = @conversation.messages.create!(role: "assistant", content: "```proposta:file\n/vecchio/percorso/#{@conversation.token}/grafica.jpg\n```")
@@ -44,9 +44,26 @@ class AssistantTasksTest < ActiveSupport::TestCase
     assert_equal "JPG", @conversation.outbox.join("grafica.jpg").read, "e Claude la ritrova nella cartella"
   end
 
+  test "i comandi per Claude mostrano solo post e brani dell'organizzazione della chat" do
+    organizations(:san_michele).music_tracks.create!(title: "Marcia della San Michele", source_url: "https://pixabay.com/music/m-1/",
+                                                     license: "CC0", moods: %w[allegra], tempo: "vivace",
+                                                     audio: { io: file_fixture("brano.mp3").open, filename: "brano.mp3", content_type: "audio/mpeg" })
+    ENV["TINYTALES_ORGANIZATION_ID"] = organizations(:creola).id.to_s
+    listing = run_task("assistant:posts")
+    assert_includes listing, "Promemoria Open Day"
+    assert_not_includes listing, posts(:recita_san_michele).title
+    assert_not_includes run_task("assistant:musica"), "Marcia della San Michele"
+
+    ENV["TINYTALES_ORGANIZATION_ID"] = organizations(:san_michele).id.to_s
+    assert_includes run_task("assistant:posts"), posts(:recita_san_michele).title
+    assert_includes run_task("assistant:musica"), "Marcia della San Michele"
+  ensure
+    ENV.delete("TINYTALES_ORGANIZATION_ID")
+  end
+
   test "la pulizia cancella solo le chat senza post più vecchie del limite" do
-    vecchia = AssistantConversation.create!(token: SecureRandom.uuid, updated_at: 20.days.ago)
-    recente = AssistantConversation.create!(token: SecureRandom.uuid, updated_at: 2.days.ago)
+    vecchia = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, updated_at: 20.days.ago)
+    recente = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, updated_at: 2.days.ago)
     output = perform_enqueued_jobs { run_task("assistant:cleanup") }
 
     assert_match(/più vecchie di 14 giorni: 1/, output)

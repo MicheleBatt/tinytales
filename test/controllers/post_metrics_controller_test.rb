@@ -17,7 +17,7 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
   test "lista e griglia mostrano i numeri salvati, con le icone, e chiedono quelli aggiornati senza aspettare Facebook" do
     save_readings
     %w[lista griglia].each do |view|
-      get posts_path(vista: view)
+      get organization_posts_path(organizations(:creola), vista: view)
       assert_response :success
       assert_select ".elenco-testa span", text: "Statistiche"
       assert_select "#metriche-#{@post.id}.riga-metriche" do
@@ -26,7 +26,7 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
         assert_select ".metrica[title='Persone raggiunte'] .metrica-numero", text: "320"
       end
       assert_select ".elenco-post[data-controller=stats-refresh][data-stats-refresh-url-value=?]",
-                    statistiche_posts_path(ids: @post.id.to_s, contesto: "elenco")
+                    statistiche_organization_posts_path(organizations(:creola), ids: @post.id.to_s, contesto: "elenco")
     end
     assert_select ".elenco-post.vista-griglia"
     assert_empty @facebook.batches
@@ -40,10 +40,10 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
 
   test "con le reazioni: terza misura in elenco, riquadro con il dettaglio per tipo e terzo grafico nella pagina" do
     save_readings_with_reactions
-    get posts_path(vista: "lista")
+    get organization_posts_path(organizations(:creola), vista: "lista")
     assert_select "#metriche-#{@post.id} .metrica[title=Reazioni] .metrica-numero", text: "21"
 
-    get post_path(@post)
+    get organization_post_path(organizations(:creola), @post)
     assert_select "#statistiche-#{@post.id} .statistica-reactions" do
       assert_select ".statistica-etichetta", text: "REAZIONI"
       assert_select ".statistica-numero", text: "21"
@@ -61,26 +61,26 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#statistiche-#{@post.id} .statistica-didascalia", count: 1
     assert_select "#grafici-#{@post.id} .grafici-nota", text: /condivisioni contano anche quelle private/
 
-    get posts_path(vista: "griglia")
+    get organization_posts_path(organizations(:creola), vista: "griglia")
     assert_select "#metriche-#{@post.id} .metrica[title^='Condivisioni: Tutte le condivisioni'] .metrica-numero", text: "7"
   end
 
   test "senza reazioni lette, la terza misura e il terzo grafico non compaiono" do
     save_readings
-    get post_path(@post)
+    get organization_post_path(organizations(:creola), @post)
     assert_select ".statistica-reactions", count: 0
     assert_select "#grafici-#{@post.id} figure.grafico", count: 2
-    get posts_path(vista: "lista")
+    get organization_posts_path(organizations(:creola), vista: "lista")
     assert_select "#metriche-#{@post.id} .metrica[title=Reazioni]", count: 0
   end
 
   test "l'elenco si ordina anche per reazioni; il report le mostra con il dettaglio" do
     save_readings_with_reactions
-    other = Post.create!(title: "Altro pubblicato", body: "Testo", status: :published, publish_at: Time.zone.local(2026, 11, 10, 9))
+    other = organizations(:creola).posts.create!(user: users(:michele), title: "Altro pubblicato", body: "Testo", status: :published, publish_at: Time.zone.local(2026, 11, 10, 9))
     other_publication = Publication.create!(post: other, social_page: social_pages(:facebook), remote_id: "1234_777", remote_kind: "feed")
     PublicationMetric.record!(other_publication, views: 5, reach: 5, reactions: 40, at: Time.zone.local(2026, 11, 16, 9))
 
-    titles = ->(sort) { get posts_path(vista: "lista", q: { s: sort }); css_select(".riga h3").map(&:text) }
+    titles = ->(sort) { get organization_posts_path(organizations(:creola), vista: "lista", q: { s: sort }); css_select(".riga h3").map(&:text) }
     assert_equal [ other.title, @post.title ], titles.("reactions desc").first(2)
     assert_equal [ @post.title, other.title ], titles.("reactions asc").first(2)
     assert_select "#q_s option", text: "Più reazioni"
@@ -92,7 +92,7 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     printed = []
     PostsReport.printer = ->(html, pdf_path) { printed << File.read(html); File.write(pdf_path, "%PDF-1.4 finto") }
     PostsReport.text_of = ->(_pdf) { [] }
-    get report_posts_path
+    get report_organization_posts_path(organizations(:creola))
     card = Nokogiri::HTML(printed.last).css(".scheda").find { |section| section.at_css("h2").text == @post.title }
     assert_equal [ "VISUALIZZAZIONI", "PERSONE RAGGIUNTE", "REAZIONI", "CONDIVISIONI" ], card.css(".statistica .etichetta").map { |e| e.text.strip }
     assert_equal [ "👍 19", "❤️ 2" ], card.css(".statistica .tipi span").map(&:text)
@@ -105,13 +105,13 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
 
   test "i post non pubblicati non hanno numeri né letture" do
     save_readings
-    get posts_path(q: { status_eq: "draft" })
+    get organization_posts_path(organizations(:creola), q: { status_eq: "draft" })
     assert_select ".riga-metriche .metrica", count: 0
     assert_select "[data-controller=stats-refresh]", count: 0
   end
 
   test "il calendario non chiede le statistiche dell'elenco" do
-    get posts_path(vista: "calendario")
+    get organization_posts_path(organizations(:creola), vista: "calendario")
     assert_select "[data-controller=stats-refresh]", count: 0
   end
 
@@ -119,7 +119,7 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     save_readings
     @facebook.insights("1234_999", views: 1000, reach: 350)
 
-    get statistiche_posts_path(ids: "#{@post.id},#{posts(:mensa).id}", contesto: "elenco")
+    get statistiche_organization_posts_path(organizations(:creola), ids: "#{@post.id},#{posts(:mensa).id}", contesto: "elenco")
     assert_response :success
     assert_equal "text/vnd.turbo-stream.html", response.media_type
     assert_select "turbo-stream[action=replace][target=metriche-#{@post.id}] .metrica-numero", text: "1.000"
@@ -129,7 +129,7 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
 
   test "la pagina del post scrive i numeri per esteso e mostra i due grafici dell'andamento" do
     save_readings
-    get post_path(@post)
+    get organization_post_path(organizations(:creola), @post)
     assert_select "#statistiche-#{@post.id}" do
       assert_select ".statistica-etichetta", text: "VISUALIZZAZIONI"
       assert_select ".statistica-etichetta", text: "PERSONE RAGGIUNTE"
@@ -144,16 +144,16 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#grafici-#{@post.id} figcaption", text: "Visualizzazioni"
     assert_select "#grafici-#{@post.id} figcaption", text: "Persone raggiunte"
     assert_select "span[hidden][data-controller=stats-refresh][data-stats-refresh-url-value=?]",
-                  statistiche_posts_path(ids: @post.id.to_s, contesto: "pagina")
+                  statistiche_organization_posts_path(organizations(:creola), ids: @post.id.to_s, contesto: "pagina")
   end
 
   test "l'elenco si ordina per visualizzazioni e persone raggiunte, nei due versi; chi non ha numeri va in fondo" do
     save_readings
-    other = Post.create!(title: "Altro pubblicato", body: "Testo", status: :published, publish_at: Time.zone.local(2026, 11, 10, 9))
+    other = organizations(:creola).posts.create!(user: users(:michele), title: "Altro pubblicato", body: "Testo", status: :published, publish_at: Time.zone.local(2026, 11, 10, 9))
     other_publication = Publication.create!(post: other, social_page: social_pages(:facebook), remote_id: "1234_777", remote_kind: "feed")
     PublicationMetric.record!(other_publication, views: 500, reach: 400, at: Time.zone.local(2026, 11, 15, 9))
 
-    titles = ->(sort) { get posts_path(vista: "lista", q: { s: sort }); css_select(".riga h3").map(&:text) }
+    titles = ->(sort) { get organization_posts_path(organizations(:creola), vista: "lista", q: { s: sort }); css_select(".riga h3").map(&:text) }
     assert_equal [ @post.title, other.title ], titles.("views desc").first(2)
     assert_equal [ other.title, @post.title ], titles.("views asc").first(2)
     assert_equal [ other.title, @post.title ], titles.("reach desc").first(2)
@@ -161,15 +161,15 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#q_s option[selected][value=?]", "reach asc"
     assert_select "#q_s option", text: "Più visualizzazioni"
     assert_select "#q_s option", text: "Meno persone raggiunte"
-    assert_equal Post.count, css_select(".riga").size, "anche i post senza numeri restano nell'elenco, in fondo"
+    assert_equal organizations(:creola).posts.count, css_select(".riga").size, "anche i post senza numeri restano nell'elenco, in fondo"
   end
 
   test "la pagina di un post pubblicato senza letture lo dice; quella di una bozza non ne parla" do
-    get post_path(@post)
+    get organization_post_path(organizations(:creola), @post)
     assert_select "#statistiche-#{@post.id}", text: /in arrivo dai social/
     assert_select "#grafici-#{@post.id} .vuoto"
 
-    get post_path(posts(:mensa))
+    get organization_post_path(organizations(:creola), posts(:mensa))
     assert_select ".statistiche", count: 0
     assert_select ".grafici", count: 0
     assert_select "[data-controller=stats-refresh]", count: 0
@@ -179,20 +179,20 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     save_readings
     @facebook.insights("1234_999", views: 1200, reach: 400)
 
-    get statistiche_posts_path(ids: @post.id.to_s, contesto: "pagina")
+    get statistiche_organization_posts_path(organizations(:creola), ids: @post.id.to_s, contesto: "pagina")
     assert_select "turbo-stream[action=replace][target=statistiche-#{@post.id}] .statistica-numero", text: "1.200"
     assert_select "turbo-stream[action=replace][target=grafici-#{@post.id}] svg.trend-chart", count: 2
   end
 
   test "il popup del calendario ha numeri, grafici uno sotto l'altro e la sua lettura" do
     save_readings
-    get preview_post_path(@post)
+    get preview_organization_post_path(organizations(:creola), @post)
     assert_select ".anteprima-post #statistiche-#{@post.id} .statistica-numero", text: "916"
     assert_select ".anteprima-post #grafici-#{@post.id}.grafici-popup svg.trend-chart", count: 2
     assert_select "span[data-controller=stats-refresh][data-stats-refresh-url-value=?]",
-                  statistiche_posts_path(ids: @post.id.to_s, contesto: "popup")
+                  statistiche_organization_posts_path(organizations(:creola), ids: @post.id.to_s, contesto: "popup")
 
-    get statistiche_posts_path(ids: @post.id.to_s, contesto: "popup")
+    get statistiche_organization_posts_path(organizations(:creola), ids: @post.id.to_s, contesto: "popup")
     assert_select "turbo-stream[target=grafici-#{@post.id}] .grafici-popup"
   end
 
@@ -203,7 +203,7 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     save_readings
     @facebook.insights("1234_999", views: 1500, reach: 410)
 
-    get report_posts_path
+    get report_organization_posts_path(organizations(:creola))
     assert_response :success
     assert_equal [ 1500, 410 ], [ @open_day.latest_metric.total_views, @open_day.latest_metric.total_reach ]
     html = Nokogiri::HTML(printed.last)
@@ -223,7 +223,7 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     PostsReport.text_of = ->(_pdf) { [] }
     @facebook.fail_on(:batch, //, "Facebook non risponde")
 
-    get report_posts_path
+    get report_organization_posts_path(organizations(:creola))
     assert_response :success
     assert_empty PublicationMetric.all
   ensure

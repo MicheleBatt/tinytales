@@ -11,7 +11,7 @@
       <h2 class="calendario-mese"><%= l(@month, format: "%B %Y").upcase_first %></h2>
     </div>
 
-    <%= form_with url: posts_path, method: :get, class: "calendario-salta", data: { controller: "autosubmit", turbo_action: "advance" } do %>
+    <%= form_with url: organization_posts_path(@organization), method: :get, class: "calendario-salta", data: { controller: "autosubmit", turbo_action: "advance" } do %>
       <% (request.query_parameters["q"] || {}).each do |key, value| %>
         <%= hidden_field_tag "q[#{key}]", value, id: nil %>
       <% end %>
@@ -40,9 +40,9 @@
            aria-label="<%= l(day, format: :long) %>: <%= pluralize(posts.size, "post", plural: "post") %>">
         <div class="giorno-numero"><%= day.day == 1 ? l(day, format: "%-d %b") : day.day %></div>
         <% posts.each do |post| %>
-          <%= link_to post, class: "evento evento-#{post.overdue? && post.scheduled? ? 'late' : post.status}",
+          <%= link_to [ @organization, post ], class: "evento evento-#{post.overdue? && post.scheduled? ? 'late' : post.status}",
                       title: "#{post.title} · #{status_label(post.status)} · #{l(post.publish_at, format: :short)}",
-                      data: { action: "post-preview#open", preview_url: preview_post_path(post) }, "aria-haspopup": "dialog" do %>
+                      data: { action: "post-preview#open", preview_url: preview_organization_post_path(@organization, post) }, "aria-haspopup": "dialog" do %>
             <span class="evento-ora"><%= post.publish_at.strftime("%H.%M") %></span>
             <span class="evento-titolo"><%= post.title %></span>
           <% end %>
@@ -55,8 +55,8 @@
     <div class="calendario-senza-data">
       <span class="calendario-senza-data-titolo">Senza data</span>
       <% @undated_posts.each do |post| %>
-        <%= link_to post, class: "evento evento-#{post.status}", title: post.title,
-                    data: { action: "post-preview#open", preview_url: preview_post_path(post) }, "aria-haspopup": "dialog" do %>
+        <%= link_to [ @organization, post ], class: "evento evento-#{post.status}", title: post.title,
+                    data: { action: "post-preview#open", preview_url: preview_organization_post_path(@organization, post) }, "aria-haspopup": "dialog" do %>
           <span class="evento-titolo"><%= post.title %></span>
         <% end %>
       <% end %>

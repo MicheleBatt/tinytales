@@ -27,14 +27,14 @@ class VideoSetupTest < ActiveSupport::TestCase
     error = assert_raises(Assistant::Video::Error) { video("scene" => [ { "immagine" => @photo, "durata" => 1 } ]) }
     assert_match(/formato non ammesso|puoi usare solo/, error.message, "senza l'app il file non si usa")
 
-    VideoSetup.apply!
+    VideoSetup.apply!(organizations(:creola))
     v = video("scene" => [ { "immagine" => @photo, "durata" => 1 } ])
     assert_includes v.command.each_cons(4).to_a, [ "-f", "image2", "-pattern_type", "none" ]
     assert_includes v.command, "file:#{@photo}"
   end
 
   test "un file di storage che non è un allegato non si usa" do
-    VideoSetup.apply!
+    VideoSetup.apply!(organizations(:creola))
     stray = File.join(ActiveStorage::Blob.service.root, "zz", "zz", "nonunallegato")
     FileUtils.mkdir_p(File.dirname(stray))
     File.write(stray, "x")
@@ -45,7 +45,7 @@ class VideoSetupTest < ActiveSupport::TestCase
   end
 
   test "un allegato si usa solo per il suo tipo: una foto non diventa musica" do
-    VideoSetup.apply!
+    VideoSetup.apply!(organizations(:creola))
     error = assert_raises(Assistant::Video::Error) do
       video("scene" => [ { "video" => @photo, "durata" => 1 } ])
     end
@@ -55,10 +55,10 @@ class VideoSetupTest < ActiveSupport::TestCase
   test "monta davvero un video con una foto di un post e un brano della musicoteca" do
     skip "ffmpeg non installato" unless system("which ffmpeg > /dev/null 2>&1")
 
-    track = MusicTrack.create!(title: "Giornata felice", source_url: "https://pixabay.com/music/x-1/", license: "CC0",
+    track = organizations(:creola).music_tracks.create!(title: "Giornata felice", source_url: "https://pixabay.com/music/x-1/", license: "CC0",
                                moods: %w[allegra], tempo: "vivace",
                                audio: { io: file_fixture("brano.mp3").open, filename: "brano.mp3", content_type: "audio/mpeg" })
-    VideoSetup.apply!
+    VideoSetup.apply!(organizations(:creola))
     v = video("musica" => { "brano" => track.id },
               "scene" => [ { "immagine" => @photo, "durata" => 1, "movimento" => "zoom-avanti" },
                            { "immagine" => LOGO, "durata" => 1, "adattamento" => "contieni" } ])

@@ -8,8 +8,9 @@ class PostsReportTest < ActiveSupport::TestCase
     PostsReport.text_of = nil
   end
 
-  def report(posts = Post.all, **options)
-    PostsReport.new(posts.includes(:social_pages, publications: :social_page, media_attachments: :blob).order(:publish_at), **options)
+  def report(posts = organizations(:creola).posts, organization: organizations(:creola), **options)
+    PostsReport.new(posts.includes(:social_pages, publications: :social_page, media_attachments: :blob).order(:publish_at),
+                    organization:, **options)
   end
 
   test "un unico flusso dal post più vecchio al più recente, con quelli senza data in fondo" do
@@ -19,8 +20,8 @@ class PostsReportTest < ActiveSupport::TestCase
   end
 
   test "l'ordine non dipende da quello scelto nell'elenco" do
-    reversed = Post.order(publish_at: :desc)
-    assert_equal report.cards.map(&:post), PostsReport.new(reversed).cards.map(&:post)
+    reversed = organizations(:creola).posts.order(publish_at: :desc)
+    assert_equal report.cards.map(&:post), PostsReport.new(reversed, organization: organizations(:creola)).cards.map(&:post)
   end
 
   test "mese e data breve per l'indice" do
@@ -80,18 +81,35 @@ class PostsReportTest < ActiveSupport::TestCase
     assert_equal "<p>Ciao &lt;b&gt;famiglie&lt;/b&gt;!</p><p>Vi aspettiamo <mark>[DA COMPLETARE: luogo]</mark>.<br>A presto</p>", html
   end
 
+  test "il report di un'altra organizzazione: il suo nome e il suo logo, niente della scuola dell'infanzia" do
+    san_michele = organizations(:san_michele)
+    san_michele.logo.attach(io: file_fixture("sample.jpg").open, filename: "logo.jpg", content_type: "image/jpeg")
+    html = report(san_michele.posts, organization: san_michele).html
+    assert_includes html, "<strong>Scuola San Michele Arcangelo</strong></div>"
+    assert_match %r{<img src="data:image/jpeg;base64,[A-Za-z0-9+/=]{100,}" alt="">}, html
+    assert_includes html, "Pagina Facebook: pubblicazioni"
+    assert_includes html, "Recita di fine anno alla San Michele"
+    [ "Santa Maria Goretti", "Creola", "FINALITÀ", "marketing" ].each { |text| assert_not_includes html, text }
+    assert html.index("NATURA DEL DOCUMENTO") < html.index("LO STRUMENTO")
+  end
+
   test "la pagina del report ha frontespizio, premessa, indice e una scheda per post" do
     html = report(filters: [ "stato: bozza" ]).html(pages: { "premessa" => 2, "scheda-1" => 6 })
     assert_includes html, "Report dei post"
     assert_includes html, "DOCUMENTO INTERNO"
-    assert_includes html, "quasi uno al giorno"
-    assert_includes html, "incuriosire"
-    assert_includes html, "realtà viva e vegeta"
-    assert_includes html, "informazione e marketing insieme"
+    assert_includes html, "<title>Report dei post · Scuola dell&#39;Infanzia Santa Maria Goretti</title>"
+    assert_includes html, %(content: "Report dei post · Scuola dell'Infanzia Santa Maria Goretti · documento interno")
+    assert_includes html, "<strong>Scuola dell&#39;Infanzia Santa Maria Goretti</strong><span>Creola di Saccolongo (PD) · scuola paritaria parrocchiale</span>"
+    assert_includes html, "Pagine Facebook e Instagram: pubblicazioni, programmazione e bozze in preparazione"
+    assert_includes html, "raccoglie i post delle pagine Facebook e Instagram di «Scuola dell&#39;Infanzia Santa Maria Goretti»"
     assert_includes html, "sviluppata interamente da <strong>Michele Battistelli</strong>"
-    assert_includes html, "open day, giornate aperte, merende aperte"
-    assert_includes html, "cambieranno certamente"
-    assert_includes html, "pubblicati automaticamente"
+    assert_includes html, %(<div class="capitolo">FINALITÀ DELLE PUBBLICAZIONI</div>)
+    assert_includes html, "<strong>frequenti e costanti, quasi uno al giorno</strong>"
+    assert_includes html, "<ul><li><strong>informare</strong> chi già ci conosce;</li><li><strong>incuriosire</strong>"
+    assert_includes html, %(<div class="evidenza"><p>Tanti motivi validi per scegliere la nostra scuola: informazione e marketing insieme.</p></div>)
+    assert_includes html, "L&#39;elenco dei post &lt;b&gt;cambierà&lt;/b&gt; certamente.", "l'HTML scritto nella premessa non passa"
+    assert html.index("NATURA DEL DOCUMENTO") < html.index("FINALITÀ") && html.index("FINALITÀ") < html.index("LO STRUMENTO")
+    assert_not_includes html, "<img", "senza logo caricato, niente immagine"
     assert_includes html, "stato: bozza"
     assert_includes html, %(<a href="#scheda-1">6</a>)
     assert_includes html, "Scheda 4 di 4"

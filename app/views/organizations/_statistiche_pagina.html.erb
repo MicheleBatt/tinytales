@@ -1,0 +1,94 @@
+<%# Le statistiche di una pagina social: filtri per periodo, «Esporta PDF» e grafici. È un turbo-frame: filtri e periodi
+    pronti aggiornano solo questo blocco (SocialStatsController#page). Locals: organization, page, stats (PageStats). %>
+<%= turbo_frame_tag dom_id(page, :statistiche), class: "statistiche-pagina" do %>
+  <div class="statistiche-pagina-testa">
+    <h3><span class="pill pill-neutra"><%= page.platform_label %></span> <%= link_to "#{page.name} ↗", page.url, target: "_blank", rel: "noopener", data: { turbo_frame: "_top" } %></h3>
+    <% if stats.any? %><span class="grafici-periodo"><%= stats.period_label %></span><% end %>
+  </div>
+
+  <% if !SocialMetrics.page_stats?(page) %>
+    <p class="vuoto">Le statistiche di <%= page.platform_label %> non sono ancora disponibili nell'app.</p>
+  <% elsif !stats.data? %>
+    <p class="vuoto">
+      <%= page.connected? ? "Nessuna lettura ancora: le statistiche arrivano da #{page.platform_label} all'apertura di questa pagina." :
+                            "La pagina non è abilitata: abilitala con «Modifica» perché l'app ne legga le statistiche." %>
+    </p>
+  <% else %>
+    <% form_id = "filtri-statistiche-#{page.id}" %>
+    <% path = organization_social_page_stats_path(organization, page) %>
+    <%= form_with url: path, method: :get, id: form_id, class: "filtri filtri-statistiche" do %>
+      <%= hidden_field_tag "q[periodo]", stats.period, id: nil %>
+      <div class="filtro">
+        <span class="etichetta-filtro">Periodo</span>
+        <nav class="scelta-vista" aria-label="Periodi pronti">
+          <% PageStats::PERIODS.each do |key, (label, _)| %>
+            <%= link_to label, organization_social_page_stats_path(organization, page, q: { periodo: key }),
+                        class: "icona-vista", "aria-pressed": (!stats.custom? && key == stats.period).to_s %>
+          <% end %>
+        </nav>
+      </div>
+      <div class="filtro">
+        <%= label_tag "#{form_id}-dal", "Dal" %>
+        <%= date_field_tag "q[dal]", stats.first_day, id: "#{form_id}-dal", min: stats.earliest, max: stats.latest %>
+      </div>
+      <div class="filtro">
+        <%= label_tag "#{form_id}-al", "Al" %>
+        <%= date_field_tag "q[al]", stats.last_day, id: "#{form_id}-al", min: stats.earliest, max: stats.latest %>
+      </div>
+      <div class="filtri-azioni">
+        <%= submit_tag "Filtra", class: "bottone", name: nil %>
+        <%= link_to "Azzera", path, class: "bottone bottone-secondario" %>
+        <%# type="button": con Invio nei filtri si filtra, non si esporta. %>
+        <button type="button" form="<%= form_id %>" class="bottone bottone-secondario bottone-esporta"
+                title="Le statistiche di questa pagina in PDF, con il periodo impostato qui"
+                data-controller="report-export" data-action="report-export#download"
+                data-report-export-url-value="<%= organization_social_page_stats_report_path(organization, page) %>"
+                data-report-export-message-value="Esportazione delle statistiche di <%= page.platform_label %> in PDF…"
+                data-report-export-wait-value="Sto preparando numeri, grafici e tabelle del periodo scelto. Bastano pochi secondi: il file si scaricherà da solo."
+                data-report-export-fallback-name-value="statistiche.pdf">⤓ Esporta PDF</button>
+      </div>
+    <% end %>
+
+    <% if !stats.any? %>
+      <p class="vuoto riquadro">Nessun dato in questo periodo: le statistiche lette vanno dal <%= l(stats.earliest, format: "%-d %B %Y") %> al <%= l(stats.latest, format: "%-d %B %Y") %>.</p>
+    <% else %>
+      <div class="grafici-pagina">
+        <% page_stats_charts(stats).each do |chart| %>
+          <%= render "organizations/grafico_pagina", chart: %>
+        <% end %>
+
+        <figure class="grafico grafico-classifica">
+          <figcaption>
+            <span class="grafico-icona"><%= stats_icon(:top) %></span>
+            <span class="grafico-titolo">I post più visti</span>
+          </figcaption>
+          <% top = stats.top_posts %>
+          <% if top.empty? %>
+            <p class="vuoto">Nessun post pubblicato dall'app su questa pagina nel periodo.</p>
+          <% else %>
+            <% max = [ top.first.last.total_views, 1 ].max %>
+            <ol class="classifica-post">
+              <% top.each do |post, metric| %>
+                <li title="<%= post.title %>: <%= stats_number(metric.total_views) %> visualizzazioni, <%= stats_number(metric.total_reach) %> persone raggiunte">
+                  <div class="classifica-riga">
+                    <%= link_to post.title.presence || "Post senza titolo", organization_post_path(organization, post), class: "classifica-titolo", data: { turbo_frame: "_top" } %>
+                    <span class="classifica-numero"><%= stats_number(metric.total_views) %></span>
+                  </div>
+                  <span class="classifica-barra" style="width: <%= (metric.total_views * 100.0 / max).round(1) %>%"></span>
+                  <span class="classifica-dettagli">
+                    <%= l(post.publish_at.to_date, format: "%-d %b") %> ·
+                    <%= stats_number(metric.total_reach) %> persone<% if metric.total_reactions %> · <%= stats_number(metric.total_reactions) %> reazioni<% end %><% if metric.total_shares %> · <%= stats_number(metric.total_shares) %> condivisioni<% end %>
+                  </span>
+                </li>
+              <% end %>
+            </ol>
+          <% end %>
+          <p class="grafico-nota">Visualizzazioni dalla pubblicazione, dei post usciti nel periodo.</p>
+        </figure>
+      </div>
+    <% end %>
+    <% unless page.connected? %>
+      <p class="grafici-nota">La pagina non è più abilitata: i numeri sono quelli dell'ultima lettura.</p>
+    <% end %>
+  <% end %>
+<% end %>

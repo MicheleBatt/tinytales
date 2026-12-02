@@ -1,5 +1,5 @@
-<%= form_with model: track, class: "modulo",
-              data: { controller: "music-autofill", music_autofill_url_value: autofill_music_tracks_path,
+<%= form_with model: [ @organization, track ], class: "modulo",
+              data: { controller: "music-autofill", music_autofill_url_value: autofill_organization_music_tracks_path(@organization),
                       music_autofill_track_id_value: track.id } do |f| %>
   <% if track.errors.any? %>
     <div class="avviso avviso-ritardo" role="alert">
@@ -129,6 +129,6 @@
 
   <div class="barra-azioni">
     <%= f.submit class: "bottone bottone-principale" %>
-    <%= link_to "Annulla", music_tracks_path, class: "bottone bottone-secondario" %>
+    <%= link_to "Annulla", organization_music_tracks_path(@organization), class: "bottone bottone-secondario" %>
   </div>
 <% end %>

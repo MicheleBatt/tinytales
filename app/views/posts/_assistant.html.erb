@@ -1,8 +1,8 @@
 <aside class="assistente" data-controller="assistant"
-       data-assistant-url-value="<%= assistant_messages_path %>"
+       data-assistant-url-value="<%= organization_assistant_messages_path(@organization) %>"
        data-assistant-token-value="<%= @assistant_token %>"
        data-assistant-post-id-value="<%= post.id %>"
-       data-assistant-file-url-value="<%= assistant_file_path(token: @assistant_token, name: "__NOME__") %>">
+       data-assistant-file-url-value="<%= organization_assistant_file_path(@organization, token: @assistant_token, name: "__NOME__") %>">
   <button type="button" class="assistente-apri" data-assistant-target="opener" data-action="assistant#open" hidden>
     ✦ Claude
   </button>

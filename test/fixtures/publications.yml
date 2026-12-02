@@ -17,3 +17,9 @@ mensa_facebook:
 festa_di_natale_instagram:
   post: festa_di_natale
   social_page: instagram
+
+recita_san_michele_facebook:
+  post: recita_san_michele
+  social_page: san_michele_facebook
+  remote_id: "5678_777"
+  remote_kind: feed

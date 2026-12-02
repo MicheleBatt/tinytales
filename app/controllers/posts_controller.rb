@@ -1,4 +1,7 @@
 class PostsController < ApplicationController
+  include OrganizationScoped
+  self.read_only_actions = %i[index show preview report stats]
+
   SEARCH_FIELDS = %i[title_or_body_or_notes_cont status_eq social_pages_id_eq
                      publish_at_gteq publish_at_lteq notes_present s].freeze
 
@@ -13,8 +16,8 @@ class PostsController < ApplicationController
     @view = chosen_view
     prepare_calendar if @view == "calendario"
     prepare_stats unless @view == "calendario"
-    @counts = Post.group(:status).count
-    @next_post = Post.scheduled.where(publish_at: Time.current..).order(:publish_at).first
+    @counts = @organization.posts.group(:status).count
+    @next_post = @organization.posts.scheduled.where(publish_at: Time.current..).order(:publish_at).first
   end
 
   def show
@@ -26,7 +29,7 @@ class PostsController < ApplicationController
   # ids: i post; contesto: «elenco» (i numeri delle righe), «pagina» o «popup» (numeri e grafici di un post).
   def stats
     ids = params[:ids].to_s.split(",").map(&:to_i).uniq.first(500)
-    posts = Post.where(id: ids).includes(publications: :social_page).to_a
+    posts = @organization.posts.where(id: ids).includes(publications: :social_page).to_a
     PostMetrics.refresh(posts.flat_map(&:publications))
 
     if %w[pagina popup].include?(params[:contesto])
@@ -49,9 +52,9 @@ class PostsController < ApplicationController
   def report
     posts = filtered_posts.includes(publications: :social_page)
     PostMetrics.refresh(posts.flat_map(&:publications))
-    pdf = PostsReport.new(posts, filters: filters_summary).to_pdf
+    pdf = PostsReport.new(posts, organization: @organization, filters: filters_summary).to_pdf
     send_data pdf, type: "application/pdf", disposition: "attachment",
-                   filename: "report-post-scuola-creola-#{Date.current.iso8601}.pdf"
+                   filename: "report-post-#{@organization.name.parameterize}-#{Date.current.iso8601}.pdf"
   rescue PostsReport::Error => error
     render json: { error: error.message }, status: :internal_server_error
   end
@@ -64,16 +67,16 @@ class PostsController < ApplicationController
 
   def new
     # Un post nuovo esce di solito sulla pagina Facebook: la proponiamo già selezionata.
-    @post = Post.new(social_pages: @social_pages.where(platform: "facebook"))
+    @post = @organization.posts.new(social_pages: @social_pages.select { |page| page.platform == "facebook" })
   end
 
   # Ogni post nasce bozza: lo stato si cambia solo con i pulsanti della pagina del post.
   def create
-    @post = Post.new(post_params.merge(status: :draft))
+    @post = @organization.posts.new(post_params.merge(status: :draft, user: current_user))
 
     if @post.save
-      AssistantConversation.where(token: params[:assistant_token].to_s, post_id: nil).update_all(post_id: @post.id)
-      redirect_to @post, notice: "Post creato.", status: :see_other
+      @organization.assistant_conversations.where(token: params[:assistant_token].to_s, post_id: nil).update_all(post_id: @post.id)
+      redirect_to [ @organization, @post ], notice: "Post creato.", status: :see_other
     else
       discard_media_changes
       render :new, status: :unprocessable_content
@@ -91,7 +94,7 @@ class PostsController < ApplicationController
       warnings = PostSync.new(@post).update!
       notice = @post.draft? ? "Modifiche salvate." : "Modifiche salvate anche sui social."
       notice = "Modifiche salvate." if warnings.any?
-      redirect_to @post, notice:, flash: { warnings: }, status: :see_other
+      redirect_to [ @organization, @post ], notice:, flash: { warnings: }, status: :see_other
     else
       discard_media_changes
       render :edit, status: :unprocessable_content
@@ -100,7 +103,7 @@ class PostsController < ApplicationController
 
   def destroy
     warnings = PostSync.new(@post).destroy!
-    redirect_to back_path || posts_path, notice: "Post «#{@post.title}» eliminato, anche dai social.", flash: { warnings: }, status: :see_other
+    redirect_to back_path || organization_posts_path(@organization), notice: "Post «#{@post.title}» eliminato, anche dai social.", flash: { warnings: }, status: :see_other
   rescue PostSync::Error => error
     fail_with("Il post non è stato eliminato. #{error.message}", title: "Eliminazione non riuscita")
   end
@@ -133,9 +136,9 @@ class PostsController < ApplicationController
   def resync
     warnings = PostSync.new(@post).update!
     if warnings.empty?
-      redirect_to @post, notice: "Post sincronizzato con i social.", status: :see_other
+      redirect_to [ @organization, @post ], notice: "Post sincronizzato con i social.", status: :see_other
     else
-      redirect_to @post, flash: { warnings: }, status: :see_other
+      redirect_to [ @organization, @post ], flash: { warnings: }, status: :see_other
     end
   end
 
@@ -145,7 +148,7 @@ class PostsController < ApplicationController
 
   # I post secondo i filtri Ransack dell'elenco (gli stessi per la pagina e per il report).
   def filtered_posts
-    @q = Post.ransack(search_params)
+    @q = @organization.posts.ransack(search_params)
     @q.sorts = [ "publish_at desc", "id desc" ] if @q.sorts.empty?
     @q.result(distinct: true).includes(:social_pages, media_attachments: :blob)
   end
@@ -153,7 +156,7 @@ class PostsController < ApplicationController
   # I filtri attivi detti a parole, per il frontespizio del report.
   def filters_summary
     q = params.fetch(:q, {}).permit(*SEARCH_FIELDS)
-    page = SocialPage.find_by(id: q[:social_pages_id_eq]) if q[:social_pages_id_eq].present?
+    page = @organization.social_pages.find_by(id: q[:social_pages_id_eq]) if q[:social_pages_id_eq].present?
     day = ->(value) { (I18n.l(Date.iso8601(value.to_s), format: :long) rescue nil) }
     [ ("testo che contiene «#{q[:title_or_body_or_notes_cont].strip}»" if q[:title_or_body_or_notes_cont].present?),
       ("stato: #{helpers.status_label(q[:status_eq]).downcase}" if PostsHelper::STATUS_LABELS.key?(q[:status_eq])),
@@ -197,7 +200,7 @@ class PostsController < ApplicationController
 
   def sync(notice:, failure: "L'azione non è riuscita")
     warnings = yield PostSync.new(@post)
-    redirect_to back_path || @post, notice:, flash: { warnings: }, status: :see_other
+    redirect_to back_path || [ @organization, @post ], notice:, flash: { warnings: }, status: :see_other
   rescue PostSync::Error => error
     fail_with(error.message, title: failure)
   rescue ActiveRecord::RecordInvalid => error
@@ -208,17 +211,17 @@ class PostsController < ApplicationController
   # Dal popup del calendario (return_to): si torna al calendario e l'errore compare in una finestra a sé.
   def fail_with(message, title:)
     if (back = back_path)
-      redirect_to back, flash: { errore_popup: { "titolo" => title, "messaggio" => message, "post" => post_path(@post),
+      redirect_to back, flash: { errore_popup: { "titolo" => title, "messaggio" => message, "post" => organization_post_path(@organization, @post),
                                                  "post_titolo" => @post.title } }, status: :see_other
     else
-      redirect_to @post, alert: message, status: :see_other
+      redirect_to [ @organization, @post ], alert: message, status: :see_other
     end
   end
 
-  # Dove tornare dopo un'azione lanciata dal popup del calendario: solo l'elenco dei post di questa app.
+  # Dove tornare dopo un'azione lanciata dal popup del calendario: solo l'elenco dei post dell'organizzazione.
   def back_path
     path = params[:return_to].to_s
-    path if path.match?(%r{\A/(posts)?(\?[^\s]*)?\z})
+    path if path.match?(%r{\A#{Regexp.escape(organization_posts_path(@organization))}(\?[^\s]*)?\z})
   end
 
   def promote_due_scheduled
@@ -233,26 +236,33 @@ class PostsController < ApplicationController
   end
 
   def set_post
-    @post = Post.includes(:social_pages, publications: :social_page, media_attachments: :blob).find(params[:id])
+    @post = @organization.posts.includes(:user, :social_pages, publications: :social_page, media_attachments: :blob).find(params[:id])
   end
 
+  # Nell'elenco si filtra per tutte le pagine; nel form si scelgono solo quelle abilitate alla pubblicazione.
   def set_social_pages
-    @social_pages = SocialPage.by_name
+    @social_pages = @organization.social_pages.by_name
+    @social_pages = @social_pages.select(&:connected?) unless action_name == "index"
   end
 
   # La chat dell'assistente: quella del post, oppure una nuova riconosciuta dal suo token.
   def set_assistant
     conversation = @post&.assistant_conversation ||
-                   AssistantConversation.find_by(token: params[:assistant_token].to_s, post_id: nil)
+                   @organization.assistant_conversations.find_by(token: params[:assistant_token].to_s, post_id: nil)
     @assistant_token = conversation&.token || SecureRandom.uuid
     @assistant_messages = conversation ? conversation.messages.to_a : []
   end
 
   # Le pagine social di un post già uscito o programmato non si cambiano dal form:
   # toglierne una vorrebbe dire cancellare prima il post da lì.
+  # Si scelgono solo fra quelle abilitate dell'organizzazione; l'organizzazione del post non arriva mai dal form.
   def post_params
     permitted = params.expect(post: [ :title, :body, :publish_at, :notes, social_page_ids: [], media: [], new_media: {} ])
     permitted = with_new_media(permitted)
+    if permitted.key?(:social_page_ids)
+      chosen = permitted[:social_page_ids].compact_blank.map(&:to_s)
+      permitted[:social_page_ids] = @organization.publishing_pages.select { |page| chosen.include?(page.id.to_s) }.map(&:id)
+    end
     @post&.persisted? && !@post.draft? ? permitted.except(:social_page_ids) : permitted
   end
 

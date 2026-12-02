@@ -1,0 +1,29 @@
+<% content_for :title, "Nuovo membro · #{@organization.name} · TinyTales" %>
+
+<nav class="briciole">
+  <%= link_to @organization.name, organization_path(@organization) %> ›
+  <%= link_to "Membri", organization_path(@organization, anchor: "membri") %> › Nuovo membro
+</nav>
+<h1 class="pagina-titolo">Aggiungi un membro</h1>
+
+<%= form_with scope: :membership, url: organization_memberships_path(@organization), class: "modulo modulo-account" do |f| %>
+  <% if @membership.errors.any? %>
+    <div class="avviso avviso-ritardo" role="alert">
+      <strong>Il membro non è stato aggiunto.</strong>
+      <ul><% @membership.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <section class="riquadro">
+    <div class="campo">
+      <%= f.label :email, "Email dell'utente" %>
+      <%= f.email_field :email, value: @email, required: true, autofocus: true, autocomplete: "off",
+                        placeholder: "nome.cognome@esempio.it" %>
+      <span class="aiuto">Dev'essere già registrato in TinyTales: gli utenti li crea chi amministra l'app, nell'area «Utenti».</span>
+    </div>
+    <%= render "ruolo", f:, membership: @membership %>
+  </section>
+  <div class="barra-azioni">
+    <%= f.submit "Aggiungi", class: "bottone bottone-principale" %>
+    <%= link_to "Annulla", organization_path(@organization, anchor: "membri"), class: "bottone bottone-secondario" %>
+  </div>
+<% end %>

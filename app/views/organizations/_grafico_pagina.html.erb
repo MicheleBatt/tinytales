@@ -1,0 +1,18 @@
+<%# Un grafico delle statistiche di una pagina social: titolo, il numero in evidenza, la linea dell'andamento, una nota.
+    Locals: chart (PageStatsHelper::Chart). %>
+<figure class="grafico grafico-pagina">
+  <figcaption>
+    <span class="grafico-icona"><%= stats_icon(chart.kind) %></span>
+    <span class="grafico-titolo"><%= chart.title %></span>
+    <% if chart.number %>
+      <span class="grafico-numero"><%= stats_number(chart.number) %></span>
+      <% if chart.detail %><span class="grafico-dettaglio"><%= chart.detail %></span><% end %>
+    <% end %>
+  </figcaption>
+  <% if chart.points.any? %>
+    <%= TrendChart.new(chart.points, label: chart.label, width: 400, height: 170).to_svg %>
+  <% else %>
+    <p class="vuoto">Il social non dà ancora questo numero.</p>
+  <% end %>
+  <p class="grafico-nota"><%= chart.note %></p>
+</figure>

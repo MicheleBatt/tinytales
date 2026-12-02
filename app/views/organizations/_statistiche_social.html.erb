@@ -1,0 +1,17 @@
+<%# Le statistiche delle pagine social dell'organizzazione: un blocco per pagina, con i grafici di quel social,
+    i suoi filtri per periodo e l'esportazione in PDF. Si mostra subito con le letture salvate;
+    SocialStatsController la rimanda aggiornata dai social. Locals: organization. %>
+<section class="statistiche-social" id="statistiche-social">
+  <div class="grafici-testa">
+    <h2>Statistiche delle pagine social</h2>
+  </div>
+
+  <% pages = organization.social_pages.by_name.to_a %>
+  <% if pages.empty? %>
+    <p class="vuoto riquadro">Nessuna pagina social: aggiungila con «Modifica».</p>
+  <% end %>
+
+  <% pages.each do |page| %>
+    <%= render "organizations/statistiche_pagina", organization:, page:, stats: PageStats.new(page) %>
+  <% end %>
+</section>

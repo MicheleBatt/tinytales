@@ -1,0 +1,211 @@
+<%# Le statistiche di una pagina social da stampare in PDF con Chrome (PageStatsReport). Assigns: @report. %>
+<% stats = @report.stats %>
+<% page = @report.page %>
+<% organization = @report.organization %>
+<% charts = page_stats_charts(stats) %>
+<% top = stats.top_posts(PageStatsReport::TOP_POSTS) %>
+<% footer = "Statistiche #{page.platform_label} · #{organization.name} · #{stats.period_label}" %>
+<% dash = ->(value) { value.nil? ? "—" : stats_number(value) } %>
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Statistiche <%= page.platform_label %> · <%= organization.name %></title>
+<style>
+  /* Caratteri di sistema (Lato, Noto Serif), come nel report dei post. */
+  :root { --inchiostro: #1E2430; --tenue: #5F6B7A; --chiaro: #8A94A3; --linea: #D9DEE5; --fondo: #F5F7FA; --accento: #1F3A5F;
+          --verde: #1F6B45; --rosso: #A3461B;
+          --serif: "Noto Serif", "DejaVu Serif", serif; --sans: "Lato", "Noto Sans", "Noto Color Emoji", sans-serif; }
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+    <%# Nel CSS le entità HTML non valgono: il testo va com'è, senza i caratteri che potrebbero chiudere la regola. %>
+    @bottom-left { content: "<%= raw footer.gsub(/["\\<>{};\n]/, "") %>"; font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
+    @bottom-right { content: "Pagina " counter(page) " di " counter(pages); font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 9.5pt/1.45 var(--sans); color: var(--inchiostro); }
+  a { color: inherit; text-decoration: none; }
+  p { margin: 0 0 2mm; }
+  .intestazione { display: flex; align-items: center; gap: 5mm; padding-bottom: 4mm; border-bottom: .5mm solid var(--accento); }
+  .intestazione img { width: 18mm; height: 18mm; object-fit: contain; }
+  .intestazione strong { display: block; font: 700 12pt/1.25 var(--serif); color: var(--accento); }
+  .intestazione span { color: var(--tenue); font-size: 9pt; }
+  .occhiello { font: 700 7.5pt/1 var(--sans); letter-spacing: .2em; color: var(--chiaro); margin: 7mm 0 2.5mm; }
+  h1 { font: 700 21pt/1.15 var(--serif); color: var(--accento); margin: 0 0 1.5mm; }
+  .sottotitolo { font-size: 10.5pt; color: var(--tenue); margin-bottom: 1mm; }
+  .generato { font-size: 8pt; color: var(--chiaro); margin-bottom: 6mm; }
+  h2 { font: 700 8pt/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accento);
+       margin: 7mm 0 3mm; padding-bottom: 1.5mm; border-bottom: .35mm solid var(--accento); }
+  h2.nuova-pagina { break-before: page; margin-top: 0; }
+
+  /* I numeri principali */
+  .riepilogo { display: grid; grid-template-columns: repeat(3, 1fr); border: .25mm solid var(--linea); }
+  .riepilogo div { padding: 3.5mm 4mm 3mm; border-left: .25mm solid var(--linea); border-top: .25mm solid var(--linea); }
+  .riepilogo div:nth-child(3n + 1) { border-left: 0; }
+  .riepilogo div:nth-child(-n + 3) { border-top: 0; }
+  .riepilogo strong { display: block; font: 700 19pt/1 var(--serif); color: var(--accento); margin: 1.5mm 0 1mm; }
+  .riepilogo .nome { font: 700 7pt/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); }
+  .riepilogo .dettaglio { font-size: 8pt; color: var(--tenue); }
+  .riepilogo .su { color: var(--verde); font-weight: 700; }
+  .riepilogo .giu { color: var(--rosso); font-weight: 700; }
+
+  .indicatori { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  .indicatori th { text-align: left; font-weight: 400; color: var(--tenue); padding: 1.6mm 0; border-bottom: .2mm solid var(--linea); width: 70mm; }
+  .indicatori td { padding: 1.6mm 0; border-bottom: .2mm solid var(--linea); font-weight: 700; }
+  .indicatori td span { font-weight: 400; color: var(--tenue); }
+
+  /* I grafici: due per riga */
+  .grafici { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4mm; }
+  .grafico { margin: 0; border: .25mm solid var(--linea); border-radius: 1.5mm; padding: 3mm 3.5mm 2mm; break-inside: avoid; }
+  .grafico figcaption { display: flex; align-items: baseline; gap: 2mm; font-weight: 700; font-size: 9.5pt; margin-bottom: 2mm; }
+  .grafico figcaption .titolo { flex: 1; }
+  .grafico figcaption .numero { font: 700 13pt/1 var(--serif); color: var(--accento); }
+  .grafico figcaption .dettaglio { font-weight: 400; font-size: 7.5pt; color: var(--tenue); }
+  .grafico svg { display: block; width: 100%; height: auto; }
+  .grafico svg text { font-family: var(--sans); }
+  .grafico .nota { font-size: 7.5pt; line-height: 1.35; color: var(--tenue); margin: 1.5mm 0 0; }
+  .grafico .vuoto { color: var(--chiaro); font-style: italic; }
+
+  /* Tabelle */
+  table.dati { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  table.dati th { font: 700 7pt/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--tenue);
+                  text-align: right; padding: 1.5mm 1.5mm; border-bottom: .35mm solid var(--accento); vertical-align: bottom; }
+  table.dati th:first-child, table.dati td:first-child { text-align: left; }
+  table.dati td { text-align: right; padding: 1.1mm 1.5mm; border-bottom: .2mm solid var(--linea); font-variant-numeric: tabular-nums; }
+  table.dati tr { break-inside: avoid; }
+  table.dati thead { display: table-header-group; }
+  table.dati .titolo-post { font-weight: 700; }
+  table.dati .quando { color: var(--tenue); white-space: nowrap; }
+  .vuoto-testo { color: var(--chiaro); font-style: italic; }
+
+  .classifica { break-inside: avoid; }
+  .legenda { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  .legenda dt { font-weight: 700; margin-top: 2mm; }
+  .legenda dd { margin: .5mm 0 0; color: var(--tenue); }
+</style>
+</head>
+<body>
+  <div class="intestazione">
+    <% if (logo = @report.logo_data_url) %><img src="<%= logo %>" alt=""><% end %>
+    <div>
+      <strong><%= organization.name %></strong>
+      <% if organization.description %><span><%= organization.description %></span><% end %>
+    </div>
+  </div>
+
+  <div class="occhiello">STATISTICHE DELLA PAGINA <%= page.platform_label.upcase %></div>
+  <h1><%= page.name %></h1>
+  <p class="sottotitolo"><%= stats.period_label.upcase_first %></p>
+  <p class="generato"><%= page.url %> · dati letti da <%= page.platform_label %> · documento generato il <%= l(@report.generated_at, format: "%-d %B %Y alle %H.%M") %></p>
+
+  <h2>I numeri del periodo</h2>
+  <% change = stats.followers_change %>
+  <div class="riepilogo">
+    <div>
+      <span class="nome">Follower</span>
+      <strong><%= dash.(stats.followers_now) %></strong>
+      <span class="dettaglio">
+        <% if change %><span class="<%= change.negative? ? 'giu' : 'su' %>"><%= change.positive? ? "+" : "" %><%= stats_number(change) %></span> nel periodo<% else %>a fine periodo<% end %>
+      </span>
+    </div>
+    <div><span class="nome">Visualizzazioni</span><strong><%= dash.(stats.total(:views)) %></strong><span class="dettaglio">nel periodo</span></div>
+    <div><span class="nome">Persone raggiunte</span><strong><%= dash.(stats.reach_last_week) %></strong><span class="dettaglio">negli ultimi 7 giorni del periodo</span></div>
+    <div><span class="nome">Interazioni</span><strong><%= dash.(stats.total(:engagements)) %></strong><span class="dettaglio">nel periodo</span></div>
+    <div><span class="nome">Visite alla pagina</span><strong><%= dash.(stats.total(:page_visits)) %></strong><span class="dettaglio">nel periodo</span></div>
+    <div><span class="nome">Post pubblicati</span><strong><%= stats_number(stats.published_posts) %></strong><span class="dettaglio">dall'app, nel periodo</span></div>
+  </div>
+
+  <h2>Altri indicatori</h2>
+  <table class="indicatori">
+    <tr><th>Giorni nel periodo</th><td><%= stats_number(stats.days_count) %></td></tr>
+    <tr><th>Visualizzazioni in media al giorno</th><td><%= stats_decimal(stats.daily_average(:views)) || "—" %></td></tr>
+    <tr><th>Interazioni in media al giorno</th><td><%= stats_decimal(stats.daily_average(:engagements)) || "—" %></td></tr>
+    <tr><th>Visite alla pagina in media al giorno</th><td><%= stats_decimal(stats.daily_average(:page_visits)) || "—" %></td></tr>
+    <tr><th>Tasso di interazione</th><td><%= (rate = stats.engagement_rate) ? "#{stats_decimal(rate)} %" : "—" %> <span>interazioni ogni 100 visualizzazioni</span></td></tr>
+    <% if (best = stats.best_day) %>
+      <tr><th>Il giorno più visto</th><td><%= l(best.first, format: "%A %-d %B %Y") %> <span>· <%= stats_number(best.last) %> visualizzazioni</span></td></tr>
+    <% end %>
+  </table>
+
+  <h2 class="nuova-pagina">L'andamento nel tempo</h2>
+  <div class="grafici">
+    <% charts.each do |chart| %>
+      <figure class="grafico">
+        <figcaption>
+          <span class="titolo"><%= chart.title %></span>
+          <% if chart.number %><span class="numero"><%= stats_number(chart.number) %></span><% end %>
+          <% if chart.number && chart.detail %><span class="dettaglio"><%= chart.detail %></span><% end %>
+        </figcaption>
+        <% if chart.points.any? %>
+          <%= TrendChart.new(chart.points, label: chart.label, width: 420, height: 175).to_svg %>
+        <% else %>
+          <p class="vuoto">Il social non dà ancora questo numero.</p>
+        <% end %>
+        <p class="nota"><%= chart.note %></p>
+      </figure>
+    <% end %>
+  </div>
+
+  <h2>I post più visti del periodo</h2>
+  <% if top.empty? %>
+    <p class="vuoto-testo">Nessun post pubblicato dall'app su questa pagina nel periodo.</p>
+  <% else %>
+    <div class="classifica">
+    <table class="dati">
+      <thead><tr><th>Post</th><th>Pubblicato</th><th>Visualizzazioni</th><th>Persone</th><th>Reazioni</th><th>Condivisioni</th></tr></thead>
+      <tbody>
+        <% top.each do |post, metric| %>
+          <tr>
+            <td class="titolo-post"><%= post.title.presence || "Post senza titolo" %></td>
+            <td class="quando"><%= l(post.publish_at.to_date, format: "%-d %b %Y") %></td>
+            <td><%= stats_number(metric.total_views) %></td>
+            <td><%= stats_number(metric.total_reach) %></td>
+            <td><%= dash.(metric.total_reactions) %></td>
+            <td><%= dash.(metric.total_shares) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="vuoto-testo" style="margin-top: 1.5mm; font-size: 7.5pt;">Totali dalla pubblicazione all'ultima lettura. Le condivisioni contano anche quelle private o poi cancellate.</p>
+    </div>
+  <% end %>
+
+  <h2>I dati <%= stats.daily? ? "giorno per giorno" : "settimana per settimana" %></h2>
+  <table class="dati">
+    <thead>
+      <tr>
+        <th><%= stats.daily? ? "Giorno" : "Settimana fino al" %></th>
+        <th>Follower</th><th>Visualizzazioni</th><th>Persone raggiunte</th><th>Interazioni</th><th>Visite</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% stats.rows.each do |row| %>
+        <tr>
+          <td><%= l(row[:day], format: stats.daily? ? "%a %-d %b %Y" : "%-d %b %Y") %></td>
+          <td><%= dash.(row[:followers]) %></td>
+          <td><%= dash.(row[:views]) %></td>
+          <td><%= dash.(row[:reach]) %></td>
+          <td><%= dash.(row[:engagements]) %></td>
+          <td><%= dash.(row[:page_visits]) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+
+  <div class="legenda">
+  <h2>Come leggere i numeri</h2>
+  <dl>
+    <dt>Follower</dt><dd>Chi segue la pagina, contato a fine giornata.</dd>
+    <dt>Visualizzazioni</dt><dd>Quante volte i contenuti della pagina sono comparsi sullo schermo di qualcuno: la stessa persona conta ogni volta.</dd>
+    <dt>Persone raggiunte</dt><dd>Le persone diverse che hanno visto i contenuti: <%= stats.daily? ? "nella tabella giorno per giorno" : "in ogni settimana" %>, chi torna più volte conta una volta sola, quindi i valori non si sommano.</dd>
+    <dt>Interazioni</dt><dd>Reazioni, commenti, condivisioni e clic sui post.</dd>
+    <dt>Visite alla pagina</dt><dd>Quante volte qualcuno ha aperto la pagina.</dd>
+    <% unless stats.daily? %><dt>Settimane</dt><dd>Ogni riga e ogni punto dei grafici somma i 7 giorni fino alla data indicata.</dd><% end %>
+    <dt>Fonte</dt><dd>Le statistiche di <%= page.platform_label %>, lette dall'app TinyTales: <%= page.platform_label %> dà i giorni completi, fino a ieri.</dd>
+  </dl>
+  </div>
+</body>
+</html>

@@ -12,6 +12,8 @@ class MusicTrack < ApplicationRecord
   FORMATS = Assistant::Video::AUDIO
   MAX_SIZE = 30.megabytes
 
+  # Ogni organizzazione ha la sua musicoteca.
+  belongs_to :organization
   has_one_attached :audio
 
   validates :title, presence: true

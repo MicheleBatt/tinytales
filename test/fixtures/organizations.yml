@@ -1,0 +1,23 @@
+creola:
+  name: Scuola dell'Infanzia Santa Maria Goretti
+  email: smgoretti@alice.it
+  phone: +39 334 625 0626
+  context_url: <%= Rails.root.join("test/fixtures/files/contesto") %>
+  assistant_instructions: "Pubblichiamo di solito martedì o giovedì alle 20.30."
+  description: "Creola di Saccolongo (PD) · scuola paritaria parrocchiale"
+  report_preface: |
+    ## Finalità delle pubblicazioni
+
+    Lo scopo è garantire post **frequenti e costanti, quasi uno al giorno**, per:
+
+    - **informare** chi già ci conosce;
+    - **incuriosire** chi si avvicina alla nostra realtà.
+
+    > Tanti motivi validi per scegliere la nostra scuola: informazione e marketing insieme.
+
+    ## Una programmazione in evoluzione
+
+    L'elenco dei post <b>cambierà</b> certamente.
+
+san_michele:
+  name: Scuola San Michele Arcangelo

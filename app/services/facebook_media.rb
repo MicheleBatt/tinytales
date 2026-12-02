@@ -1,7 +1,7 @@
 require "net/http"
 require "open3"
 
-# Foto e video pubblicati sulla pagina Facebook della scuola, per Claude (bin/assistant facebook):
+# Foto e video pubblicati sulla pagina Facebook di un'organizzazione, per Claude (bin/assistant facebook):
 # l'elenco, un foglio di anteprime numerate e lo scaricamento nella cartella di lavoro della chat.
 #
 # Claude indica solo dei numeri (gli id di Facebook); gli indirizzi dei file li prende l'app dalle Graph API:
@@ -30,7 +30,7 @@ class FacebookMedia
   # Chi scarica un indirizzo in un file: nei test si sostituisce, per non andare in rete.
   cattr_accessor :fetcher
 
-  def initialize(page = SocialPage.find_by(platform: "facebook"), client: nil)
+  def initialize(page, client: nil)
     raise Error, "La pagina Facebook non è collegata all'app." unless page&.connected?
 
     @page = page

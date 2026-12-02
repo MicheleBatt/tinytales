@@ -1,0 +1,75 @@
+<%# Il profilo comunicativo nella scheda dell'organizzazione, con «✦ Analizza il contesto con Claude»
+    e la sua finestra (controller context-analysis). %>
+<section class="riquadro profilo-comunicativo" data-controller="context-analysis"
+         data-context-analysis-url-value="<%= organization_analysis_path(organization) %>">
+  <div class="riquadro-testa">
+    <h2>Profilo comunicativo</h2>
+    <% if ContextAnalysis.possible?(organization) && can?(:update, organization) %>
+      <button type="button" class="bottone bottone-claude" data-action="context-analysis#open">
+        <span class="stellina" aria-hidden="true">✦</span>
+        <%= organization.communication_profile ? "Rifai l'analisi del contesto" : "Analizza il contesto con Claude" %>
+      </button>
+    <% end %>
+  </div>
+
+  <% if organization.communication_profile %>
+    <p class="aiuto">
+      Scritto da Claude analizzando il contesto<%= " il #{l(organization.profile_analyzed_at, format: :long)}" if organization.profile_analyzed_at %>.
+      Vale per tutte le chat e le proposte di post; puoi correggerlo con «Modifica».
+    </p>
+    <details class="profilo-testo" open>
+      <summary>Leggi il profilo</summary>
+      <div class="testo-markdown"><%= SimpleMarkdown.to_html(organization.communication_profile) %></div>
+    </details>
+  <% elsif ContextAnalysis.possible?(organization) %>
+    <p class="vuoto">Non c'è ancora. Claude studia il contesto (testi, immagini, aspetto e stile del sito) e scrive chi è
+      l'organizzazione, a chi parla, con che tono e con quali colori e caratteri: da lì in poi lo segue in ogni post.</p>
+  <% else %>
+    <p class="vuoto">Per l'analisi serve un contesto: indica una cartella o un sito con «Modifica».</p>
+  <% end %>
+
+  <dialog class="proposte" data-context-analysis-target="dialog" aria-labelledby="analisi-titolo"
+          data-action="cancel->context-analysis#close">
+    <header class="proposte-testa">
+      <h2 id="analisi-titolo"><span aria-hidden="true">✦</span> Analizza il contesto con Claude</h2>
+      <button type="button" class="proposte-chiudi" data-action="context-analysis#close" aria-label="Chiudi">×</button>
+    </header>
+    <div class="proposte-corpo">
+      <section data-context-analysis-target="intro" class="proposte-intro">
+        <p>Claude studia a fondo il contesto di <strong><%= organization.name %></strong>
+          (<%= organization.context_web? ? "il sito #{organization.context_url}" : "la cartella #{organization.context_url}" %>):</p>
+        <ul>
+          <li>i contenuti: chi è, cosa fa, a chi si rivolge, i valori, il modo di scrivere;</li>
+          <li>l'aspetto<%= " (fotografa le pagine del sito, da computer e da telefono)" if organization.context_web? %>:
+            colori, caratteri, impaginazione, immagini, stile;</li>
+          <li>il tono di voce da usare nei post e lo stile di grafiche e video.</li>
+        </ul>
+        <p>Poi scrive il <strong>profilo comunicativo</strong>, che <%= organization.communication_profile ? "sostituisce quello attuale e " : "" %>vale
+          per tutte le chat e le proposte di post. Lo trovi in questa pagina, e puoi correggerlo con «Modifica».</p>
+        <p class="proposte-avviso">Ci vogliono diversi minuti. Tieni aperta questa pagina finché Claude non ha finito.</p>
+      </section>
+      <section data-context-analysis-target="work" class="proposte-lavoro" hidden>
+        <div class="proposte-stato" aria-live="polite">
+          <span class="proposte-indicatore" data-context-analysis-target="spinner" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="proposte-attivita" data-context-analysis-target="activity">Avvio di Claude…</span>
+          <span class="proposte-tempo" data-context-analysis-target="elapsed"></span>
+        </div>
+        <p class="proposte-pensiero" data-context-analysis-target="thought" hidden></p>
+      </section>
+    </div>
+    <footer class="proposte-piede">
+      <p class="proposte-riepilogo" data-context-analysis-target="summary"></p>
+      <div class="proposte-bottoni" data-context-analysis-target="introButtons">
+        <button type="button" class="bottone" data-action="context-analysis#close">Annulla</button>
+        <button type="button" class="bottone bottone-principale" data-action="context-analysis#start" autofocus>Avvia l'analisi</button>
+      </div>
+      <div class="proposte-bottoni" data-context-analysis-target="runningButtons" hidden>
+        <button type="button" class="bottone" data-action="context-analysis#stop">Interrompi</button>
+      </div>
+      <div class="proposte-bottoni" data-context-analysis-target="finalButtons" hidden>
+        <button type="button" class="bottone" data-action="context-analysis#close">Chiudi</button>
+        <button type="button" class="bottone bottone-principale" data-saved data-action="context-analysis#reload">Vedi il profilo</button>
+      </div>
+    </footer>
+  </dialog>
+</section>

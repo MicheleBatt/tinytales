@@ -2,11 +2,13 @@
 <% page_of = ->(anchor) { (n = @pages[anchor]) ? n.to_s : "  " } %>
 <% cards = @report.cards %>
 <% dated = cards.map(&:post).select(&:publish_at) %>
+<% organization = @report.organization %>
+<% footer = "Report dei post · #{organization.name} · documento interno" %>
 <!doctype html>
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Report dei post · Scuola dell'Infanzia Santa Maria Goretti – Creola</title>
+<title>Report dei post · <%= organization.name %></title>
 <style>
   /* Caratteri di sistema (Lato, Noto Serif): già installati, quindi le misure per stare in una pagina sono esatte. */
   :root {
@@ -22,7 +24,8 @@
   @page {
     size: A4;
     margin: 14mm 14mm 16mm;
-    @bottom-left { content: "Report dei post · Scuola dell'Infanzia Santa Maria Goretti – Creola · documento interno"; font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
+    <%# Nel CSS le entità HTML non valgono: il testo va com'è, senza i caratteri che potrebbero chiudere la regola. %>
+    @bottom-left { content: "<%= raw footer.gsub(/["\\<>{};\n]/, "") %>"; font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
     @bottom-right { content: "Pagina " counter(page) " di " counter(pages); font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
   }
   @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
@@ -164,14 +167,14 @@
 <%# ---------- frontespizio ---------- %>
 <section class="copertina">
   <div class="intestazione">
-    <img src="<%= @report.resource_url('logo_completo.png') %>" alt="">
-    <div><strong>Scuola dell'Infanzia Santa Maria Goretti</strong><span>Creola di Saccolongo (PD) · scuola paritaria parrocchiale</span></div>
+    <% if (logo = @report.logo_data_url) %><img src="<%= logo %>" alt=""><% end %>
+    <div><strong><%= organization.name %></strong><% if organization.description %><span><%= organization.description %></span><% end %></div>
   </div>
 
   <div class="copertina-corpo">
     <div class="occhiello">DOCUMENTO INTERNO</div>
     <div class="titolo-copertina">Report dei post</div>
-    <div class="sottotitolo-copertina">Pagina Facebook della scuola: pubblicazioni, programmazione e bozze in preparazione</div>
+    <div class="sottotitolo-copertina"><%= @report.social_label %>: pubblicazioni, programmazione e bozze in preparazione</div>
 
     <table class="dati">
       <tr><th>Situazione al</th><td><%= l(@report.generated_at, format: :long) %></td></tr>
@@ -192,7 +195,7 @@
 
   <div class="firma">
     Documento generato con <strong>TinyTales</strong>, applicazione software sviluppata interamente da <strong>Michele Battistelli</strong>
-    per gestire in maniera facile e veloce i contenuti del sito web della scuola e la pubblicazione dei post sulle pagine social.
+    per gestire in maniera facile e veloce i contenuti e la pubblicazione dei post sulle pagine social.
   </div>
 </section>
 
@@ -202,39 +205,17 @@
   <hr class="regola">
 
   <div class="capitolo">NATURA DEL DOCUMENTO</div>
-  <p>Questo report raccoglie i post della pagina Facebook della Scuola dell'Infanzia Santa Maria Goretti di Creola: quelli
+  <p>Questo report raccoglie i post <%= @report.social_label(of: true) %> di «<%= organization.name %>»: quelli
      <strong>già pubblicati</strong>, quelli <strong>programmati</strong>, che usciranno da soli alla data stabilita, e quelli ancora
      <strong>in bozza</strong>. È un documento interno, generato automaticamente, che fotografa la situazione al
      <%= l(@report.generated_at, format: :long) %>.</p>
 
-  <div class="capitolo">FINALITÀ DELLE PUBBLICAZIONI</div>
-  <p>Lo scopo è garantire post e contenuti <strong>frequenti e costanti, quasi uno al giorno</strong>, per:</p>
-  <ul>
-    <li><strong>informare</strong> chi già ci conosce su quanto di bello viene fatto a scuola;</li>
-    <li><strong>incuriosire</strong> chi si avvicina alla nostra realtà ma non è ancora dei nostri;</li>
-    <li>soprattutto, <strong>dare visibilità pubblica</strong> al fatto che la scuola c'è, esiste, è una realtà viva e vegeta e fa tantissime cose.</li>
-  </ul>
-  <div class="evidenza">
-    <p>La visibilità delle attività mira a offrire alle famiglie tanti elementi per conoscere la nostra proposta e
-       <strong>tanti motivi validi per scegliere la nostra scuola</strong> piuttosto che altre: informazione e marketing insieme.
-       La costanza delle pubblicazioni fa crescere follower e interazioni, e con loro la visibilità della pagina.</p>
-  </div>
-
-  <div class="capitolo">CONTENUTI DEI POST</div>
-  <p>I post sono anzitutto <strong>informativi</strong>: raccontano la proposta didattica, le attività fatte a scuola e la scuola stessa
-     (proposta educativa, ambienti, orari, calendario e tutto ciò che può interessare chi già ci segue e chi ancora non ci conosce).
-     Accanto a questi ci sono i post che <strong>promuovono le nostre iniziative</strong>, specialmente quelle aperte anche agli esterni:
-     open day, giornate aperte, merende aperte, attività di autofinanziamento, gite scolastiche e così via.</p>
-
-  <div class="capitolo">UNA PROGRAMMAZIONE IN EVOLUZIONE</div>
-  <p>L'elenco dei post e la programmazione dei prossimi mesi <strong>cambieranno certamente</strong>, in base alle iniziative e agli eventi
-     che la direzione della scuola deciderà e programmerà in corso d'opera e che andranno fatti conoscere sui vari canali di comunicazione.
-     Gli <strong>avvisi sul sito web</strong> della scuola vengono pubblicati automaticamente ogni volta che ci sono nuovi eventi proposti
-     e confermati definitivamente dalla direzione e non ancora presenti sul sito.</p>
+  <%# Finalità, contenuti e programmazione: li scrive ogni organizzazione nel suo form. %>
+  <%= @report.preface_html %>
 
   <div class="capitolo">LO STRUMENTO</div>
   <p>Post, programmazione e report sono gestiti con <strong>TinyTales</strong>, applicazione software sviluppata interamente da
-     <strong>Michele Battistelli</strong> per gestire in maniera facile e veloce i contenuti del sito web della scuola e la pubblicazione
+     <strong>Michele Battistelli</strong> per gestire in maniera facile e veloce i contenuti e la pubblicazione
      dei post sulle pagine social.</p>
 
   <div class="capitolo">COME LEGGERE IL DOCUMENTO</div>

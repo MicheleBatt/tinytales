@@ -6,6 +6,7 @@ class Publication < ApplicationRecord
   has_many :metrics, class_name: "PublicationMetric", dependent: :delete_all
 
   validates :social_page_id, uniqueness: { scope: :post_id }
+  validate :same_organization
 
   def on_social? = remote_id.present?
 
@@ -33,5 +34,14 @@ class Publication < ApplicationRecord
   def clear_remote!
     update!(remote_id: nil, remote_kind: nil, remote_media_ids: [], remote_post_id: nil,
             synced_media_order: [], synced_at: nil, sync_error: nil)
+  end
+
+  private
+
+  # Un post esce solo sulle pagine della sua organizzazione.
+  def same_organization
+    return unless post && social_page && post.organization_id != social_page.organization_id
+
+    errors.add(:social_page, "non è una pagina dell'organizzazione del post")
   end
 end

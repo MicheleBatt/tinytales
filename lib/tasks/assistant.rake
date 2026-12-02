@@ -1,9 +1,16 @@
 # Comandi di sola lettura per l'assistente della chat: gli fanno vedere i post nel database
-# senza dargli modo di modificarli.
+# senza dargli modo di modificarli. Valgono per l'organizzazione della chat (TINYTALES_ORGANIZATION_ID,
+# impostata da AssistantRunner); da terminale si può omettere se ce n'è una sola.
 namespace :assistant do
+  def assistant_organization
+    Organization.lookup!(ENV[AssistantRunner::ORGANIZATION_ENV])
+  rescue ActiveRecord::RecordNotFound => e
+    abort "Organizzazione non trovata. #{e.message}"
+  end
+
   desc "Elenco dei post (per l'assistente): id, stato, data, titolo"
   task posts: :environment do
-    Post.newest_first.each do |post|
+    assistant_organization.posts.newest_first.each do |post|
       date = post.publish_at ? I18n.l(post.publish_at, format: :short) : "senza data"
       puts [ post.id, post.status, date, post.title ].join(" | ")
     end
@@ -11,7 +18,7 @@ namespace :assistant do
 
   desc "Un post completo in JSON (per l'assistente): bin/rails assistant:post ID=12"
   task post: :environment do
-    post = Post.includes(publications: :social_page).find(ENV.fetch("ID"))
+    post = assistant_organization.posts.includes(publications: :social_page).find(ENV.fetch("ID"))
     data = {
       id: post.id, title: post.title, status: post.status,
       publish_at: post.publish_at&.iso8601, body: post.body, notes: post.notes,
@@ -29,13 +36,13 @@ namespace :assistant do
 
   desc "I brani della musicoteca utilizzabili, con la loro scheda (per l'assistente)"
   task musica: :environment do
-    puts MusicTrack.assistant_listing
+    puts assistant_organization.music_tracks.assistant_listing
   end
 
   desc "Monta un video dalla ricetta di Claude: bin/rails assistant:video RICETTA=/percorso/_video.json"
   task video: :environment do
     # Brani della musicoteca per numero e allegati dei post: li trova l'app.
-    VideoSetup.apply!
+    VideoSetup.apply!(assistant_organization)
     video = Assistant::Video.new(ENV.fetch("RICETTA"))
     video.render!
     puts video.summary
@@ -45,9 +52,9 @@ namespace :assistant do
     abort "Errore: #{e.message}"
   end
 
-  desc "Foto e video della pagina Facebook della scuola (per l'assistente): elenco, anteprime o scaricamento"
+  desc "Foto e video della pagina Facebook dell'organizzazione (per l'assistente): elenco, anteprime o scaricamento"
   task facebook: :environment do
-    media = FacebookMedia.new
+    media = FacebookMedia.new(assistant_organization.social_page(:facebook))
     ids = ENV.fetch("IDS", "").split(",")
     case ENV["AZIONE"]
     when nil, "" then puts media.listing
@@ -60,6 +67,26 @@ namespace :assistant do
   rescue KeyError
     abort "Indica la cartella di lavoro: CARTELLA=/percorso"
   rescue FacebookMedia::Error => e
+    abort "Errore: #{e.message}"
+  end
+
+  desc "Foto e video del sito di contesto dell'organizzazione (per l'assistente): una pagina, anteprime o scaricamento"
+  task sito: :environment do
+    site = ContextSite.new(assistant_organization)
+    page = ENV.fetch("PAGINA")
+    numbers = ENV.fetch("NUMERI", "").split(",")
+    case ENV["AZIONE"]
+    when "pagina" then puts site.listing(page)
+    when "aspetto" then puts site.appearance!(ENV.fetch("CARTELLA"), page)
+    when "anteprime" then puts site.previews!(ENV.fetch("CARTELLA"), page, numbers)
+    when "scarica"
+      saved = site.download!(ENV.fetch("CARTELLA"), page, numbers)
+      puts "Scaricati nella cartella di lavoro:", *saved.map { |path| "- #{path}" }
+    else abort "AZIONE sconosciuta: #{ENV['AZIONE']}"
+    end
+  rescue KeyError => e
+    abort "Manca #{e.key}: bin/assistant sito pagina URL | sito anteprime|scarica CARTELLA URL N…"
+  rescue ContextSite::Error, FacebookMedia::Error => e
     abort "Errore: #{e.message}"
   end
 

@@ -4,8 +4,8 @@
 <div class="con-assistente">
   <div class="con-assistente-principale">
     <nav class="briciole">
-      <%= link_to "Tutti i post", posts_path %> ›
-      <%= link_to @post.title_was || @post.title, post_path(@post) %> › Modifica
+      <%= link_to "Tutti i post", organization_posts_path(@organization) %> ›
+      <%= link_to @post.title_was || @post.title, organization_post_path(@organization, @post) %> › Modifica
     </nav>
 
     <h1 class="pagina-titolo">Modifica il post</h1>

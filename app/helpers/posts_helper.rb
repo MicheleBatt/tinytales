@@ -76,7 +76,7 @@ module PostsHelper
 
   # L'indirizzo del calendario per un certo mese, tenendo i filtri attivi.
   def calendar_month_path(month)
-    posts_path(request.query_parameters.except("vista", "mese").merge(vista: "calendario", mese: month.strftime("%Y-%m")))
+    organization_posts_path(@organization, request.query_parameters.except("vista", "mese").merge(vista: "calendario", mese: month.strftime("%Y-%m")))
   end
 
   WEEKDAYS = %w[lun mar mer gio ven sab dom].freeze

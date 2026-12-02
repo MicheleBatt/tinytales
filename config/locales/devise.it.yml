@@ -1,0 +1,26 @@
+# I messaggi di Devise (accesso all'app) in italiano: solo quelli dei moduli usati.
+it:
+  devise:
+    failure:
+      already_authenticated: "Sei già dentro."
+      inactive: "Il tuo account non è attivo."
+      invalid: "Email o password non corrette."
+      locked: "Il tuo account è bloccato."
+      last_attempt: "Hai ancora un tentativo prima che l'account venga bloccato."
+      not_found_in_database: "Email o password non corrette."
+      timeout: "La sessione è scaduta: entra di nuovo."
+      unauthenticated: "Per usare TinyTales devi entrare con email e password."
+      unconfirmed: "Devi prima confermare il tuo indirizzo email."
+      no_membership: "Il tuo account non fa ancora parte di nessuna organizzazione: chiedi a chi la gestisce di aggiungerti."
+    sessions:
+      signed_in: "Benvenuto in TinyTales!"
+      signed_out: "Sei uscito da TinyTales."
+      already_signed_out: "Sei uscito da TinyTales."
+  errors:
+    messages:
+      already_confirmed: "è già confermata"
+      not_found: "non trovata"
+      not_locked: "non era bloccato"
+      not_saved:
+        one: "Un errore ha impedito di salvare: %{resource}"
+        other: "%{count} errori hanno impedito di salvare: %{resource}"

@@ -6,23 +6,23 @@ class PostFormsTest < ActionDispatch::IntegrationTest
   end
 
   test "l'elenco ha il pulsante Nuovo post e il dettaglio il pulsante Modifica" do
-    get posts_path
-    assert_select "a[href='#{new_post_path}']", "Nuovo post"
+    get organization_posts_path(organizations(:creola))
+    assert_select "a[href='#{new_organization_post_path(organizations(:creola))}']", "Nuovo post"
 
-    get post_path(posts(:mensa))
-    assert_select "a[href='#{edit_post_path(posts(:mensa))}']", "Modifica"
+    get organization_post_path(organizations(:creola), posts(:mensa))
+    assert_select "a[href='#{edit_organization_post_path(organizations(:creola), posts(:mensa))}']", "Modifica"
   end
 
-  test "il nuovo post propone già la pagina Facebook" do
-    get new_post_path
+  test "il nuovo post propone già la pagina Facebook, e si sceglie solo fra le pagine abilitate" do
+    get new_organization_post_path(organizations(:creola))
     assert_response :success
     assert_select "input[type=checkbox][value='#{social_pages(:facebook).id}'][checked]"
-    assert_select "input[type=checkbox][value='#{social_pages(:instagram).id}']:not([checked])"
+    assert_select "input[type=checkbox][value='#{social_pages(:instagram).id}']", count: 0 # senza credenziali
   end
 
   test "crea sempre una bozza con testo, data, pagine e immagini, anche se arriva un altro stato" do
     assert_difference "Post.count", 1 do
-      post posts_path, params: { post: {
+      post organization_posts_path(organizations(:creola)), params: { post: {
         title: "Vi presentiamo Elmer", body: "Ciao!", notes: "Mancano le foto",
         publish_at: "2026-11-05T20:30", status: "published",
         social_page_ids: [ "", social_pages(:facebook).id ],
@@ -31,7 +31,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     end
 
     created = Post.order(:id).last
-    assert_redirected_to post_path(created)
+    assert_redirected_to organization_post_path(organizations(:creola), created)
     assert created.draft?
     assert_equal Time.zone.parse("2026-11-05 20:30"), created.publish_at
     assert_equal [ social_pages(:facebook) ], created.social_pages.to_a
@@ -43,7 +43,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
 
   test "non crea un post senza titolo e mostra l'errore" do
     assert_no_difference "Post.count" do
-      post posts_path, params: { post: { title: "", body: "x", publish_at: "2026-11-05T20:30", media: [ "", image ] } }
+      post organization_posts_path(organizations(:creola)), params: { post: { title: "", body: "x", publish_at: "2026-11-05T20:30", media: [ "", image ] } }
     end
     assert_response :unprocessable_content
     assert_select ".errore-campo", /obbligatorio/i
@@ -52,7 +52,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
 
   test "un post senza data e ora si salva come bozza da pubblicare subito" do
     assert_difference "Post.count", 1 do
-      post posts_path, params: { post: { title: "Promemoria", publish_at: "" } }
+      post organization_posts_path(organizations(:creola)), params: { post: { title: "Promemoria", publish_at: "" } }
     end
     created = Post.order(:id).last
     assert created.draft?
@@ -61,13 +61,13 @@ class PostFormsTest < ActionDispatch::IntegrationTest
   end
 
   test "a un post programmato non si può togliere la data" do
-    patch post_path(posts(:promemoria)), params: { post: { publish_at: "" } }
+    patch organization_post_path(organizations(:creola), posts(:promemoria)), params: { post: { publish_at: "" } }
     assert_response :unprocessable_content
     assert_not_nil posts(:promemoria).reload.publish_at
   end
 
   test "il form non permette di scegliere lo stato e la data non è obbligatoria" do
-    get new_post_path
+    get new_organization_post_path(organizations(:creola))
     assert_select "input[name='post[status]']", 0
     assert_select "input[name='post[publish_at]']:not([required])"
     assert_select ".campo .aiuto", /Facoltativa: è la data prevista/
@@ -78,7 +78,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     mensa = posts(:mensa)
     mensa.media.attach(io: file_fixture("sample.jpg").open, filename: "sala.jpg", content_type: "image/jpeg")
 
-    get edit_post_path(mensa)
+    get edit_organization_post_path(organizations(:creola), mensa)
     assert_select "body[data-controller~=lightbox]"
     assert_select "img.apribile[data-lightbox-group=post-media][data-lightbox-caption='sala.jpg'][data-lightbox-type=image]" do |img|
       assert_match %r{/rails/active_storage/blobs/}, img.first["data-lightbox"]
@@ -89,7 +89,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     mensa = posts(:mensa)
     mensa.media.attach(io: file_fixture("sample.jpg").open, filename: "sala.jpg", content_type: "image/jpeg")
 
-    get post_path(mensa)
+    get organization_post_path(organizations(:creola), mensa)
     assert_select ".galleria a[data-lightbox-group=post-media][data-lightbox-caption='sala.jpg'][data-lightbox-type=image]"
   end
 
@@ -97,7 +97,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     mensa = posts(:mensa)
     mensa.media.attach(io: file_fixture("sample.jpg").open, filename: "sala.jpg", content_type: "image/jpeg")
 
-    get edit_post_path(mensa)
+    get edit_organization_post_path(organizations(:creola), mensa)
     assert_response :success
     assert_select "input[name='post[title]'][value='La nostra mensa']"
     assert_select "textarea[name='post[body]']", text: mensa.body
@@ -111,17 +111,17 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     mensa.media.attach(io: file_fixture("sample.jpg").open, filename: "togli.jpg", content_type: "image/jpeg")
     keep = mensa.media.find { |m| m.filename.to_s == "tieni.jpg" }
 
-    patch post_path(mensa), params: { post: {
+    patch organization_post_path(organizations(:creola), mensa), params: { post: {
       title: "La nostra mensa (Riesco)", status: "scheduled", publish_at: "2026-11-12T20:30",
       social_page_ids: [ "", social_pages(:facebook).id, social_pages(:instagram).id ],
       media: [ keep.signed_id, "", image("nuova.jpg") ]
     } }
 
-    assert_redirected_to post_path(mensa)
+    assert_redirected_to organization_post_path(organizations(:creola), mensa)
     mensa.reload
     assert_equal "La nostra mensa (Riesco)", mensa.title
     assert mensa.draft?, "lo stato non si cambia dal form"
-    assert_equal 2, mensa.social_pages.count
+    assert_equal [ social_pages(:facebook) ], mensa.social_pages.to_a, "Instagram non è abilitata"
     assert_equal %w[tieni.jpg nuova.jpg], mensa.media.map { |m| m.filename.to_s }
   end
 
@@ -132,14 +132,14 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     end
     a, b, c = %w[a.jpg b.jpg c.jpg].map { |name| mensa.media.find { |m| m.filename.to_s == name } }
 
-    patch post_path(mensa), params: { post: { media: [ c.signed_id, a.signed_id, "", image("d.jpg") ] } }
-    assert_redirected_to post_path(mensa)
+    patch organization_post_path(organizations(:creola), mensa), params: { post: { media: [ c.signed_id, a.signed_id, "", image("d.jpg") ] } }
+    assert_redirected_to organization_post_path(organizations(:creola), mensa)
     assert_equal %w[c.jpg a.jpg d.jpg], mensa.reload.ordered_media.map { |m| m.filename.to_s }
 
-    get post_path(mensa)
+    get organization_post_path(organizations(:creola), mensa)
     assert_equal %w[c.jpg a.jpg d.jpg], css_select(".galleria figcaption").map { |fc| fc.text.strip[/\S+\.jpg/] }
 
-    get edit_post_path(mensa)
+    get edit_organization_post_path(organizations(:creola), mensa)
     assert_equal %w[c.jpg a.jpg d.jpg], css_select(".galleria-ordinabile figcaption > span:first-child").map { |s| s.text.strip }
     assert_select ".bottone-freccia", 6
   end
@@ -151,11 +151,11 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     end
     a, b = mensa.ordered_media
 
-    patch post_path(mensa), params: { post: {
+    patch organization_post_path(organizations(:creola), mensa), params: { post: {
       media: [ "", "nuovo:x1", a.signed_id, "nuovo:x2", b.signed_id ],
       new_media: { "x1" => image("dalla-chat.jpg"), "x2" => image("dal-computer.jpg") }
     } }
-    assert_redirected_to post_path(mensa)
+    assert_redirected_to organization_post_path(organizations(:creola), mensa)
     assert_equal %w[dalla-chat.jpg a.jpg dal-computer.jpg b.jpg], mensa.reload.ordered_media.map { |m| m.filename.to_s }
   end
 
@@ -164,7 +164,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     mensa.media.attach(io: file_fixture("sample.jpg").open, filename: "a.jpg", content_type: "image/jpeg")
 
     # «Rimuovi» disattiva segnaposto e file: non arrivano. Un segnaposto senza file non fa danni.
-    patch post_path(mensa), params: { post: {
+    patch organization_post_path(organizations(:creola), mensa), params: { post: {
       media: [ "", mensa.media.first.signed_id, "nuovo:manca" ],
       new_media: { "orfano" => image("orfano.jpg") }
     } }
@@ -172,7 +172,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
   end
 
   test "un post nuovo si crea con i file nell'ordine scelto" do
-    post posts_path, params: { post: {
+    post organization_posts_path(organizations(:creola)), params: { post: {
       title: "Con la chat", media: [ "", "nuovo:k2", "nuovo:k1" ],
       new_media: { "k1" => image("primo-scelto.jpg"), "k2" => image("spostato-davanti.jpg") }
     } }
@@ -182,12 +182,12 @@ class PostFormsTest < ActionDispatch::IntegrationTest
   test "si possono togliere tutti i file: l'elenco vuoto arriva comunque" do
     mensa = posts(:mensa)
     mensa.media.attach(io: file_fixture("sample.jpg").open, filename: "a.jpg", content_type: "image/jpeg")
-    get edit_post_path(mensa)
+    get edit_organization_post_path(organizations(:creola), mensa)
     assert_select "input[type=hidden][name='post[media][]'][value='']", 1
     assert_select "input#aggiungi-file[type=file]:not([name])", 1, "il campo per scegliere non invia nulla da sé"
     assert_select ".galleria-nuovi", 0, "niente più galleria separata per i nuovi"
 
-    patch post_path(mensa), params: { post: { media: [ "" ] } }
+    patch organization_post_path(organizations(:creola), mensa), params: { post: { media: [ "" ] } }
     assert_empty mensa.reload.media
   end
 
@@ -197,8 +197,8 @@ class PostFormsTest < ActionDispatch::IntegrationTest
       mensa.media.attach(io: file_fixture("sample.jpg").open, filename: name, content_type: "image/jpeg")
     end
     a, b = mensa.ordered_media
-    patch post_path(mensa), params: { post: { media: [ b.signed_id, a.signed_id, "" ] } }
-    patch post_path(mensa), params: { post: { title: "Titolo nuovo" } }
+    patch organization_post_path(organizations(:creola), mensa), params: { post: { media: [ b.signed_id, a.signed_id, "" ] } }
+    patch organization_post_path(organizations(:creola), mensa), params: { post: { title: "Titolo nuovo" } }
 
     assert_equal %w[b.jpg a.jpg], mensa.reload.ordered_media.map { |m| m.filename.to_s }
   end
@@ -207,7 +207,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
     mensa = posts(:mensa)
     mensa.media.attach(io: file_fixture("sample.jpg").open, filename: "sala.jpg", content_type: "image/jpeg")
 
-    patch post_path(mensa), params: { post: { title: "", media: [ "" ] } }
+    patch organization_post_path(organizations(:creola), mensa), params: { post: { title: "", media: [ "" ] } }
 
     assert_response :unprocessable_content
     mensa.reload
@@ -217,7 +217,7 @@ class PostFormsTest < ActionDispatch::IntegrationTest
   end
 
   test "rifiuta un file che non è un'immagine né un video" do
-    patch post_path(posts(:mensa)), params: { post: {
+    patch organization_post_path(organizations(:creola), posts(:mensa)), params: { post: {
       media: [ "", fixture_file_upload("note.txt", "text/plain") ]
     } }
     assert_response :unprocessable_content

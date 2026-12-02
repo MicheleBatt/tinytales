@@ -23,6 +23,7 @@ class AssistantConversation < ApplicationRecord
   # con il prefisso «_») restano solo per la durata della risposta.
   KEPT_EXTENSIONS = %w[.jpg .jpeg .png .gif .webp .heic .heif .mp4 .mov .m4v .webm].freeze
 
+  belongs_to :organization
   belongs_to :post, optional: true
   # destroy (e non delete_all), così Active Storage cancella anche i file dei messaggi.
   has_many :messages, -> { order(:created_at, :id) }, class_name: "AssistantMessage", dependent: :destroy
@@ -30,6 +31,7 @@ class AssistantConversation < ApplicationRecord
   after_destroy_commit :remove_working_folders
 
   validates :token, presence: true, uniqueness: true, format: { with: /\A[a-f0-9-]{36}\z/ }
+  validate :post_of_same_organization
 
   def self.accepted_extensions = UPLOAD_KINDS.values.flatten
 
@@ -134,6 +136,12 @@ class AssistantConversation < ApplicationRecord
   end
 
   private
+
+  def post_of_same_organization
+    return unless post && post.organization_id != organization_id
+
+    errors.add(:post, "è di un'altra organizzazione")
+  end
 
   def remove_working_folders
     clear_outbox!

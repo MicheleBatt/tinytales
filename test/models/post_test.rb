@@ -2,7 +2,7 @@ require "test_helper"
 
 class PostTest < ActiveSupport::TestCase
   test "la data può mancare nelle bozze, non nei post programmati o pubblicati" do
-    post = Post.new(title: "Bozza")
+    post = organizations(:creola).posts.new(title: "Bozza", user: users(:michele))
     assert post.valid?
     assert post.draft?
 
@@ -70,6 +70,9 @@ class PostTest < ActiveSupport::TestCase
 
   test "il titolo è obbligatorio" do
     assert_not Post.new.valid?
+    post = organizations(:creola).posts.new(title: "Senza autore")
+    assert_not post.valid?
+    assert post.errors.include?(:user), "ogni post ha l'utente che l'ha creato"
   end
 
   test "rifiuta uno stato sconosciuto" do
@@ -105,7 +108,7 @@ class PostTest < ActiveSupport::TestCase
 
   test "newest_first mette prima i post senza data e poi dal più recente" do
     expected = [ posts(:festa_di_natale), posts(:promemoria), posts(:mensa), posts(:open_day) ]
-    assert_equal expected, Post.newest_first.to_a
+    assert_equal expected, organizations(:creola).posts.newest_first.to_a
   end
 
   test "overdue segnala i post non pubblicati con la data passata" do

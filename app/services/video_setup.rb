@@ -1,16 +1,19 @@
 # Collega il montaggio dei video (Assistant::Video, Ruby puro) ai dati dell'app:
-# - i brani della musicoteca, indicati da Claude per numero;
+# - i brani della musicoteca dell'organizzazione, indicati da Claude per numero;
+# - la cartella di contesto dell'organizzazione, da cui può prendere foto e video;
 # - gli allegati dei post in Active Storage, che sul disco non hanno estensione: il formato
 #   si ricava dal nome originale del file, salvato nel database.
 module VideoSetup
-  def self.apply!
-    Assistant::Video.music_resolver = MusicTrack.method(:for_video)
+  def self.apply!(organization)
+    Assistant::Video.music_resolver = ->(id) { organization.music_tracks.for_video(id) }
+    Assistant::Video.context_root = organization.context_root&.to_s
     Assistant::Video.storage_root = ActiveStorage::Blob.service.root
     Assistant::Video.stored_extension = method(:stored_extension)
   end
 
   def self.reset!
     Assistant::Video.music_resolver = nil
+    Assistant::Video.context_root = nil
     Assistant::Video.storage_root = nil
     Assistant::Video.stored_extension = nil
   end

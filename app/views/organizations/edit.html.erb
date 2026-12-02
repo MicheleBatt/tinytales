@@ -1,0 +1,9 @@
+<% content_for :title, "Modifica: #{@organization.name_in_database} · TinyTales" %>
+
+<nav class="briciole">
+  <% if can?(:index, Organization) %><%= link_to "Organizzazioni", organizations_path %> ›<% end %>
+  <%= link_to @organization.name_in_database, organization_path(@organization) %> › Modifica
+</nav>
+<h1 class="pagina-titolo">Modifica l'organizzazione</h1>
+
+<%= render "form", organization: @organization, creating: false %>

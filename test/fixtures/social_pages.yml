@@ -1,4 +1,5 @@
 facebook:
+  organization: creola
   name: Scuola dell'Infanzia Santa Maria Goretti Creola
   platform: facebook
   url: https://www.facebook.com/infanziacreola/
@@ -6,6 +7,15 @@ facebook:
   access_token: token-di-prova
 
 instagram:
+  organization: creola
   name: scuola_infanzia_smgoretti
   platform: instagram
   url: https://www.instagram.com/scuola_infanzia_smgoretti
+
+san_michele_facebook:
+  organization: san_michele
+  name: Scuola San Michele Arcangelo
+  platform: facebook
+  url: https://www.facebook.com/sanmichelearcangelo/
+  external_id: "5678"
+  access_token: token-san-michele

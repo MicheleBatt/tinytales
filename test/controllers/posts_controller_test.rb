@@ -3,7 +3,7 @@ require "test_helper"
 class PostsControllerTest < ActionDispatch::IntegrationTest
   include ActionView::RecordIdentifier
   test "l'elenco mostra tutti i post, prima quelli senza data e poi dal più recente" do
-    get posts_path
+    get organization_posts_path(organizations(:creola))
     assert_response :success
 
     titles = css_select(".scheda h3").map { |h3| h3.text.strip }
@@ -11,26 +11,27 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "i filtri restringono l'elenco" do
-    get posts_path, params: { q: { status_eq: "draft" } }
+    get organization_posts_path(organizations(:creola)), params: { q: { status_eq: "draft" } }
     assert_select ".scheda", 2
 
-    get posts_path, params: { q: { title_or_body_or_notes_cont: "Open Day" } }
+    get organization_posts_path(organizations(:creola)), params: { q: { title_or_body_or_notes_cont: "Open Day" } }
     assert_select ".scheda", 2
 
-    get posts_path, params: { q: { social_pages_id_eq: social_pages(:instagram).id } }
+    get organization_posts_path(organizations(:creola)), params: { q: { social_pages_id_eq: social_pages(:instagram).id } }
     assert_select ".scheda h3", text: "Festa di Natale"
     assert_select ".scheda", 1
   end
 
-  test "la testata ha il link alla checklist e la favicon del sito" do
-    get posts_path
-    assert_select ".link-pagine a[href='https://claude.ai/artifact/Tos8L3ykB7QKwQzQs2HGaK'][target=_blank]", "Checklist ↗"
+  test "la checklist è nel menu dell'utente, solo per gli admin; la favicon è quella del sito" do
+    get organization_posts_path(organizations(:creola))
+    assert_select ".menu-utente a[href='https://claude.ai/artifact/Tos8L3ykB7QKwQzQs2HGaK'][target=_blank]", "Checklist ↗"
+    assert_select ".link-pagine > a[href*='claude.ai']", count: 0, message: "non più nella barra"
     assert_select "link[rel=icon][href*='favicon']", 3
     assert_select "link[rel=apple-touch-icon][href*='apple-touch-icon']"
   end
 
   test "l'elenco si apre in lista, con le icone per passare alla griglia" do
-    get posts_path
+    get organization_posts_path(organizations(:creola))
     assert_select ".elenco-post:not(.vista-griglia)"
     assert_select ".icona-vista[data-view=lista][aria-pressed=true]"
     assert_select ".icona-vista[data-view=griglia][aria-pressed=false]"
@@ -38,18 +39,18 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
   test "la vista a griglia scelta resta ricordata" do
     cookies[:vista_post] = "griglia"
-    get posts_path
+    get organization_posts_path(organizations(:creola))
     assert_select ".elenco-post.vista-griglia .scheda", 4
     assert_select ".icona-vista[data-view=griglia][aria-pressed=true]"
 
     cookies[:vista_post] = "qualcos'altro"
-    get posts_path
+    get organization_posts_path(organizations(:creola))
     assert_select ".elenco-post:not(.vista-griglia)"
   end
 
   test "la vista a calendario mostra il mese con i post nei loro giorni, colorati per stato" do
     travel_to Time.zone.local(2026, 11, 16, 10, 0) # prima del post programmato del 18, che poi passerebbe a pubblicato
-    get posts_path, params: { vista: "calendario", mese: "2026-11" }
+    get organization_posts_path(organizations(:creola)), params: { vista: "calendario", mese: "2026-11" }
     assert_response :success
     assert_select ".calendario-mese", "Novembre 2026"
     assert_select ".calendario-intestazione", 7
@@ -63,7 +64,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "il calendario si sposta di mese e tiene i filtri" do
-    get posts_path, params: { vista: "calendario", mese: "2026-11", q: { status_eq: "draft" } }
+    get organization_posts_path(organizations(:creola)), params: { vista: "calendario", mese: "2026-11", q: { status_eq: "draft" } }
     assert_select ".calendario-nav a[href*='mese=2026-10'][href*='status_eq%5D=draft']", "‹"
     assert_select ".calendario-nav a[href*='mese=2026-12'][href*='status_eq%5D=draft']", "›"
     assert_select ".giorno .evento-scheduled", 0
@@ -72,7 +73,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
   test "un mese non valido mostra il mese corrente; il cookie ricorda il calendario" do
     cookies[:vista_post] = "calendario"
-    get posts_path, params: { mese: "pippo" }
+    get organization_posts_path(organizations(:creola)), params: { mese: "pippo" }
     assert_select ".calendario-mese", I18n.l(Date.current, format: "%B %Y").upcase_first
   end
 
@@ -80,19 +81,19 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     post = posts(:mensa)
     2.times { |i| post.media.attach(io: file_fixture("sample.jpg").open, filename: "foto_#{i + 1}.jpg", content_type: "image/jpeg") }
 
-    get posts_path
+    get organization_posts_path(organizations(:creola))
     assert_select "##{dom_id(post)} .riga-miniatura[data-lightbox][data-lightbox-group='elenco-#{post.id}'][data-lightbox-scarica=no]", 1
     assert_select "##{dom_id(post)} .riga-miniatura span[hidden][data-lightbox-group='elenco-#{post.id}'][data-lightbox-caption='foto_2.jpg']", 1
     assert_select "##{dom_id(posts(:promemoria))} .riga-miniatura[data-lightbox]", 0, "senza file la miniatura non apre niente"
   end
 
   test "il filtro per data include tutto l'ultimo giorno" do
-    get posts_path, params: { q: { publish_at_gteq: "2026-11-12", publish_at_lteq: "2026-11-18" } }
+    get organization_posts_path(organizations(:creola)), params: { q: { publish_at_gteq: "2026-11-12", publish_at_lteq: "2026-11-18" } }
     assert_select ".scheda", 2
   end
 
   test "l'ordine si può invertire" do
-    get posts_path, params: { q: { s: "publish_at asc" } }
+    get organization_posts_path(organizations(:creola)), params: { q: { s: "publish_at asc" } }
     first = css_select(".scheda h3").first.text.strip
     assert_equal "Open Day di novembre", first
   end
@@ -101,7 +102,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     post = posts(:promemoria)
     post.media.attach(io: file_fixture("sample.jpg").open, filename: "PROVVISORIA_sample.jpg", content_type: "image/jpeg")
 
-    get post_path(post)
+    get organization_post_path(organizations(:creola), post)
     assert_response :success
     assert_select "h1", "Promemoria Open Day"
     assert_select ".testo-post", text: "Mancano pochi giorni all'Open Day!"
@@ -111,7 +112,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "risponde 404 per un post che non esiste" do
-    get post_path(id: 0)
+    get organization_post_path(organizations(:creola), id: 0)
     assert_response :not_found
   end
 end

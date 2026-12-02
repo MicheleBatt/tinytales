@@ -1,0 +1,28 @@
+# Michele è amministratore: vede e fa tutto.
+michele:
+  first_name: Michele
+  last_name: Battistelli
+  email: michele@esempio.it
+  role: admin
+  encrypted_password: <%= Devise::Encryptor.digest(User, "password-di-prova") %>
+
+# Anna è editor della scuola dell'infanzia.
+maestra:
+  first_name: Anna
+  last_name: Rossi
+  email: anna.rossi@esempio.it
+  encrypted_password: <%= Devise::Encryptor.digest(User, "password-di-prova") %>
+
+# Paolo è ospite della scuola dell'infanzia: vede, ma non crea niente.
+ospite:
+  first_name: Paolo
+  last_name: Verdi
+  email: paolo.verdi@esempio.it
+  encrypted_password: <%= Devise::Encryptor.digest(User, "password-di-prova") %>
+
+# Giulia non fa parte di nessuna organizzazione: non può entrare.
+esterna:
+  first_name: Giulia
+  last_name: Neri
+  email: giulia.neri@esempio.it
+  encrypted_password: <%= Devise::Encryptor.digest(User, "password-di-prova") %>

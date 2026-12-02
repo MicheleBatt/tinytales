@@ -6,7 +6,9 @@
     <p class="pagina-sotto">I brani che Claude può scegliere come sottofondo dei video</p>
   </div>
   <div class="azioni-testa">
-    <%= link_to "Nuovo brano", new_music_track_path, class: "bottone bottone-principale" %>
+    <% if can?(:edit_content, @organization) %>
+      <%= link_to "Nuovo brano", new_organization_music_track_path(@organization), class: "bottone bottone-principale" %>
+    <% end %>
   </div>
 </div>
 
@@ -26,7 +28,7 @@
 </details>
 
 <% unless @library_empty %>
-  <%= search_form_for @q, url: music_tracks_path, html: { class: "filtri", data: { turbo_action: "advance" } } do |f| %>
+  <%= search_form_for @q, url: organization_music_tracks_path(@organization), html: { class: "filtri", data: { turbo_action: "advance" } } do |f| %>
     <div class="filtro filtro-largo">
       <%= f.label :title_or_author_or_instruments_or_suitable_for_or_notes_or_source_tags_cont, "Cerca" %>
       <%= f.search_field :title_or_author_or_instruments_or_suitable_for_or_notes_or_source_tags_cont,
@@ -54,7 +56,7 @@
     </div>
     <div class="filtri-azioni">
       <%= f.submit "Filtra", class: "bottone", name: nil %>
-      <%= link_to "Azzera", music_tracks_path, class: "bottone bottone-secondario" %>
+      <%= link_to "Azzera", organization_music_tracks_path(@organization), class: "bottone bottone-secondario" %>
     </div>
   <% end %>
 
@@ -68,7 +70,7 @@
 <% if @library_empty %>
   <p class="vuoto riquadro">La musicoteca è vuota: per ora i video di Claude si fanno senza musica.</p>
 <% elsif @tracks.empty? %>
-  <p class="vuoto">Nessun brano corrisponde ai filtri. <%= link_to "Mostra tutti i brani", music_tracks_path %></p>
+  <p class="vuoto">Nessun brano corrisponde ai filtri. <%= link_to "Mostra tutti i brani", organization_music_tracks_path(@organization) %></p>
 <% else %>
   <div class="elenco-post elenco-brani">
     <div class="elenco-testa" aria-hidden="true">
@@ -96,10 +98,12 @@
         </div>
         <span class="data-mono"><%= track.duration_label %></span>
         <div class="azioni-brano">
-          <%= link_to "Modifica", edit_music_track_path(track), class: "bottone" %>
-          <%= button_to "Elimina", music_track_path(track), method: :delete, class: "bottone bottone-pericolo",
+          <% if can?(:edit_content, @organization) %>
+          <%= link_to "Modifica", edit_organization_music_track_path(@organization, track), class: "bottone" %>
+          <%= button_to "Elimina", organization_music_track_path(@organization, track), method: :delete, class: "bottone bottone-pericolo",
                         form: { data: { turbo_confirm: "Il brano «#{track.title}» verrà cancellato dalla musicoteca, con il suo file audio. I video già montati non cambiano. L'azione è irreversibile.",
                                         confirm_title: "Eliminare il brano?", confirm_button: "Elimina", confirm_tone: "pericolo" } } %>
+          <% end %>
         </div>
       </div>
     <% end %>

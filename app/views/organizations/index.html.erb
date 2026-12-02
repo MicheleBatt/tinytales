@@ -1,0 +1,48 @@
+<% content_for :title, "Organizzazioni · TinyTales" %>
+
+<div class="titolo-con-azione pagina-testa">
+  <div>
+    <h1 class="pagina-titolo">Organizzazioni</h1>
+    <p class="pagina-sotto">Le scuole e gli enti di cui l'app gestisce le pagine social</p>
+  </div>
+  <div class="azioni-testa">
+    <% if can?(:create, Organization) %>
+      <%= link_to "Nuova organizzazione", new_organization_path, class: "bottone bottone-principale" %>
+    <% end %>
+  </div>
+</div>
+
+<% if @organizations.empty? %>
+  <p class="vuoto riquadro">
+    <% if can?(:create, Organization) %>
+      Nessuna organizzazione registrata. <%= link_to "Crea la prima", new_organization_path %>
+    <% else %>
+      Non fai ancora parte di nessuna organizzazione.
+    <% end %>
+  </p>
+<% else %>
+  <div class="elenco-post elenco-organizzazioni">
+    <div class="elenco-testa" aria-hidden="true">
+      <span></span><span>Organizzazione</span><span>Pubblica su</span><span>Post</span><span></span>
+    </div>
+    <% @organizations.each do |organization| %>
+      <div class="riga riga-organizzazione" id="<%= dom_id(organization) %>">
+        <%= render "logo", organization: %>
+        <div class="riga-principale">
+          <%= link_to organization.name, organization, class: "riga-titolo" %>
+          <span class="riga-estratto"><%= [ organization.email, organization.phone ].compact.join(" · ").presence || "Nessun contatto" %></span>
+        </div>
+        <div class="riga-segni-brano">
+          <% pages = organization.publishing_pages %>
+          <% pages.each do |page| %><span class="pill pill-published"><%= page.platform_label %></span><% end %>
+          <% if pages.empty? %><span class="pill pill-neutra">nessun social</span><% end %>
+        </div>
+        <span class="data-mono"><%= @post_counts.fetch(organization.id, 0) %></span>
+        <div class="azioni-brano">
+          <%= link_to "Post", organization_posts_path(organization), class: "bottone" %>
+          <% if can?(:update, organization) %><%= link_to "Modifica", edit_organization_path(organization), class: "bottone" %><% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+<% end %>

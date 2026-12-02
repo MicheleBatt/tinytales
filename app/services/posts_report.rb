@@ -11,12 +11,10 @@ require "open3"
 class PostsReport
   class Error < StandardError; end
 
-  CHROME = ENV.fetch("CHROME_BIN", "google-chrome")
+  CHROME = ChromePdf::CHROME
   PDFTOTEXT = ENV.fetch("PDFTOTEXT_BIN", "pdftotext")
   FFMPEG = ENV.fetch("FFMPEG_BIN", "ffmpeg")
-  TIMEOUT = 120
   WORK_ROOT = Rails.root.join("tmp/report")
-  RESOURCES = Rails.root.join("lib/assistant/risorse")
 
   # Segnaposto lasciati nel testo, come «[DA CONFERMARE: data]» o un «DA COMPLETARE» isolato.
   PLACEHOLDER = /\[[^\]\n]*\bDA (?:CONFERMARE|COMPLETARE|DEFINIRE|VERIFICARE|INSERIRE)\b[^\]\n]*\]|\bDA (?:CONFERMARE|COMPLETARE|DEFINIRE)\b/
@@ -35,9 +33,10 @@ class PostsReport
   end
   FileInfo = Data.define(:position, :name, :kind, :detail, :preview, :placeholder)
 
-  attr_reader :filters, :generated_at
+  attr_reader :organization, :filters, :generated_at
 
-  def initialize(posts, filters: [], now: Time.current)
+  def initialize(posts, organization:, filters: [], now: Time.current)
+    @organization = organization
     @posts = posts.to_a
     @filters = filters
     @generated_at = now
@@ -139,7 +138,32 @@ class PostsReport
     post.publications.filter_map(&:remote_url)
   end
 
-  def resource_url(name) = "file://#{RESOURCES.join(name)}"
+  # Il logo dell'organizzazione, ridotto e messo dentro la pagina (Chrome non deve leggere file di Active Storage).
+  def logo_data_url
+    return unless organization.logo.attached?
+
+    @logo_data_url ||= begin
+      variant = organization.logo.variant(resize_to_limit: [ 500, 500 ]).processed
+      "data:#{variant.content_type || organization.logo.content_type};base64,#{Base64.strict_encode64(variant.download)}"
+    end
+  rescue ActiveStorage::Error, MiniMagick::Error, Errno::ENOENT
+    nil
+  end
+
+  # Le pagine social dell'organizzazione: «Pagina Facebook», «Pagine Facebook e Instagram»;
+  # con of: true, «della pagina Facebook», «delle pagine Facebook e Instagram».
+  def social_label(of: false)
+    labels = organization.social_pages.by_name.map(&:platform_label).uniq
+    one = labels.one?
+    names = labels.empty? ? "social" : labels.to_sentence(words_connector: ", ", last_word_connector: " e ", two_words_connector: " e ")
+    of ? "#{one ? 'della pagina' : 'delle pagine'} #{names}" : "#{one ? 'Pagina' : 'Pagine'} #{names}"
+  end
+
+  # La parte della premessa scritta per l'organizzazione (nel suo form), in un Markdown minimo (SimpleMarkdown):
+  # i titoli diventano i capitoli del report.
+  def preface_html
+    SimpleMarkdown.to_html(organization.report_preface, heading: ->(html, _level) { %(<div class="capitolo">#{html.upcase}</div>) })
+  end
 
   def html(pages: {})
     ApplicationController.render(template: "posts/report_pdf", layout: false, assigns: { report: self, pages: })
@@ -166,6 +190,7 @@ class PostsReport
   end
 
   private
+
 
   # Le anteprime degli allegati, ridotte (il PDF resta leggero): JPEG per le foto, un fotogramma per i video.
   def prepare_files(dir)
@@ -219,22 +244,9 @@ class PostsReport
   end
 
   def chrome_print(html_path, pdf_path)
-    cmd = [ CHROME, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-            "--disable-extensions", "--disable-background-networking", "--allow-file-access-from-files",
-            "--user-data-dir=#{File.dirname(html_path)}/profilo-chrome",
-            "--no-pdf-header-footer", "--generate-pdf-document-outline", "--print-to-pdf=#{pdf_path}", "file://#{html_path}" ]
-    Open3.popen2e(*cmd, pgroup: true) do |stdin, output, wait|
-      stdin.close
-      reader = Thread.new { output.read }
-      unless wait.join(TIMEOUT)
-        Process.kill("KILL", -wait.pid) rescue nil
-        raise Error, "Chrome ci ha messo più di #{TIMEOUT / 60} minuti a preparare il PDF."
-      end
-      log = reader.value.to_s
-      raise Error, "Chrome non è riuscito a preparare il PDF: #{log.lines.last(2).join.strip}" unless wait.value.success?
-    end
-  rescue Errno::ENOENT
-    raise Error, "Per esportare il PDF serve Google Chrome (#{CHROME}), che non è stato trovato."
+    ChromePdf.print(html_path, pdf_path)
+  rescue ChromePdf::Error => error
+    raise Error, error.message
   end
 
   def pdf_pages(pdf)

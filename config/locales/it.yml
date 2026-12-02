@@ -4,7 +4,43 @@ it:
       post: Post
       social_page: Pagina social
       music_track: Brano
+      organization: Organizzazione
+      user: Utente
+      membership: Membro
     attributes:
+      membership:
+        user: Utente
+        user_id: Utente
+        role: Ruolo
+      user:
+        first_name: Nome
+        last_name: Cognome
+        email: Email
+        password: Nuova password
+        password_confirmation: Conferma della nuova password
+        current_password: Password attuale
+      organization:
+        name: Nome
+        email: Email
+        phone: Telefono
+        logo: Logo
+        context_url: Contesto per Claude
+        assistant_instructions: Istruzioni per Claude
+        description: Descrizione breve
+        report_preface: Premessa del report
+        communication_profile: Profilo comunicativo
+      social_page:
+        platform: Social
+        name: Nome della pagina
+        url: Indirizzo della pagina
+        external_id: ID della pagina
+        access_token: Token della pagina
+      organization/social_pages:
+        platform: Social
+        name: Nome della pagina
+        url: Indirizzo della pagina
+        external_id: ID della pagina
+        access_token: Token della pagina
       post:
         title: Titolo
         body: Testo
@@ -27,6 +63,9 @@ it:
         notes: Note
         audio: File audio
         enabled: Attivo
+    errors:
+      messages:
+        record_invalid: "dati non validi: %{errors}"
   errors:
     format: "%{attribute}: %{message}"
     messages:
@@ -34,6 +73,10 @@ it:
       inclusion: valore non valido
       invalid: valore non valido
       taken: già in uso
+      required: campo obbligatorio
+      too_short: "troppo corta: almeno %{count} caratteri"
+      too_long: "troppo lunga: al massimo %{count} caratteri"
+      confirmation: "non coincide"
   helpers:
     submit:
       post:

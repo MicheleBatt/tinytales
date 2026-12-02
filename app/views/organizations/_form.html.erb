@@ -1,0 +1,170 @@
+<%# Lo stesso form per creare e modificare. Creando, se esiste un'organizzazione eliminata con lo stesso nome,
+    si recupera quella: per questo l'indirizzo della creazione è sempre esplicito. %>
+<%= form_with model: organization, url: (creating ? organizations_path : organization_path(organization)),
+              method: (creating ? :post : :patch), class: "modulo" do |f| %>
+  <% if organization.errors.any? %>
+    <div class="avviso avviso-ritardo" role="alert">
+      <strong>L'organizzazione non è stata salvata.</strong> Correggi questi punti:
+      <ul><% organization.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <% if @logo_discarded %>
+    <p class="avviso avviso-info">Il logo scelto non è stato caricato: selezionalo di nuovo prima di salvare.</p>
+  <% end %>
+
+  <section class="riquadro">
+    <h2>Dati</h2>
+    <div class="campo">
+      <%= f.label :name, "Nome" %>
+      <%= f.text_field :name, required: true, placeholder: "es. Scuola San Michele Arcangelo", "aria-invalid": organization.errors.include?(:name) %>
+      <%= field_error(organization, :name) %>
+      <% if creating %>
+        <span class="aiuto">Se un'organizzazione con questo nome era stata eliminata, viene recuperata con i dati di questo form.</span>
+      <% end %>
+    </div>
+    <div class="campo">
+      <%= f.label :description, "Descrizione breve" %>
+      <%= f.text_field :description, maxlength: 150, placeholder: "es. Saccolongo (PD) · scuola primaria e secondaria paritaria",
+                       "aria-invalid": organization.errors.include?(:description) %>
+      <%= field_error(organization, :description) %>
+      <span class="aiuto">Facoltativa. Compare sotto il nome nel report PDF, e Claude la legge insieme al nome.</span>
+    </div>
+    <div class="riga-campi riga-campi-due">
+      <div class="campo">
+        <%= f.label :email, "Email" %>
+        <%= f.email_field :email, placeholder: "Facoltativa", "aria-invalid": organization.errors.include?(:email) %>
+        <%= field_error(organization, :email) %>
+      </div>
+      <div class="campo">
+        <%= f.label :phone, "Telefono" %>
+        <%= f.telephone_field :phone, placeholder: "Facoltativo, es. +39 049 123 4567", "aria-invalid": organization.errors.include?(:phone) %>
+        <%= field_error(organization, :phone) %>
+      </div>
+    </div>
+  </section>
+
+  <section class="riquadro">
+    <h2>Per Claude: contesto e istruzioni</h2>
+    <div class="campo">
+      <%= f.label :context_url, "Cartella o sito con il contesto dell'organizzazione" %>
+      <%= f.text_field :context_url, placeholder: "es. /home/michele/Progetti/scuola-infanzia-creola oppure https://www.esempio.it/",
+                       autocomplete: "off", spellcheck: false, "aria-invalid": organization.errors.include?(:context_url) %>
+      <%= field_error(organization, :context_url) %>
+      <span class="aiuto">Da qui Claude impara a conoscere l'organizzazione per prepararne i post: informazioni, pagine,
+        documenti, immagini e video. Con una <strong>cartella</strong> (percorso completo, dentro la tua home) Claude può
+        leggerne tutto il contenuto, sottocartelle comprese, e usarne foto e video nei post. Con un <strong>sito</strong>
+        può leggerne tutte le pagine, anche con «Internet» spento, e usarne foto e video nei post (li scarica l'app per lui).
+        Lascialo vuoto se non c'è.</span>
+    </div>
+    <div class="campo">
+      <%= f.label :assistant_instructions, "Istruzioni per Claude" %>
+      <%= f.text_area :assistant_instructions, rows: 14, class: "testo-modificabile istruzioni-claude",
+                      placeholder: "es. Chi siamo e a chi parliamo; il tono; i colori; il logo da usare e come; dove trovare calendario e avvisi; i giorni e gli orari in cui pubblicare; cosa evitare.",
+                      "aria-invalid": organization.errors.include?(:assistant_instructions) %>
+      <%= field_error(organization, :assistant_instructions) %>
+      <span class="aiuto">Le tue decisioni, quelle che dal contesto non si possono capire (giorni e orari di pubblicazione,
+        argomenti da spingere o da evitare, quali file del logo usare…): chi è l'organizzazione, il tono e lo stile li ricava
+        Claude con l'analisi del contesto, nel profilo comunicativo qui sotto. Valgono solo per questa organizzazione,
+        nella chat dei post e in «Proponi post», e vincono sul profilo e sulle istruzioni generali. Restano fermi i limiti dell'app (cosa Claude può leggere e fare),
+        i messaggi positivi e la regola sui volti (mai volti riconoscibili nelle foto: si oscurano sempre). Puoi usare il Markdown (elenchi con «-», **grassetto**).</span>
+    </div>
+  </section>
+
+  <% if organization.persisted? %>
+  <section class="riquadro">
+    <h2>Profilo comunicativo</h2>
+    <div class="campo">
+      <%= f.label :communication_profile, "Profilo comunicativo (scritto da Claude con l'analisi del contesto)" %>
+      <%= f.text_area :communication_profile, rows: 16, class: "testo-modificabile istruzioni-claude",
+                      placeholder: "Si crea con «Analizza il contesto con Claude», nella scheda dell'organizzazione.",
+                      "aria-invalid": organization.errors.include?(:communication_profile) %>
+      <%= field_error(organization, :communication_profile) %>
+      <span class="aiuto">Puoi correggerlo o completarlo: Claude lo segue in ogni post, su tono e stile. Una nuova analisi lo sostituisce.</span>
+    </div>
+  </section>
+  <% end %>
+
+  <section class="riquadro">
+    <h2>Report PDF dei post</h2>
+    <div class="campo">
+      <%= f.label :report_preface, "Premessa del report" %>
+      <%= f.text_area :report_preface, rows: 12, class: "testo-modificabile istruzioni-claude",
+                      placeholder: "## Finalità delle pubblicazioni\n\nPerché pubblichiamo, per chi, con quale frequenza…\n\n- un punto\n- un altro punto\n\n> Un messaggio da mettere in evidenza.",
+                      "aria-invalid": organization.errors.include?(:report_preface) %>
+      <%= field_error(organization, :report_preface) %>
+      <span class="aiuto">La parte della premessa che riguarda l'organizzazione (finalità, contenuti dei post, programmazione):
+        va fra «Natura del documento» e «Lo strumento», che il report scrive da sé. Facoltativa.
+        Si scrive così: <code>## Titolo</code> per un capitolo, righe che iniziano con <code>- </code> per un elenco,
+        righe che iniziano con <code>&gt; </code> per un riquadro in evidenza, <code>**grassetto**</code>; una riga vuota separa i paragrafi.</span>
+    </div>
+  </section>
+
+  <section class="riquadro">
+    <h2>Logo</h2>
+    <% if organization.logo.attached? %>
+      <div class="logo-attuale">
+        <%= render "logo", organization:, size: :large %>
+        <label class="scelta"><%= f.check_box :remove_logo %><span>Rimuovi il logo</span></label>
+      </div>
+    <% end %>
+    <div class="campo">
+      <%= f.label :logo, organization.logo.attached? ? "Sostituisci il logo" : "Immagine del logo" %>
+      <%= f.file_field :logo, accept: Organization::LOGO_TYPES.join(","), "aria-invalid": organization.errors.include?(:logo) %>
+      <%= field_error(organization, :logo) %>
+      <span class="aiuto">PNG, JPEG, WebP o GIF, fino a 10 MB. Compare nella testata dell'app e nel frontespizio del report PDF,
+        e Claude lo usa nelle grafiche se le sue istruzioni non indicano altri file.</span>
+    </div>
+  </section>
+
+  <section class="riquadro">
+    <h2>Pagine social su cui pubblicare</h2>
+    <p class="aiuto">L'app pubblica solo sulle pagine abilitate. Disabilitando una pagina se ne cancella il token: i post
+      già usciti restano sul social, ma l'app non li aggiorna più e non ne legge più le statistiche.</p>
+
+    <% pages = organization.social_pages.select { |page| SocialPublishers::PLATFORMS.include?(page.platform) }
+                                        .sort_by { |page| SocialPublishers::PLATFORMS.index(page.platform) } %>
+    <%= f.fields_for :social_pages, pages do |p| %>
+      <% page = p.object %>
+      <fieldset class="pagina-social" id="pagina-<%= page.platform %>">
+        <legend><%= page.platform_label %></legend>
+        <%= p.hidden_field :platform %>
+        <label class="scelta">
+          <%= p.check_box :enabled, checked: page.enabled? %>
+          <span>Abilitata: l'app pubblica su questa pagina</span>
+        </label>
+        <div class="riga-campi riga-campi-due">
+          <div class="campo">
+            <%= p.label :name, "Nome della pagina" %>
+            <%= p.text_field :name, placeholder: "come compare su #{page.platform_label}", "aria-invalid": page.errors.include?(:name) %>
+            <%= field_error(page, :name) %>
+          </div>
+          <div class="campo">
+            <%= p.label :url, "Indirizzo della pagina" %>
+            <%= p.url_field :url, placeholder: "https://www.facebook.com/…", "aria-invalid": page.errors.include?(:url) %>
+            <%= field_error(page, :url) %>
+          </div>
+          <div class="campo">
+            <%= p.label :external_id, "ID della pagina" %>
+            <%= p.text_field :external_id, inputmode: "numeric", autocomplete: "off", "aria-invalid": page.errors.include?(:external_id) %>
+            <%= field_error(page, :external_id) %>
+          </div>
+          <div class="campo">
+            <%= p.label :access_token, "Token della pagina" %>
+            <%= p.password_field :access_token, autocomplete: "new-password",
+                                 placeholder: (page.access_token_in_database.present? ? "salvato: lascia vuoto per non cambiarlo" : "incolla il token"),
+                                 "aria-invalid": page.errors.include?(:access_token) %>
+            <%= field_error(page, :access_token) %>
+          </div>
+        </div>
+        <span class="aiuto">Il token viene salvato cifrato e non viene mai mostrato. Il modo più semplice per ottenere
+          un token che non scade è il comando <code>bin/rails social:facebook:connect ORGANIZZAZIONE=&lt;id&gt;</code>
+          (istruzioni nel README): basta che qui ci siano nome e indirizzo della pagina.</span>
+      </fieldset>
+    <% end %>
+  </section>
+
+  <div class="barra-azioni">
+    <%= f.submit (creating ? "Crea l'organizzazione" : "Salva le modifiche"), class: "bottone bottone-principale" %>
+    <%= link_to "Annulla", (creating ? organizations_path : organization_path(organization)), class: "bottone bottone-secondario" %>
+  </div>
+<% end %>

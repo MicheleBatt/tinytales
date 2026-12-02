@@ -2,6 +2,8 @@
     return_to: dove tornare dopo l'azione (per esempio il calendario); senza, si torna alla pagina del post.
     inline_confirm: true nel popup, dove le conferme si aprono a fisarmonica sotto i bottoni invece che in un'altra
     finestra sopra il popup (confirm_dialog.js); nella pagina del post restano le finestre. %>
+<%# Solo per chi può modificare i contenuti dell'organizzazione (editor e admin): gli ospiti non vedono bottoni. %>
+<% if can?(:edit_content, @organization) %>
 <% return_to = local_assigns[:return_to].presence %>
 <% back = return_to ? { return_to: } : {} %>
 <% inline = local_assigns[:inline_confirm] %>
@@ -13,12 +15,12 @@
     <%# Il bottone blu è quello più probabile: Programma se c'è già una data futura, altrimenti Pubblica Ora. %>
     <% future = post.schedulable? %>
     <% replaced = post.publish_at ? " La data impostata (#{publish_time(post)}) verrà sostituita con quella di uscita." : "" %>
-    <%= button_to "Pubblica Ora", publish_post_path(post), method: :patch, params: back, class: "bottone #{future ? 'bottone-secondario' : 'bottone-principale'}",
+    <%= button_to "Pubblica Ora", publish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone #{future ? 'bottone-secondario' : 'bottone-principale'}",
                   form: { data: { turbo_confirm: "Il post «#{post.title}» viene pubblicato subito #{on_pages}.#{replaced}", turbo_submits_with: "Pubblicazione in corso…",
                                   confirm_title: "Pubblicare adesso?", confirm_button: "Pubblica Ora",
                                   busy_message: "Pubblicazione #{on_pages} in corso…" } } %>
     <%# Nella finestra di Programma la data è già compilata se è futura; altrimenti va scelta. %>
-    <%= button_to "Programma", schedule_post_path(post), method: :patch, params: back, class: "bottone #{future ? 'bottone-principale' : 'bottone-secondario'}",
+    <%= button_to "Programma", schedule_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone #{future ? 'bottone-principale' : 'bottone-secondario'}",
                   form: { data: { turbo_confirm: future ? "Il post «#{post.title}» verrà pubblicato #{on_pages} in automatico, alla data e all'ora qui sotto. Puoi ancora cambiarle." :
                                                           "Il post «#{post.title}» verrà pubblicato #{on_pages} in automatico. Scegli qui sotto la data e l'ora di pubblicazione.",
                                   turbo_submits_with: "Programmazione in corso…",
@@ -36,14 +38,14 @@
       <span class="aiuto">Nessuna data prevista: con «Programma» la scegli tu.</span>
     <% end %>
   <% elsif post.published? %>
-    <%= button_to "Spubblica", unpublish_post_path(post), method: :patch, params: back, class: "bottone bottone-secondario",
+    <%= button_to "Spubblica", unpublish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone bottone-secondario",
                   form: { data: { turbo_confirm: "Il post «#{post.title}» sparisce #{from_pages}. Nell'app resterà come bozza.",
                                   confirm_title: "Togliere il post dai social?", confirm_button: "Spubblica", confirm_tone: "pericolo",
                                   busy_message: "Rimozione del post #{from_pages} in corso…" } } %>
     <span class="aiuto">Il post sparisce dai social e torna in bozza.</span>
   <% elsif post.scheduled? %>
     <%# Su un programmato, Spubblica annulla la programmazione: il post torna bozza e tiene la sua data. %>
-    <%= button_to "Spubblica", unpublish_post_path(post), method: :patch, params: back, class: "bottone bottone-secondario",
+    <%= button_to "Spubblica", unpublish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone bottone-secondario",
                   form: { data: { turbo_confirm: "La programmazione del post «#{post.title}» viene annullata: non uscirà #{on_pages}. Nell'app resterà come bozza, con la sua data.",
                                   confirm_title: "Annullare la programmazione?", confirm_button: "Spubblica", confirm_tone: "pericolo",
                                   busy_message: "Annullamento della programmazione #{on_pages} in corso…" } } %>
@@ -51,11 +53,12 @@
   <% end %>
 
   <span class="azioni-separatore" aria-hidden="true"></span>
-  <%= link_to "Modifica", edit_post_path(post), class: "bottone bottone-secondario" %>
+  <%= link_to "Modifica", edit_organization_post_path(@organization, post), class: "bottone bottone-secondario" %>
   <% confirm = post.draft? ? "Il post «#{post.title}» verrà cancellato definitivamente, con le sue immagini e i suoi video. L'azione è irreversibile." :
                               "Il post «#{post.title}» verrà cancellato definitivamente, e sparirà anche #{from_pages}. L'azione è irreversibile." %>
-  <%= button_to "Elimina", post_path(post), method: :delete, params: back, class: "bottone bottone-pericolo",
+  <%= button_to "Elimina", organization_post_path(@organization, post), method: :delete, params: back, class: "bottone bottone-pericolo",
                 form: { data: { turbo_confirm: confirm, confirm_title: "Eliminare il post?", confirm_button: "Elimina", confirm_tone: "pericolo",
                                 busy_message: (post.draft? ? nil : "Eliminazione del post e rimozione #{from_pages} in corso…") } } %>
 </div>
 <% if inline %></div><% end %>
+<% end %>

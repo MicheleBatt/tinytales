@@ -34,8 +34,57 @@ module SocialMetrics
     # Nei test si sostituisce con un client finto.
     cattr_accessor :client_builder, default: ->(page) { FacebookGraph::Client.new(page.access_token) }
 
+    # Le statistiche della pagina (insights della pagina), giorno per giorno, e come si chiamano nel database.
+    # Verificate il 2/12/2026: page_follows coincide con followers_count della pagina; per visualizzazioni, interazioni
+    # e visite la somma di 7 giorni coincide con il valore settimanale di Facebook. Le metriche vecchie
+    # (page_impressions, page_fans) Facebook non le dà più.
+    PAGE_METRICS = { "page_follows" => :followers, "page_media_view" => :views, "page_total_media_view_unique" => :reach,
+                     "page_post_engagements" => :engagements, "page_views_total" => :page_visits }.freeze
+    # Le persone raggiunte in 7 giorni non sono la somma dei giorni: si chiedono a Facebook con period=week.
+    PAGE_WEEKLY_METRICS = { "page_total_media_view_unique" => :reach_week }.freeze
+    # Facebook dà al massimo 93 giorni per richiesta: finestre di 90 giorni (più un giorno di margine).
+    PAGE_WINDOW = 90
+
     def initialize(page)
       @page = page
+    end
+
+    # Le statistiche della pagina nei giorni da from a to compresi: Result con readings { Date => { followers: 50, … } }.
+    # Tutte le finestre in una sola batch (due letture per finestra: giornaliera e settimanale).
+    # Facebook data ogni valore con la fine del periodo (end_time, mezzanotte della costa pacifica): il giorno è quello prima.
+    def read_page(from:, to:)
+      @usages = []
+      @errors = []
+      @rate_limited = false
+      windows = (from..to).each_slice(PAGE_WINDOW).map { |days| [ days.first, days.last ] }
+      paths = windows.flat_map do |first, last|
+        range = "since=#{(first - 1).in_time_zone.to_i}&until=#{(last + 1).in_time_zone.to_i}"
+        [ "#{@page.external_id}/insights?metric=#{PAGE_METRICS.keys.join(',')}&period=day&#{range}",
+          "#{@page.external_id}/insights?metric=#{PAGE_WEEKLY_METRICS.keys.join(',')}&period=week&#{range}" ]
+      end
+
+      days = Hash.new { |hash, day| hash[day] = {} }
+      paths.each_slice(FacebookGraph::Client::BATCH_LIMIT) do |slice|
+        client = client_builder.call(@page)
+        responses = client.batch(slice)
+        @usages << client.last_usage
+        responses.each do |response|
+          next note(nil, response) if response.is_a?(FacebookGraph::Error)
+
+          Array(response["data"]).each do |metric|
+            field = (metric["period"] == "week" ? PAGE_WEEKLY_METRICS : PAGE_METRICS)[metric["name"]] or next
+            Array(metric["values"]).each do |entry|
+              day = Date.parse(entry["end_time"].to_s[0, 10]) - 1 rescue next
+              days[day][field] = entry["value"] if (from..to).cover?(day) && entry["value"].is_a?(Integer)
+            end
+          end
+        end
+      rescue FacebookGraph::Error => error
+        @usages << client&.last_usage
+        note(nil, error)
+      end
+
+      Result.new(readings: days.to_h, usage: @usages.compact.max_by(&:percent), rate_limited: @rate_limited, errors: @errors)
     end
 
     def read(publications)

@@ -22,20 +22,63 @@
   <body data-controller="lightbox" data-action="click->lightbox#open">
     <header class="testata">
       <div class="testata-interno">
-        <%= link_to root_path, class: "marchio" do %>
-          <%= image_tag "logo_scuola.jpg", alt: "", class: "marchio-logo" %>
+        <% organization = current_organization %>
+        <%# Logo, «TinyTales» e nome portano ai post dell'organizzazione in cui ci si trova; altrimenti all'elenco
+            delle organizzazioni (solo admin) o alla pagina iniziale (i post della prima organizzazione dell'utente). %>
+        <% home = if organization && user_signed_in? then organization_posts_path(organization)
+                  elsif user_signed_in? && can?(:index, Organization) then organizations_path
+                  else root_path
+                  end %>
+        <%= link_to home, class: "marchio" do %>
+          <%= image_tag (organization&.logo&.attached? ? organization.logo.variant(resize_to_limit: [ 120, 120 ]) : "logo_scuola.jpg"), alt: "", class: "marchio-logo" %>
           <span>
             <span class="marchio-nome">TinyTales</span>
-            <span class="marchio-sotto">Scuola dell'Infanzia Santa Maria Goretti · Creola</span>
+            <% if organization %><span class="marchio-sotto"><%= organization.name_in_database %></span><% end %>
           </span>
         <% end %>
         <nav class="link-pagine">
-          <%= link_to "Musicoteca", music_tracks_path, class: [ "link-pagina", ("link-pagina-attiva" if controller_name == "music_tracks") ],
+          <% if user_signed_in? %>
+          <% if organization %>
+          <%= link_to "Post", organization_posts_path(organization), class: [ "link-pagina", ("link-pagina-attiva" if controller_name == "posts") ] %>
+          <%= link_to "Musicoteca", organization_music_tracks_path(organization), class: [ "link-pagina", ("link-pagina-attiva" if controller_name == "music_tracks") ],
                       title: "I brani per il sottofondo dei video di Claude" %>
-          <%= link_to "Checklist ↗", checklist_url, class: "link-pagina", target: "_blank", rel: "noopener",
-                      title: "Lo stato dei lavori su sito e pagine social (pagina privata su claude.ai)" %>
-          <% SocialPage.by_name.each do |page| %>
+          <% organization.social_pages.by_name.each do |page| %>
             <%= link_to "#{page.platform_label} ↗", page.url, class: "link-pagina", target: "_blank", rel: "noopener", title: page.name %>
+          <% end %>
+          <% end %>
+          <details class="menu-utente" data-controller="dropdown">
+            <summary class="link-pagina" title="<%= current_user.email %>"><%= current_user.full_name %></summary>
+            <div class="menu-utente-voci">
+              <% my_organizations = Organization.active.where(id: current_user.memberships.select(:organization_id)).by_name %>
+              <% if my_organizations.any? %>
+                <% my_organizations.each do |org| %>
+                  <%= link_to organization_path(org), class: "menu-utente-voce menu-utente-organizzazione", title: org.name do %>
+                    <% if org.logo.attached? %>
+                      <%= image_tag org.logo.variant(resize_to_limit: [ 48, 48 ]), alt: "", class: "menu-utente-logo" %>
+                    <% else %>
+                      <span class="menu-utente-logo menu-utente-iniziali" aria-hidden="true"><%= org.name.split.reject { |w| w.size < 3 }.first(2).map(&:first).join.upcase %></span>
+                    <% end %>
+                    <span class="menu-utente-testo"><%= org.name %></span>
+                  <% end %>
+                <% end %>
+                <span class="menu-utente-separatore"></span>
+              <% end %>
+              <%# Utenti e organizzazioni censiti nell'app: solo per gli admin. %>
+              <% if can?(:administer, User) %>
+                <%= link_to "Utenti", admin_users_path, class: "menu-utente-voce" %>
+              <% end %>
+              <% if can?(:index, Organization) %>
+                <%= link_to "Organizzazioni", organizations_path, class: "menu-utente-voce",
+                            title: "Le scuole e gli enti di cui l'app gestisce le pagine social" %>
+              <% end %>
+              <% if can?(:read, :checklist) %>
+                <%= link_to "Checklist ↗", checklist_url, class: "menu-utente-voce", target: "_blank", rel: "noopener",
+                            title: "Lo stato dei lavori su sito e pagine social (pagina privata su claude.ai)" %>
+              <% end %>
+              <%= link_to "Il mio account", user_path(current_user), class: "menu-utente-voce" %>
+              <%= button_to "Esci", destroy_user_session_path, method: :delete, class: "menu-utente-voce", form_class: "form-esci" %>
+            </div>
+          </details>
           <% end %>
         </nav>
       </div>

@@ -2,10 +2,11 @@ require "io/console"
 
 namespace :social do
   namespace :facebook do
-    desc "Collega la pagina Facebook all'app: chiede App ID, App Secret e un token utente, salva il token della pagina"
+    desc "Collega la pagina Facebook di un'organizzazione (ORGANIZZAZIONE=<id o nome>, facoltativa se ce n'è una sola): " \
+         "chiede App ID, App Secret e un token utente, salva il token della pagina"
     task connect: :environment do
-      page = SocialPage.find_by!(platform: "facebook")
-      puts "Collegamento della pagina «#{page.name}» (#{page.url})"
+      page = facebook_page
+      puts "Collegamento della pagina «#{page.name}» (#{page.url}) di «#{page.organization.name}»"
       puts "Le istruzioni per ottenere i dati richiesti sono nel README, sezione «Collegare la pagina Facebook»."
       puts
 
@@ -28,7 +29,7 @@ namespace :social do
       unless chosen
         puts "Pagine trovate:"
         pages.each_with_index { |p, i| puts "  #{i + 1}. #{p['name']} (#{p['id']})" }
-        chosen = pages[ask("Numero della pagina della scuola").to_i - 1] or abort "Scelta non valida."
+        chosen = pages[ask("Numero della pagina di «#{page.organization.name}»").to_i - 1] or abort "Scelta non valida."
       end
 
       missing = %w[CREATE_CONTENT MANAGE] - Array(chosen["tasks"])
@@ -41,15 +42,23 @@ namespace :social do
       abort "Collegamento non riuscito. #{error.message}"
     end
 
-    desc "Controlla che il token della pagina Facebook funzioni"
+    desc "Controlla che il token della pagina Facebook di un'organizzazione funzioni (ORGANIZZAZIONE=<id o nome>)"
     task check: :environment do
-      page = SocialPage.find_by!(platform: "facebook")
+      page = facebook_page
       abort "La pagina non è collegata: esegui bin/rails social:facebook:connect" unless page.connected?
 
       info = FacebookGraph::Client.new(page.access_token).get(page.external_id, fields: "name,link,followers_count")
       puts "OK: #{info['name']} · #{info['link']} · follower: #{info['followers_count'] || '?'}"
     rescue FacebookGraph::Error => error
       abort "Il token non funziona. #{error.message}"
+    end
+
+    # La pagina Facebook dell'organizzazione indicata con ORGANIZZAZIONE=<id o nome>.
+    def facebook_page
+      organization = Organization.lookup!(ENV["ORGANIZZAZIONE"])
+      organization.social_page(:facebook) or abort "«#{organization.name}» non ha una pagina Facebook registrata nell'app."
+    rescue ActiveRecord::RecordNotFound => e
+      abort "Organizzazione non trovata. #{e.message}"
     end
 
     def ask(label, secret: false)

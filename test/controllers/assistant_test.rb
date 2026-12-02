@@ -41,20 +41,20 @@ class AssistantTest < ActionDispatch::IntegrationTest
   end
 
   test "le pagine di creazione e modifica hanno la chat, quella del post no" do
-    get new_post_path
+    get new_organization_post_path(organizations(:creola))
     assert_select ".con-assistente form.modulo"
     assert_select ".assistente[data-controller=assistant]"
     assert_select "input[type=hidden][name=assistant_token]"
 
-    get edit_post_path(posts(:mensa))
+    get edit_organization_post_path(organizations(:creola), posts(:mensa))
     assert_select ".assistente[data-assistant-post-id-value='#{posts(:mensa).id}']"
 
-    get post_path(posts(:mensa))
+    get organization_post_path(organizations(:creola), posts(:mensa))
     assert_select ".assistente", 0
   end
 
   test "un messaggio arriva all'assistente con lo stato del form e la risposta torna in streaming" do
-    post assistant_messages_path, params: { token: @token, post_id: posts(:mensa).id, message: "titolo nuovo",
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, post_id: posts(:mensa).id, message: "titolo nuovo",
                                             form_state: { title: "La nostra mensa" }.to_json }
 
     assert_response :success
@@ -69,36 +69,36 @@ class AssistantTest < ActionDispatch::IntegrationTest
   end
 
   test "internet arriva a Claude solo se acceso per quel messaggio" do
-    get edit_post_path(posts(:mensa))
+    get edit_organization_post_path(organizations(:creola), posts(:mensa))
     assert_select "button.bottone-internet[aria-pressed=false][data-action='assistant#toggleInternet']", /Internet/
 
-    post assistant_messages_path, params: { token: @token, message: "cerca", internet: "1" }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "cerca", internet: "1" }
     assert FakeRunner.last.internet
 
-    post assistant_messages_path, params: { token: @token, message: "ciao" }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "ciao" }
     assert_not FakeRunner.last.internet
   end
 
   test "la conversazione del post si ritrova riaprendo la modifica" do
-    post assistant_messages_path, params: { token: @token, post_id: posts(:mensa).id, message: "ciao" }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, post_id: posts(:mensa).id, message: "ciao" }
 
-    get edit_post_path(posts(:mensa))
+    get edit_organization_post_path(organizations(:creola), posts(:mensa))
     assert_select ".msg-user[data-raw='ciao']"
     assert_select ".assistente-intro[hidden]"
   end
 
   test "la chat di un post nuovo si lega al post quando lo si salva" do
-    post assistant_messages_path, params: { token: @token, message: "scrivi il testo" }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "scrivi il testo" }
     assert_nil AssistantConversation.find_by!(token: @token).post_id
 
-    post posts_path, params: { assistant_token: @token,
+    post organization_posts_path(organizations(:creola)), params: { assistant_token: @token,
                                post: { title: "Nuovo", publish_at: "2026-12-01T20:30", media: [ "" ] } }
     assert_equal Post.order(:id).last, AssistantConversation.find_by!(token: @token).post
   end
 
   test "un salvataggio fallito mantiene la chat del post nuovo" do
-    post assistant_messages_path, params: { token: @token, message: "ciao" }
-    post posts_path, params: { assistant_token: @token, post: { title: "", media: [ "" ] } }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "ciao" }
+    post organization_posts_path(organizations(:creola)), params: { assistant_token: @token, post: { title: "", media: [ "" ] } }
 
     assert_response :unprocessable_content
     assert_select ".assistente[data-assistant-token-value='#{@token}']"
@@ -106,22 +106,22 @@ class AssistantTest < ActionDispatch::IntegrationTest
   end
 
   test "gli spunti iniziali dipendono da quanto il post è già pronto" do
-    get new_post_path
+    get new_organization_post_path(organizations(:creola))
     assert_select ".spunto", text: /idee di post/
     assert_select ".spunto", text: /partendo dal titolo/, count: 0
 
     posts(:mensa).update_column(:body, "")
-    get edit_post_path(posts(:mensa))
+    get edit_organization_post_path(organizations(:creola), posts(:mensa))
     assert_select ".spunto", text: /partendo dal titolo/
 
     posts(:mensa).update_column(:body, "Cosa si mangia?")
-    get edit_post_path(posts(:mensa))
+    get edit_organization_post_path(organizations(:creola), posts(:mensa))
     assert_select ".spunto", text: /più breve/
     assert_select ".spunto", text: /idee di post/, count: 0
   end
 
   test "un messaggio vuoto non parte" do
-    post assistant_messages_path, params: { token: @token, message: "   " }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "   " }
     assert_response :unprocessable_content
   end
 
@@ -129,7 +129,7 @@ class AssistantTest < ActionDispatch::IntegrationTest
     bozza = Rack::Test::UploadedFile.new(StringIO.new("Bozza del post"), "text/plain", original_filename: "bozza post.txt")
     foto = Rack::Test::UploadedFile.new(file_fixture("sample.jpg"), "image/jpeg", original_filename: "foto.jpg")
 
-    post assistant_messages_path, params: { token: @token, message: "Parti da questa bozza", files: [ bozza, foto ] }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "Parti da questa bozza", files: [ bozza, foto ] }
     assert_response :success
 
     conversation = AssistantConversation.find_by!(token: @token)
@@ -144,33 +144,33 @@ class AssistantTest < ActionDispatch::IntegrationTest
     assert_equal "Bozza del post", user_message.files.find { |f| f.filename.to_s == "bozza_post.txt" }.download
     assert_empty Dir.glob(AssistantConversation::OUTBOX_ROOT.join(@token, "*")), "a fine risposta la cartella si svuota"
 
-    get assistant_file_path(token: @token, name: "bozza_post.txt")
+    get organization_assistant_file_path(organizations(:creola), token: @token, name: "bozza_post.txt")
     assert_response :redirect
     assert_match %r{/rails/active_storage/}, response.location
   end
 
   test "le immagini create da Claude si salvano sul suo messaggio, senza i file intermedi, e tornano alla risposta dopo" do
     FakeRunner.creates = { "grafica.png" => "PNG-1", "_sfondo.png" => "intermedio", "disegno.sh" => "convert …" }
-    post assistant_messages_path, params: { token: @token, message: "Fammi una grafica" }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "Fammi una grafica" }
     conversation = AssistantConversation.find_by!(token: @token)
     reply = conversation.messages.last
     assert_equal "assistant", reply.role
     assert_equal %w[grafica.png], reply.files.map { |f| f.filename.to_s }
     assert_empty Dir.glob(conversation.outbox.join("*"))
 
-    get assistant_file_path(token: @token, name: "grafica.png")
+    get organization_assistant_file_path(organizations(:creola), token: @token, name: "grafica.png")
     assert_response :redirect
 
     # Risposta successiva: Claude ritrova la grafica e la rifà con lo stesso nome; vale la nuova.
     FakeRunner.creates = { "grafica.png" => "PNG-2" }
-    post assistant_messages_path, params: { token: @token, message: "Più luminosa" }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "Più luminosa" }
     assert_equal "PNG-1", FakeRunner.last.seen["grafica.png"]
     assert_equal "PNG-2", conversation.reload.file_attachment("grafica.png").download
 
     # Risposta senza cambiamenti: la grafica non viene salvata di nuovo.
     FakeRunner.creates = {}
     assert_no_difference -> { ActiveStorage::Attachment.where(record_type: "AssistantMessage").count } do
-      post assistant_messages_path, params: { token: @token, message: "Va bene così" }
+      post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "Va bene così" }
     end
     assert_equal "PNG-2", FakeRunner.last.seen["grafica.png"]
   ensure
@@ -179,7 +179,7 @@ class AssistantTest < ActionDispatch::IntegrationTest
 
   test "cancellando la conversazione spariscono anche i suoi file" do
     FakeRunner.creates = { "grafica.png" => "PNG" }
-    post assistant_messages_path, params: { token: @token, message: "Fammi una grafica" }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "Fammi una grafica" }
     conversation = AssistantConversation.find_by!(token: @token)
     blob = conversation.messages.last.files.first.blob
 
@@ -193,7 +193,7 @@ class AssistantTest < ActionDispatch::IntegrationTest
   test "un allegato con lo stesso nome non sovrascrive quello di prima" do
     2.times do |i|
       file = Rack::Test::UploadedFile.new(StringIO.new("versione #{i}"), "text/plain", original_filename: "bozza.txt")
-      post assistant_messages_path, params: { token: @token, message: "ecco", files: [ file ] }
+      post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "ecco", files: [ file ] }
     end
     conversation = AssistantConversation.find_by!(token: @token)
     assert_equal "versione 0", conversation.file_attachment("bozza.txt").download
@@ -202,7 +202,7 @@ class AssistantTest < ActionDispatch::IntegrationTest
 
   test "si può mandare solo un file, senza testo" do
     foto = Rack::Test::UploadedFile.new(file_fixture("sample.jpg"), "image/jpeg", original_filename: "foto.jpg")
-    post assistant_messages_path, params: { token: @token, message: "", files: [ foto ] }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "", files: [ foto ] }
 
     assert_response :success
     assert_equal "Ti allego questi file.", AssistantConversation.find_by!(token: @token).messages.first.content
@@ -212,7 +212,7 @@ class AssistantTest < ActionDispatch::IntegrationTest
     foto = Rack::Test::UploadedFile.new(file_fixture("sample.jpg"), "image/jpeg", original_filename: "foto.jpg")
     word = Rack::Test::UploadedFile.new(StringIO.new("x"), "application/msword", original_filename: "lettera.docx")
 
-    post assistant_messages_path, params: { token: @token, message: "ecco", files: [ foto, word ] }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "ecco", files: [ foto, word ] }
 
     assert_response :unprocessable_content
     assert_match "lettera.docx", response.parsed_body["error"]
@@ -224,44 +224,69 @@ class AssistantTest < ActionDispatch::IntegrationTest
 
   test "al massimo 10 file per messaggio" do
     files = 11.times.map { |i| Rack::Test::UploadedFile.new(StringIO.new("x"), "text/plain", original_filename: "f#{i}.txt") }
-    post assistant_messages_path, params: { token: @token, message: "ecco", files: }
+    post organization_assistant_messages_path(organizations(:creola)), params: { token: @token, message: "ecco", files: }
     assert_response :unprocessable_content
     assert_match "10 file", response.parsed_body["error"]
   end
 
   test "la cronologia mostra gli allegati dei messaggi" do
-    conversation = AssistantConversation.create!(token: @token, post: posts(:mensa))
+    conversation = organizations(:creola).assistant_conversations.create!(token: @token, post: posts(:mensa))
     conversation.messages.create!(role: "user", content: "ecco la foto",
                                   attachments: [ { "name" => "foto.jpg", "original" => "foto.jpg", "kind" => "immagine", "size" => 10 } ])
-    get edit_post_path(posts(:mensa))
+    get edit_organization_post_path(organizations(:creola), posts(:mensa))
     assert_select ".msg-user[data-attachments*='foto.jpg']"
     assert_select "[data-assistant-target=attach]", "📎 Allega"
     assert_select "input[type=file][data-assistant-target=fileInput][accept*='.pdf']"
   end
 
   test "i file dell'assistente si scaricano solo dalla sua cartella" do
-    conversation = AssistantConversation.create!(token: @token)
+    conversation = organizations(:creola).assistant_conversations.create!(token: @token)
     FileUtils.cp(file_fixture("sample.jpg"), conversation.outbox.join("grafica.jpg"))
     File.write(conversation.outbox.join("script.sh"), "x")
 
-    get assistant_file_path(token: @token, name: "grafica.jpg")
+    get organization_assistant_file_path(organizations(:creola), token: @token, name: "grafica.jpg")
     assert_response :success
     assert_equal "image/jpeg", response.media_type
 
-    get assistant_file_path(token: @token, name: "script.sh")
+    get organization_assistant_file_path(organizations(:creola), token: @token, name: "script.sh")
     assert_response :not_found
 
-    get "/assistente/file/#{@token}/..%2F..%2F..%2Fconfig%2Fmaster.key"
+    get "/organizzazioni/#{organizations(:creola).id}/assistente/file/#{@token}/..%2F..%2F..%2Fconfig%2Fmaster.key"
     assert_response :not_found
   end
 
+  test "la chat di un'organizzazione non si usa dall'indirizzo di un'altra" do
+    conversation = organizations(:creola).assistant_conversations.create!(token: @token)
+    FileUtils.cp(file_fixture("sample.jpg"), conversation.outbox.join("grafica.jpg"))
+    san_michele = organizations(:san_michele)
+
+    get organization_assistant_file_path(san_michele, token: @token, name: "grafica.jpg")
+    assert_response :not_found
+
+    assert_no_difference("AssistantMessage.count") do
+      post organization_assistant_messages_path(san_michele), params: { token: @token, message: "ciao" }
+    end
+    assert_response :unprocessable_content
+    assert_match "un'altra organizzazione", response.parsed_body["error"]
+
+    # Un post di un'altra organizzazione non si aggancia: la chat nasce nuova, senza post.
+    other = SecureRandom.uuid
+    post organization_assistant_messages_path(san_michele), params: { token: other, post_id: posts(:mensa).id, message: "ciao" }
+    assert_response :success
+    created = AssistantConversation.find_by!(token: other)
+    assert_equal [ san_michele, nil ], [ created.organization, created.post ]
+    assert_equal san_michele.id.to_s, FakeRunner.last.conversation.organization.id.to_s
+  ensure
+    conversation&.clear_outbox!
+  end
+
   test "un file di una conversazione che non esiste più risponde 404, senza errori" do
-    get assistant_file_path(token: SecureRandom.uuid, name: "grafica.jpg")
+    get organization_assistant_file_path(organizations(:creola), token: SecureRandom.uuid, name: "grafica.jpg")
     assert_response :not_found
   end
 
   test "i messaggi si mostrano in ordine di orario, anche se inseriti dopo" do
-    conversation = AssistantConversation.create!(token: @token, post: posts(:mensa))
+    conversation = organizations(:creola).assistant_conversations.create!(token: @token, post: posts(:mensa))
     conversation.messages.create!(role: "user", content: "secondo", created_at: 1.minute.ago)
     conversation.messages.create!(role: "user", content: "primo", created_at: 1.hour.ago)
     assert_equal %w[primo secondo], conversation.reload.messages.map(&:content)

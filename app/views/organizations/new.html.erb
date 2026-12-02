@@ -1,0 +1,6 @@
+<% content_for :title, "Nuova organizzazione · TinyTales" %>
+
+<nav class="briciole"><%= link_to "Organizzazioni", organizations_path %> › Nuova organizzazione</nav>
+<h1 class="pagina-titolo">Nuova organizzazione</h1>
+
+<%= render "form", organization: @organization, creating: true %>

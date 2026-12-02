@@ -1,5 +1,5 @@
 # Claude Code in background per «Proponi post con Claude»: stesso motore e stessi permessi della chat
-# (legge sito, app e memoria; scrive solo nella cartella di lavoro; post in sola lettura con bin/assistant),
+# (legge contesto dell'organizzazione, app e memoria; scrive solo nella cartella di lavoro; post in sola lettura con bin/assistant),
 # ma con istruzioni proprie, più tempo a disposizione e senza riprendere conversazioni precedenti.
 class SuggestionRunner < AssistantRunner
   INSTRUCTIONS = Rails.root.join("lib/assistant/proposte.md")
@@ -15,16 +15,15 @@ class SuggestionRunner < AssistantRunner
   end
 
   def system_prompt
-    format(INSTRUCTIONS.read, app_root: Rails.root, site_root: SITE_ROOT, outbox: @conversation.outbox,
-                              resources: RESOURCES, assistant_bin: ASSISTANT_BIN,
-                              max_proposals: PostSuggestionBatch::MAX_PROPOSALS) + "\n\n" + graphics_rules
+    format(INSTRUCTIONS.read, **prompt_values, max_proposals: PostSuggestionBatch::MAX_PROPOSALS) + "\n\n" + graphics_rules
   end
 
-  # Le regole su grafiche e video sono quelle della chat: le prendiamo da lì, così restano uguali.
+  # Le regole su grafiche, video e foto da Facebook e dal sito di contesto sono quelle della chat:
+  # le prendiamo da lì, così restano uguali.
   def graphics_rules
-    text = format(AssistantRunner::INSTRUCTIONS.read, app_root: Rails.root, site_root: SITE_ROOT,
-                  outbox: @conversation.outbox, resources: RESOURCES, assistant_bin: ASSISTANT_BIN)
-    text[/^## Grafiche.*?(?=^## )/m].to_s + text[/^## Video.*?(?=^## )/m].to_s
+    text = format(AssistantRunner::INSTRUCTIONS.read, **prompt_values)
+    [ "Grafiche", "Video", "Foto e video della pagina Facebook", "Foto e video del sito di contesto" ]
+      .map { |title| text[/^## #{Regexp.escape(title)}.*?(?=^## )/m].to_s }.join
   end
 
   def prompt(_message = nil, _attachments = [])
@@ -42,7 +41,7 @@ class SuggestionRunner < AssistantRunner
   private
 
   def existing_posts
-    Post.order(Arel.sql("publish_at NULLS FIRST"), :id).map do |post|
+    organization.posts.order(Arel.sql("publish_at NULLS FIRST"), :id).map do |post|
       date = post.publish_at ? I18n.l(post.publish_at, format: :long) : "senza data"
       "- id #{post.id} · #{PostsController.helpers.status_label(post.status)} · #{date} · #{post.title}"
     end.join("\n").presence || "(nessuno)"

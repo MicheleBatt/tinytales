@@ -1,0 +1,9 @@
+anna_creola:
+  user: maestra
+  organization: creola
+  role: editor
+
+paolo_creola:
+  user: ospite
+  organization: creola
+  role: guest
