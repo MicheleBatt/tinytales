@@ -16,6 +16,18 @@ module ActiveSupport
       SocialPublishers::Facebook.client_builder = ->(_page) { @facebook }
       SocialMetrics::Facebook.client_builder = ->(_page) { @facebook }
     end
+
+    # Esegue il blocco con le regole di ImageMagick di una chat che lavora in outbox, come i comandi
+    # di bin/assistant lanciati da Claude (ImageMagick scrive solo nella cartella di lavoro, mai in /tmp).
+    def with_chat_imagemagick_rules(outbox)
+      conversation = AssistantConversation.create!(organization: organizations(:creola), token: outbox.basename.to_s)
+      previous = ENV["MAGICK_CONFIGURE_PATH"]
+      ENV["MAGICK_CONFIGURE_PATH"] = AssistantRunner.new(conversation).imagemagick_policy.to_s
+      yield
+    ensure
+      ENV["MAGICK_CONFIGURE_PATH"] = previous
+      FileUtils.rm_rf(AssistantRunner::POLICY_ROOT.join(outbox.basename.to_s))
+    end
   end
 end
 

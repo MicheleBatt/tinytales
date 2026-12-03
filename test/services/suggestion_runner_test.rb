@@ -21,7 +21,9 @@ class SuggestionRunnerTest < ActiveSupport::TestCase
     prompt = @runner.system_prompt
     assert_includes prompt, "#{@batch.outbox}/proposta-01.json"
     assert_includes prompt, @batch.outbox.to_s
-    assert_includes prompt, "## Grafiche: varietà e fantasia"
+    assert_includes prompt, "## Grafiche: idea, impatto e bellezza"
+    assert_includes prompt, "### 3. Freschezza: ogni post sorprende", "anche le regole d'oro"
+    assert_includes prompt, "galleria #{@batch.outbox}", "la galleria nella cartella delle proposte"
     assert_includes prompt, "## Video", "anche le regole sui video della chat"
     assert_not_includes prompt, "## Come proporre modifiche al post"
     assert_includes prompt, "## Foto e video della pagina Facebook", "anche i comandi per le foto di Facebook"

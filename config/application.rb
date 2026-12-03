@@ -43,6 +43,11 @@ module TinyTales
     # Miniature con ImageMagick (libvips non è installato su questa macchina).
     config.active_storage.variant_processor = :mini_magick
 
+    # I file si servono attraverso l'app (proxy), non con un rimando a un indirizzo firmato che scade dopo 5 minuti:
+    # un video o un brano rimasto aperto più a lungo, al «play» richiedeva l'indirizzo scaduto e non partiva più
+    # («Questo file non è più disponibile»). Gli indirizzi del proxy non scadono e accettano le richieste a pezzi (Range).
+    config.active_storage.resolve_model_to_route = :rails_storage_proxy
+
     # Don't generate system test files.
     config.generators.system_tests = nil
   end

@@ -1,6 +1,9 @@
 require "test_helper"
 
 class AssistantRunnerTest < ActiveSupport::TestCase
+  GOLDEN_RULES = [ "### 1. Positività", "### 2. Coerenza", "### 3. Freschezza", "### 4. Branding", "### 5. Engagement",
+                   "### 6. Autorevolezza", "### 7. Bellezza" ].freeze
+
   setup do
     @conversation = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, post: posts(:mensa))
   end
@@ -178,10 +181,11 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     FileUtils.rm_rf(other.outbox) if other
   end
 
-  test "la regola d'oro della positività e il profilo comunicativo entrano nelle istruzioni" do
+  test "le regole d'oro e il profilo comunicativo entrano nelle istruzioni" do
     creola = organizations(:creola)
     prompt = AssistantRunner.new(@conversation).system_prompt
-    assert_includes prompt, "## La regola d'oro: sempre positività"
+    assert_includes prompt, "## Le regole d'oro"
+    GOLDEN_RULES.each { |rule| assert_includes prompt, rule }
     assert_includes prompt, "Mai contenuti negativi, astiosi, polemici"
     assert_includes prompt, "## Volti: sempre oscurati"
     assert_includes prompt, "**mai pubblicare foto o video\ncon volti riconoscibili**"
@@ -195,11 +199,18 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "#### Profilo\n\n##### Tono di voce\nGioioso e tenero.", "i titoli del profilo stanno sotto la sua sezione"
     assert prompt.index("### Profilo comunicativo") < prompt.index("### Istruzioni specifiche")
     assert_includes prompt, "Valgono più del profilo comunicativo e delle istruzioni generali."
-    assert_includes prompt, "## Grafiche: varietà e fantasia", "le sezioni generali restano riconoscibili"
+    assert_includes prompt, "## Grafiche: idea, impatto e bellezza", "le sezioni generali restano riconoscibili"
+    assert_includes prompt, "non un modello da ripetere", "le grafiche del profilo sono una tavolozza, non uno stampino"
+    assert_includes prompt, "**Logo dell'organizzazione: obbligatorio in ogni immagine nuova**"
+    assert_includes prompt, "galleria #{@conversation.outbox}"
+    assert_includes prompt, "grafica #{@conversation.outbox}/_grafica-natale.html natale.jpg", "il comando delle grafiche in HTML"
+    assert_includes prompt, "#{AssistantRunner::RESOURCES}/grafica.css"
+    assert_includes prompt, "**Non scegliere da un elenco di idee**"
 
     batch = PostSuggestionBatch.new(SecureRandom.uuid, creola)
     proposals = SuggestionRunner.new(batch).system_prompt
-    assert_includes proposals, "## La regola d'oro: sempre positività"
+    GOLDEN_RULES.each { |rule| assert_includes proposals, rule }
+    assert_equal 1, proposals.scan("## Le regole d'oro").size, "una volta sola, anche con le regole delle grafiche della chat"
     assert_includes proposals, "## Volti: sempre oscurati"
     assert_includes proposals, "Gioioso e tenero."
   ensure
@@ -213,7 +224,8 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     runner = ProfileRunner.new(analysis)
     prompt = runner.system_prompt
     assert_includes prompt, "# Analizza il contesto di «#{creola.name}» e scrivi il suo profilo comunicativo"
-    assert_includes prompt, "## La regola d'oro: sempre positività"
+    GOLDEN_RULES.each { |rule| assert_includes prompt, rule }
+    assert_includes prompt, "## Far nascere il desiderio di farne parte"
     assert_includes prompt, "Il contesto dell'organizzazione è la cartella `#{context}`"
     assert_includes prompt, "Pubblichiamo di solito martedì o giovedì alle 20.30.", "le istruzioni specifiche valgono anche qui"
     assert_not_includes prompt, "Profilo vecchio da non ripetere"
@@ -323,6 +335,13 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_empty parser.parse("non è json")
   end
 
+  test "quando Claude esaurisce i passi lo dice in chiaro e suggerisce di continuare" do
+    events = AssistantRunner::EventParser.new.parse({ type: "result", subtype: "error_max_turns", is_error: true }.to_json)
+
+    assert_match "tutti i #{AssistantRunner::MAX_TURNS} passi", events.first[:error]
+    assert_match "«continua»", events.first[:error]
+  end
+
   test "i comandi frequenti vengono detti a parole" do
     parser = AssistantRunner::EventParser.new
     say = ->(command) { parser.parse({ type: "assistant", message: { content: [ { type: "tool_use", name: "Bash", input: { command: } } ] } }.to_json).first[:text] }
@@ -332,6 +351,8 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_equal "Monto il video (_video-festa.json)", say.("#{AssistantRunner::ASSISTANT_BIN} video /x/_video-festa.json")
     assert_equal "Guardo il video festa.mp4", say.("#{AssistantRunner::ASSISTANT_BIN} fotogrammi /x/festa.mp4 6")
     assert_equal "Sfoglio la musicoteca", say.("#{AssistantRunner::ASSISTANT_BIN} musica")
+    assert_equal "Guardo le grafiche dei post recenti, per non ripetermi", say.("#{AssistantRunner::ASSISTANT_BIN} galleria /tmp/x")
+    assert_equal "Preparo la grafica natale.jpg", say.("#{AssistantRunner::ASSISTANT_BIN} grafica /tmp/x/_natale.html natale.jpg 4:5")
     assert_equal "Guardo foto e video della pagina Facebook", say.("#{AssistantRunner::ASSISTANT_BIN} facebook")
     assert_equal "Scarico dalla pagina Facebook", say.("#{AssistantRunner::ASSISTANT_BIN} facebook scarica /x 123456")
     web = ->(name, input) { parser.parse({ type: "assistant", message: { content: [ { type: "tool_use", name:, input: } ] } }.to_json).first[:text] }

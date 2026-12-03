@@ -1,7 +1,7 @@
 # Un Markdown minimo e sicuro, per i testi scritti nel form di un'organizzazione o da Claude
 # (premessa del report, profilo comunicativo):
 # - righe «# titolo» (anche «##», «###») per i titoli;
-# - righe «- », «* » o «1. » per gli elenchi;
+# - righe «- », «* » o «1. » per gli elenchi (una riga rientrata subito dopo continua la voce);
 # - righe «> » per un riquadro in evidenza;
 # - **grassetto** e `codice`; una riga vuota separa i paragrafi.
 # Tutto il resto è testo: l'HTML scritto nel testo viene mostrato com'è, mai interpretato.
@@ -35,6 +35,9 @@ module SimpleMarkdown
         flush.call if paragraph.any? || quote.any? || (list && list[:tag] != tag)
         list ||= { tag:, items: [] }
         list[:items] << inline(match[2])
+      elsif list && raw.match?(/\A[ \t]+\S/)
+        # Una riga rientrata subito dopo una voce d'elenco ne è il seguito, non un paragrafo nuovo.
+        list[:items][-1] = "#{list[:items][-1]} #{inline(line)}"
       elsif line.start_with?(">")
         flush.call if paragraph.any? || list
         quote << inline(line.sub(/\A>\s?/, ""))

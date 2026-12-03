@@ -159,7 +159,8 @@ class AssistantTest < ActionDispatch::IntegrationTest
     assert_empty Dir.glob(conversation.outbox.join("*"))
 
     get organization_assistant_file_path(organizations(:creola), token: @token, name: "grafica.png")
-    assert_response :redirect
+    # Verso il proxy di Active Storage, il cui indirizzo non scade: un video aperto da più di 5 minuti parte ancora.
+    assert_match %r{/rails/active_storage/blobs/proxy/}, response.location
 
     # Risposta successiva: Claude ritrova la grafica e la rifà con lo stesso nome; vale la nuova.
     FakeRunner.creates = { "grafica.png" => "PNG-2" }

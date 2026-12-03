@@ -40,7 +40,10 @@ class AssistantRunner
   ENV_KEEP = %w[HOME USER LOGNAME PATH SHELL TERM LANG LANGUAGE TZ TMPDIR RAILS_ENV
                 GEM_HOME GEM_PATH MY_RUBY_HOME RUBY_VERSION IRBRC].freeze
   ENV_KEEP_PREFIXES = %w[LC_ rvm_ ANTHROPIC_ CLAUDE_CONFIG_DIR].freeze
-  TIMEOUT = 15.minutes
+  # Tempo e passi per una risposta: la regola d'oro della bellezza chiede cura (tre idee, controlli, ritocchi),
+  # e la persona accetta di aspettare qualche minuto in più per un lavoro migliore.
+  TIMEOUT = 20.minutes
+  MAX_TURNS = "80"
   # La variabile con l'id dell'organizzazione per cui lavora Claude (letta dai comandi di bin/assistant).
   ORGANIZATION_ENV = "TINYTALES_ORGANIZATION_ID"
 
@@ -92,7 +95,7 @@ class AssistantRunner
              [ "Read(/#{claude_project_dir}/*.jsonl)" ] # le trascrizioni delle sessioni, anche quelle nuove
 
     cmd = [ CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-            "--permission-mode", "default", "--max-turns", "40",
+            "--permission-mode", "default", "--max-turns", MAX_TURNS,
             # Nessuna impostazione esterna (i permessi accumulati nelle impostazioni del sito e della home,
             # hook, plugin), nessun connettore MCP dell'account, solo gli strumenti elencati, niente skill.
             "--setting-sources", "", "--strict-mcp-config", "--tools", tools.join(","), "--disable-slash-commands",
@@ -159,7 +162,8 @@ class AssistantRunner
   def imagemagick_policy
     dir = POLICY_ROOT.join(@conversation.outbox.basename.to_s).tap(&:mkpath)
     temporary = dir.join("tmp").tap(&:mkpath) # i file temporanei di ImageMagick, al posto di /tmp
-    reads = [ context_root, Rails.root.join("lib/assistant/risorse"), Rails.root.join("storage") ].compact
+    # Gli allegati dei post: la cartella vera di Active Storage (storage/, nei test tmp/storage).
+    reads = [ context_root, Rails.root.join("lib/assistant/risorse"), ActiveStorage::Blob.service.root ].compact
     rules = [ %(<policy domain="coder" rights="none" pattern="{TEXT,TXT,URL,HTTP,HTTPS,FTP,EPHEMERAL,MSL}" />),
               # PostScript, PDF e programmi esterni (Ghostscript, ffmpeg…): a Claude non servono.
               %(<policy domain="coder" rights="none" pattern="{PS,PS2,PS3,EPS,EPI,EPSF,EPSI,EPT,PDF,PDFA,AI,XPS,SHOW,WIN,X}" />),
@@ -185,7 +189,7 @@ class AssistantRunner
   def prompt_values
     { app_root: Rails.root, outbox: @conversation.outbox, resources: RESOURCES, assistant_bin: ASSISTANT_BIN,
       organization: organization.name, context: context_description, organization_section:,
-      context_site_summary:, context_site_section: }
+      context_site_summary:, context_site_section:, golden_rules: GoldenRules.text } # le regole d'oro, uguali per chat, proposte e analisi
   end
 
   # Il profilo comunicativo entra nelle istruzioni (non nell'analisi che lo rifà da zero).
@@ -212,8 +216,8 @@ class AssistantRunner
       #{profile_section}### Istruzioni specifiche di «#{organization.name}»
 
       Le ha scritte chi gestisce l'app. Valgono più del profilo comunicativo e delle istruzioni generali.
-      Restano fermi in ogni caso i limiti su cosa puoi leggere, scrivere ed eseguire, la regola d'oro
-      della positività e la regola sui volti (mai volti riconoscibili: si oscurano sempre).
+      Restano fermi in ogni caso i limiti su cosa puoi leggere, scrivere ed eseguire, le regole d'oro
+      e la regola sui volti (mai volti riconoscibili: si oscurano sempre).
 
       #{specific}
     MD
@@ -225,8 +229,11 @@ class AssistantRunner
     profile = organization.communication_profile.to_s.strip
     text = if profile.present?
       "L'hai scritto tu analizzando il contesto (#{I18n.l(organization.profile_analyzed_at.to_date, format: :long) if organization.profile_analyzed_at}), " \
-        "e chi gestisce l'app ha potuto rivederlo. Seguilo in testi, grafiche e video: su tono e stile vale più " \
-        "delle istruzioni generali, meno delle istruzioni specifiche qui sotto.\n\n#{profile.gsub(/^#/, '####')}"
+        "e chi gestisce l'app ha potuto rivederlo. Seguilo in testi, grafiche e video: su registro, tono, valori " \
+        "e cose da evitare vale più delle istruzioni generali, meno delle istruzioni specifiche qui sotto. " \
+        "Le sue indicazioni grafiche (colori, caratteri, impaginazioni tipiche) sono una tavolozza da cui attingere, " \
+        "non un modello da ripetere: sulla composizione e sull'idea visiva di ogni grafica e video vale la regola d'oro " \
+        "della freschezza.\n\n#{profile.gsub(/^#/, '####')}"
     else
       "Non c'è ancora (si crea con «Analizza il contesto con Claude» nella scheda dell'organizzazione): ricava tono, " \
         "stile e aspetto dal contesto, guardandolo con attenzione prima di scrivere."
@@ -422,7 +429,12 @@ class AssistantRunner
         Array(event.dig("message", "content")).filter_map { |block| activity(block) if block["type"] == "tool_use" }
       when "result"
         @finished = true
-        error = event["is_error"] ? (event["result"].presence || "Claude Code ha segnalato un errore.") : nil
+        error = if event["subtype"] == "error_max_turns"
+                  "Claude ha usato tutti i #{MAX_TURNS} passi a disposizione per una risposta prima di finire. " \
+                  "Scrivigli «continua»: riprende da dove si era fermato (i file intermedi però vanno rifatti)."
+                elsif event["is_error"]
+                  event["result"].presence || "Claude Code ha segnalato un errore."
+                end
         [ { type: "done", error: } ]
       else
         []
@@ -472,6 +484,8 @@ class AssistantRunner
       when /\A\S*bin\/assistant post (\d+)\z/ then "Leggo il post #{$1}"
       when /\A\S*bin\/assistant video (\S+)\z/ then "Monto il video (#{File.basename($1)})"
       when /\A\S*bin\/assistant fotogramm[ia] (\S+)/ then "Guardo il video #{File.basename($1)}"
+      when /\A\S*bin\/assistant grafica (\S+) (\S+)/ then "Preparo la grafica #{$2}"
+      when /\A\S*bin\/assistant galleria / then "Guardo le grafiche dei post recenti, per non ripetermi"
       when /\A\S*bin\/assistant musica\z/ then "Sfoglio la musicoteca"
       when /\A\S*bin\/assistant facebook\z/ then "Guardo foto e video della pagina Facebook"
       when /\A\S*bin\/assistant facebook anteprime / then "Guardo le anteprime dalla pagina Facebook"

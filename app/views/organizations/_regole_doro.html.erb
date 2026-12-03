@@ -1,0 +1,36 @@
+<%# Le regole d'oro della comunicazione (GoldenRules, lib/assistant/regole_doro.md): uguali per ogni organizzazione,
+    in sola lettura. È lo stesso testo che Claude riceve nelle chat, nelle proposte e nell'analisi del contesto. %>
+<section class="riquadro regole-doro" aria-labelledby="regole-doro-titolo">
+  <div class="riquadro-testa">
+    <h2 id="regole-doro-titolo">Le regole d'oro della comunicazione</h2>
+    <span class="regole-doro-fisse">Valgono per ogni organizzazione · non modificabili</span>
+  </div>
+  <p class="aiuto">
+    Claude le segue sempre, in ogni testo, grafica e video, qualunque cosa dicano il profilo comunicativo
+    e le istruzioni specifiche. Il profilo dice chi è <%= organization.name %>; queste regole dicono come deve essere
+    ogni contenuto, per chiunque.
+  </p>
+
+  <ol class="regole-doro-elenco">
+    <% GoldenRules.rules.each do |rule| %>
+      <li class="regola-doro">
+        <span class="regola-doro-numero" aria-hidden="true"><%= rule.number %></span>
+        <div>
+          <h3><%= rule.title %></h3>
+          <p><%= rule.summary %></p>
+        </div>
+      </li>
+    <% end %>
+  </ol>
+
+  <details class="profilo-testo">
+    <summary>Leggi le regole per intero (il testo che riceve Claude)</summary>
+    <div class="testo-markdown">
+      <%= SimpleMarkdown.to_html(GoldenRules.intro) %>
+      <% GoldenRules.rules.each do |rule| %>
+        <h4><%= rule.number %>. <%= rule.title %></h4>
+        <%= SimpleMarkdown.to_html(rule.text) %>
+      <% end %>
+    </div>
+  </details>
+</section>

@@ -18,14 +18,29 @@ immagini, quantità di spazio bianco, sobrietà o vivacità. Chi sceglie un sito
 sul valore culturale ha deciso di comunicare così, e i post devono rifletterlo. Chi sceglie colori vivaci e un tono
 giocoso (per esempio una scuola dell'infanzia) si aspetta post gioiosi e adatti al mondo dei bambini.
 
-## La regola d'oro: sempre positività
+%{golden_rules}
 
-Vale per ogni organizzazione, qualunque cosa emerga dal contesto, e il profilo deve ribadirla: la comunicazione trasmette
-sempre **positività**. Mai contenuti negativi, astiosi, polemici, di conflitto o di competizione esasperata
-(nemmeno confronti con altre realtà). Ogni post esalta la bellezza della proposta dell'organizzazione, valorizza il buono
-che fa e stimola curiosità, condivisione e partecipazione, perché attorno a essa cresca un seguito di persone desiderose
-di avvicinarsi e di farne parte. Se il contesto ha toni polemici o difensivi, nel profilo traducili nei valori positivi
-che li ispirano.
+## Il profilo al servizio delle regole d'oro
+
+Il profilo traduce le regole d'oro per **questa** organizzazione: deve renderle concrete, ribadirle e non contraddirle mai.
+- **Positività:** se il contesto ha toni polemici o difensivi, nel profilo traducili nei valori positivi che li ispirano.
+- **Coerenza e freschezza: identità, non stampino.** Descrivi l'identità visiva come **costanti più un campo
+  d'invenzione**, non come una ricetta:
+  - niente impaginazione unica da applicare a ogni post («fondo X, titolo Y con una parola in Z, logo in alto»):
+    se Claude la trova scritta, la ripete sempre e tutti i post diventano uguali;
+  - indica che cosa resta fermo (registro, colori, caratteri, logo, cose da non fare mai) e **dove e quanto si può osare**,
+    descrivendo il **campo** (gli ingredienti propri di questa organizzazione: i suoi soggetti, materiali, luoghi,
+    luce, emozioni) e non un elenco di idee pronte: Claude, trovando un catalogo di idee, le applica una per una
+    così come sono, e il risultato diventa anonimo (è già successo);
+  - traccia **la linea rossa** con esempi concreti: idee audaci ma ancora «sue», e idee che sarebbero fuori registro;
+  - **tradizione sì, nostalgia no**: anche una realtà classica, tradizionale o religiosa deve apparire viva e di oggi.
+    Prevedi sempre elementi di modernità; i richiami antichi sono un accento raro, in chiave contemporanea.
+- **Branding:** come mostrare sempre il logo in modi diversi (e il nome, se il logo non lo contiene, quando ci sta), e che cosa rende questa organizzazione **unica**.
+- **Engagement:** che cosa può far desiderare di farne parte, a chi, e con quali passi concreti (visite, Open Day,
+  iscrizioni, contatti, volontariato, partecipazione…), con gli inviti all'azione adatti.
+- **Autorevolezza:** i punti di eccellenza **documentati nel contesto** (persone, metodo, progetti, spazi, storia,
+  risultati, testimonianze), da raccontare con tono sicuro e sereno; mai primati inventati né confronti con altri.
+- **Bellezza:** il livello di cura che ci si aspetta, e gli errori estetici da evitare per questa identità.
 
 Nel profilo, alla voce sulle fotografie, ricorda che i volti riconoscibili non si pubblicano mai: si oscurano sempre.
 
@@ -86,9 +101,23 @@ Parole ed espressioni ricorrenti da usare; parole da evitare.
 - Stile grafico: impaginazione, spazio bianco, decorazioni, atmosfera; che cosa non farebbe mai.
 - Fotografie: che tipo di immagini usa.
 ## Come devono essere i post
-Lunghezza, struttura, emoji (sì o no, quante), hashtag, invito all'azione, firma.
+Lunghezza, struttura, emoji (sì o no, quante), hashtag, invito all'azione, firma; come variare attacchi e strutture.
+## Che cosa la rende unica ed eccellente
+I punti di forza e di eccellenza documentati nel contesto, e che cosa la distingue: la materia per l'autorevolezza
+e per il branding, con le fonti.
+## Far nascere il desiderio di farne parte
+A chi parlare, che cosa può far dire «voglio farne parte anch'io», quali passi concreti proporre e con quali inviti.
 ## Grafiche e video per i social
-Indicazioni concrete per immagini e video coerenti con l'aspetto dell'organizzazione.
+### Costanti
+Che cosa resta uguale in ogni grafica e video: registro, tavolozza, caratteri, logo, atmosfera, cose da non fare mai.
+### Dove si può osare
+Non un elenco di idee pronte, ma il campo in cui inventare: i soggetti e i dettagli che raccontano questa organizzazione
+(luoghi, oggetti, gesti, materiali, momenti dell'anno), la luce e le atmosfere giuste, le emozioni da suscitare,
+fin dove si può spingere la scala, il colore e la tipografia restando nel registro, gli elementi di modernità.
+Il livello di riferimento (riviste, manifesti, copertine di libri adatti a questo registro), detto a parole.
+### La linea rossa
+Che cosa distingue un'idea audace ma ancora «sua» da una fuori registro, spiegato come criterio, con al massimo
+un esempio breve per parte.
 ## Argomenti e occasioni
 Temi ricorrenti, momenti dell'anno, attività da valorizzare.
 ## Da evitare

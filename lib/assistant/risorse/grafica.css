@@ -1,0 +1,31 @@
+/* La base delle grafiche di Claude (bin/assistant grafica): i caratteri delle risorse, pronti da usare con
+   font-family, e una pagina senza margini. Si collega con <link rel="stylesheet" href="PERCORSO/risorse/grafica.css">. */
+
+@font-face { font-family: "Amatic SC"; src: url("font/AmaticSC-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Baloo 2"; src: url("font/Baloo2-800.ttf"); font-weight: 800; font-style: normal; font-display: block; }
+@font-face { font-family: "Caveat"; src: url("font/Caveat-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Chewy"; src: url("font/Chewy.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Cinzel"; src: url("font/Cinzel-500.ttf"); font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: "Cinzel"; src: url("font/Cinzel-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Comfortaa"; src: url("font/Comfortaa-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Fredoka"; src: url("font/Fredoka-600.ttf"); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: "Gloria Hallelujah"; src: url("font/GloriaHallelujah.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Josefin Sans"; src: url("font/JosefinSans-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Nunito"; src: url("font/Nunito-400.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Nunito"; src: url("font/Nunito-800.ttf"); font-weight: 800; font-style: normal; font-display: block; }
+@font-face { font-family: "Pacifico"; src: url("font/Pacifico.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Patrick Hand"; src: url("font/PatrickHand.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Playfair Display"; src: url("font/PlayfairDisplay-400.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Playfair Display"; src: url("font/PlayfairDisplay-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Playfair Display"; src: url("font/PlayfairDisplay-Italic-400.ttf"); font-weight: 400; font-style: italic; font-display: block; }
+@font-face { font-family: "Playfair Display"; src: url("font/PlayfairDisplay-Italic-700.ttf"); font-weight: 700; font-style: italic; font-display: block; }
+@font-face { font-family: "Quicksand"; src: url("font/Quicksand-600.ttf"); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: "Quicksand"; src: url("font/Quicksand-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Schoolbell"; src: url("font/Schoolbell.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Sniglet"; src: url("font/Sniglet-800.ttf"); font-weight: 800; font-style: normal; font-display: block; }
+@font-face { font-family: "Sour Gummy"; src: url("font/SourGummy-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; overflow: hidden; }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; font-kerning: normal; }
+img { display: block; }

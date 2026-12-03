@@ -3,8 +3,11 @@
 #   bin/assistant posts                       elenco dei post (sola lettura)
 #   bin/assistant post 12                     un post completo, con i percorsi dei file (sola lettura)
 #   bin/assistant video RICETTA.json          monta un video dalla ricetta (vedi lib/assistant/video.rb)
+#   bin/assistant grafica PAGINA.html NOME.jpg [4:5|verticale|quadrato] [trasparente]
+#                                             fotografa con Chrome una grafica scritta in HTML e CSS (lib/assistant/graphic.rb)
 #   bin/assistant fotogrammi VIDEO.mp4 [N]    un foglio con N fotogrammi del video (9 se non indicato)
 #   bin/assistant fotogramma VIDEO.mp4 SEC    un fotogramma a piena risoluzione
+#   bin/assistant galleria CARTELLA           un foglio con le immagini e 4 fotogrammi dei video degli ultimi post
 #   bin/assistant musica                      i brani della musicoteca (tabella music_tracks), con la loro scheda
 #   bin/assistant facebook                    foto e video pubblicati sulla pagina Facebook della scuola
 #   bin/assistant facebook anteprime CARTELLA ID [ID…]   un foglio di anteprime numerate (fino a 12)
@@ -14,7 +17,8 @@
 #   bin/assistant sito scarica CARTELLA URL N [N…]       scarica foto o video della pagina nella cartella di lavoro (fino a 10)
 #   bin/assistant sito aspetto CARTELLA URL              fotografie della pagina (computer e telefono), caratteri e colori
 # I file della ricetta e i video devono stare nella cartella di lavoro della chat, dove finiscono anche i risultati.
-USAGE = "Uso: bin/assistant posts | post ID | video RICETTA.json | fotogrammi VIDEO.mp4 [N] | " \
+USAGE = "Uso: bin/assistant posts | post ID | galleria CARTELLA | video RICETTA.json | " \
+        "grafica PAGINA.html NOME.jpg [4:5|verticale|quadrato] [trasparente] | fotogrammi VIDEO.mp4 [N] | " \
         "fotogramma VIDEO.mp4 SECONDI | musica | facebook [anteprime|scarica CARTELLA ID…] | " \
         "sito pagina URL | sito anteprime|scarica CARTELLA URL N… | sito aspetto CARTELLA URL".freeze
 command, *args = ARGV
@@ -29,6 +33,25 @@ when "posts", "post", "musica", "video"
   rails << "ID=#{args.first}" if command == "post"
   rails << "RICETTA=#{args.first}" if command == "video"
   exec(*rails)
+when "grafica"
+  # La pagina (percorso assoluto), il nome del file da creare, il formato e «trasparente»: niente altro passa a Rails.
+  page, name, *options = args
+  format = options.find { |option| %w[4:5 verticale quadrato].include?(option) } || "4:5"
+  transparent = options.include?("trasparente")
+  valid = page.to_s.start_with?("/") && name.to_s.match?(/\A_?[\p{L}\p{N}][\p{L}\p{N}_-]*\.(png|jpe?g)\z/) &&
+          options.size <= 2 && (options - %w[4:5 verticale quadrato trasparente]).empty?
+  abort USAGE unless valid
+  Dir.chdir(File.expand_path("..", __dir__))
+  ENV.delete("DATABASE")
+  rails = [ "bin/rails", "assistant:grafica", "PAGINA=#{page}", "USCITA=#{name}", "FORMATO=#{format}" ]
+  rails << "TRASPARENTE=1" if transparent
+  exec(*rails)
+when "galleria"
+  # Solo un percorso assoluto: la cartella di lavoro la controlla l'app.
+  abort USAGE unless args.size == 1 && args.first.start_with?("/")
+  Dir.chdir(File.expand_path("..", __dir__))
+  ENV.delete("DATABASE")
+  exec("bin/rails", "assistant:galleria", "CARTELLA=#{args.first}")
 when "facebook"
   # Gli id sono solo numeri: niente altro passa a Rails.
   action, folder, *ids = args

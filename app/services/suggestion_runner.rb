@@ -19,7 +19,7 @@ class SuggestionRunner < AssistantRunner
   end
 
   # Le regole su grafiche, video e foto da Facebook e dal sito di contesto sono quelle della chat:
-  # le prendiamo da lì, così restano uguali.
+  # le prendiamo da lì, così restano uguali. Le regole d'oro proposte.md le ha già (%{golden_rules}).
   def graphics_rules
     text = format(AssistantRunner::INSTRUCTIONS.read, **prompt_values)
     [ "Grafiche", "Video", "Foto e video della pagina Facebook", "Foto e video del sito di contesto" ]

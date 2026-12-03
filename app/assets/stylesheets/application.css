@@ -1079,6 +1079,20 @@ span.scaricabile { display: block; }
 .testo-markdown .evidenza { border-left: 3px solid var(--blu); background: var(--superficie-2); padding: 6px 10px; margin: 0 0 8px; }
 .testo-markdown code { font-family: var(--mono); font-size: 12.5px; background: var(--superficie-2); padding: 0 4px; border-radius: 3px; }
 
+/* Le regole d'oro nella scheda dell'organizzazione: sette schede numerate, poi il testo intero a richiesta. */
+.regole-doro { margin-top: 14px; }
+.regole-doro-fisse { font-size: 12px; color: var(--tenue); background: var(--superficie-2); border: 1px solid var(--linea);
+                     border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+.regole-doro .regole-doro-elenco { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; gap: 8px;
+                                   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.regola-doro { display: flex; gap: 10px; align-items: flex-start; background: var(--superficie-2); border: 1px solid var(--linea);
+               border-radius: var(--raggio); padding: 10px 12px; }
+.regola-doro-numero { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--arancio-chiaro); color: var(--arancio);
+                      font-size: 12.5px; font-weight: 700; display: grid; place-items: center; }
+.regola-doro h3 { font-size: 13.5px; font-weight: 600; margin: 2px 0 3px; }
+.regola-doro p { font-size: 12.5px; line-height: 1.45; color: var(--tenue); margin: 0; }
+.regole-doro .testo-markdown h4 { font-size: 15px; margin: 18px 0 6px; }
+
 /* Accesso e utente */
 .accesso { max-width: 420px; margin: 48px auto 0; }
 .accesso-modulo { margin-top: 16px; }

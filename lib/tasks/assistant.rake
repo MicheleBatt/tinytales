@@ -39,6 +39,28 @@ namespace :assistant do
     puts assistant_organization.music_tracks.assistant_listing
   end
 
+  desc "Le immagini e 4 fotogrammi dei video degli ultimi post in un foglio (per l'assistente): CARTELLA=/percorso"
+  task galleria: :environment do
+    puts VisualGallery.new(assistant_organization).sheet!(ENV.fetch("CARTELLA"))
+  rescue KeyError
+    abort "Indica la cartella di lavoro: bin/rails assistant:galleria CARTELLA=/percorso"
+  rescue VisualGallery::Error => e
+    abort "Errore: #{e.message}"
+  end
+
+  desc "Trasforma in immagine una grafica scritta in HTML e CSS: PAGINA=/percorso/_grafica.html USCITA=nome.jpg [FORMATO=4:5] [TRASPARENTE=1]"
+  task grafica: :environment do
+    # Contesto, risorse, allegati dei post e cartella di lavoro: gli stessi file ammessi per i video.
+    VideoSetup.apply!(assistant_organization)
+    graphic = Assistant::Graphic.new(ENV.fetch("PAGINA"), ENV.fetch("USCITA"), ENV.fetch("FORMATO", "4:5"),
+                                     transparent: ENV["TRASPARENTE"] == "1")
+    puts graphic.render!.summary
+  rescue KeyError
+    abort "Indica pagina e file da creare: bin/assistant grafica /percorso/_grafica.html nome.jpg [4:5|verticale|quadrato] [trasparente]"
+  rescue Assistant::Graphic::Error, Assistant::Video::Error => e
+    abort "Errore: #{e.message}"
+  end
+
   desc "Monta un video dalla ricetta di Claude: bin/rails assistant:video RICETTA=/percorso/_video.json"
   task video: :environment do
     # Brani della musicoteca per numero e allegati dei post: li trova l'app.

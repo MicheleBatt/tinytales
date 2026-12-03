@@ -6,7 +6,9 @@ class MusicTrack < ApplicationRecord
   # Solo licenze che permettono l'uso libero anche sui social, senza obblighi.
   LICENSES = [ "Pixabay Content License", "CC0" ].freeze
   # Le sole atmosfere ammesse: niente musiche aggressive, cupe o da discoteca, per scelta della scuola.
-  MOODS = %w[allegra vivace giocosa festosa dolce tenera serena rilassante natalizia primaverile estiva autunnale].freeze
+  # «gloriosa», «celebrativa» e «cerimoniosa»: per le ricorrenze solenni, le feste e le cerimonie
+  # (inni, ottoni, cori, organo), senza toni marziali.
+  MOODS = %w[allegra vivace giocosa festosa gloriosa celebrativa cerimoniosa dolce tenera serena rilassante natalizia primaverile estiva autunnale].freeze
   TEMPOS = %w[lento medio vivace].freeze
   # Estensione → formato con cui ffprobe e ffmpeg leggono il file (lo stesso elenco del montaggio video).
   FORMATS = Assistant::Video::AUDIO
