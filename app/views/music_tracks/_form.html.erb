@@ -21,8 +21,10 @@
     <% end %>
     <div class="campo">
       <%= f.label :audio, track.audio.attached? && track.audio.persisted? ? "Sostituisci il file" : "File audio" %>
-      <%= f.file_field :audio, accept: MusicTrack::FORMATS.keys.join(","), "aria-invalid": track.errors.include?(:audio),
-                       data: { music_autofill_target: "file" } %>
+      <%= file_drop(hint: "MP3, M4A, WAV o OGG") do %>
+        <%= f.file_field :audio, accept: MusicTrack::FORMATS.keys.join(","), "aria-invalid": track.errors.include?(:audio),
+                         class: "zona-file-campo", data: file_input_data(music_autofill_target: "file") %>
+      <% end %>
       <%= field_error(track, :audio) %>
       <span class="aiuto">MP3, M4A, WAV o OGG, fino a 30 MB. La durata la calcola l'app.</span>
     </div>

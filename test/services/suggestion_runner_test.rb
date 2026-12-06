@@ -33,9 +33,9 @@ class SuggestionRunnerTest < ActiveSupport::TestCase
   end
 
   test "con un sito come contesto, le proposte sanno prenderne foto e video" do
-    organizations(:creola).update_column(:context_url, "https://www.scuolainfanziacreola.it/")
+    organizations(:creola).update_column(:context_urls, [ "https://www.scuolainfanziacreola.it/" ])
     prompt = SuggestionRunner.new(PostSuggestionBatch.new(@batch.token, organizations(:creola).reload)).system_prompt
-    assert_includes prompt, "## Foto e video del sito di contesto"
+    assert_includes prompt, "## Foto e video dei siti di contesto"
     assert_includes prompt, "sito scarica #{@batch.outbox}"
   end
 

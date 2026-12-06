@@ -3,10 +3,10 @@ namespace :organizations do
        "(ORGANIZZAZIONE=<id o nome>, facoltativa se ce n'è una sola): come «✦ Analizza il contesto con Claude» nella scheda"
   task analizza: :environment do
     organization = Organization.lookup!(ENV["ORGANIZZAZIONE"])
-    abort "«#{organization.name}» non ha un contesto (cartella o sito): indicalo con «Modifica»." unless ContextAnalysis.possible?(organization)
+    abort "«#{organization.name}» non ha un contesto raggiungibile (siti, cartelle o file): indicalo con «Modifica»." unless ContextAnalysis.possible?(organization)
 
     analysis = ContextAnalysis.new(organization)
-    puts "Analisi del contesto di «#{organization.name}» (#{organization.context_url})…"
+    puts "Analisi del contesto di «#{organization.name}» (#{organization.context_urls.join(', ')})…"
     ProfileRunner.new(analysis).run(nil) do |event|
       case event[:type]
       when "activity" then puts "  · #{event[:text]}"

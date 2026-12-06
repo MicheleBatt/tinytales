@@ -122,7 +122,7 @@ class AdminUsersTest < ActionDispatch::IntegrationTest
     assert_select ".link-pagine > a[href=?]", organizations_path, count: 0, message: "nella barra non c'è più"
     assert_select ".menu-utente-organizzazione .menu-utente-iniziali", text: "SS", message: "senza logo, le iniziali"
 
-    @san_michele.logo.attach(io: file_fixture("sample.jpg").open, filename: "logo.jpg", content_type: "image/jpeg")
+    @san_michele.icon.attach(io: file_fixture("sample.jpg").open, filename: "logo.jpg", content_type: "image/jpeg")
     get organizations_path
     assert_select ".menu-utente-organizzazione img.menu-utente-logo"
   end

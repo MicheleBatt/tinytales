@@ -97,7 +97,7 @@ namespace :assistant do
     abort "Errore: #{e.message}"
   end
 
-  desc "Foto e video del sito di contesto dell'organizzazione (per l'assistente): una pagina, anteprime o scaricamento"
+  desc "Foto e video dei siti di contesto dell'organizzazione (per l'assistente): una pagina, anteprime o scaricamento"
   task sito: :environment do
     site = ContextSite.new(assistant_organization)
     page = ENV.fetch("PAGINA")

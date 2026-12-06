@@ -58,17 +58,20 @@ Nel profilo, alla voce sulle fotografie, ricorda che i volti riconoscibili non s
 %{context_site_section}
 ## Come procedere
 
-1. **Esplora tutto il contesto**, non solo la prima pagina.
-   - Se è un **sito**: parti dall'indirizzo indicato, apri con `sito pagina` ogni pagina collegata dello stesso sito
-     (di solito fino a 15–20 pagine: chi siamo, attività, progetto, eventi, notizie, blog, contatti…) e leggine il testo.
-   - Se è una **cartella**: guarda con Glob com'è organizzata, leggi le pagine e i documenti principali (Read, Grep),
+1. **Esplora tutto il contesto**: tutti i suoi elementi (siti, cartelle, file), non solo il primo, e di ognuno non
+   solo la prima pagina.
+   - Per ogni **sito**: parti dall'indirizzo indicato, apri con `sito pagina` ogni pagina collegata dello stesso sito
+     e le sue sottopagine (di solito fino a 15–20 pagine per sito: chi siamo, attività, progetto, eventi, notizie,
+     blog, contatti…) e leggine il testo.
+   - Per ogni **cartella**: guarda con Glob com'è organizzata, leggi le pagine e i documenti principali (Read, Grep),
      i fogli di stile (CSS: colori, caratteri) e guarda le immagini più significative (Read sulle immagini).
-2. **Guarda l'aspetto.** Con un sito, usa `sito aspetto` sulla pagina principale e su due o tre pagine importanti, e
+   - Per ogni **file**: leggilo (Read), che sia un documento, un PDF o un'immagine.
+2. **Guarda l'aspetto.** Per ogni sito, usa `sito aspetto` sulla pagina principale e su due o tre pagine importanti, e
    **guarda le fotografie con Read**, sia quella da computer sia quella da telefono: impaginazione, gerarchia dei titoli,
    colori, caratteri, tipo di immagini, atmosfera. I colori dominanti nella fotografia sono quelli che contano;
    quelli scritti nello stile possono comprendere colori predefiniti mai usati.
-   Con una cartella, ricava colori e caratteri dai CSS e guarda logo e immagini.
-3. **Guarda le immagini** dell'organizzazione (anteprime del sito, foto della cartella, pagina Facebook): che tipo di foto
+   Con una cartella, ricava colori e caratteri dai CSS e guarda icona, logo e immagini.
+3. **Guarda le immagini** dell'organizzazione (anteprime dei siti, foto delle cartelle e dei file, pagina Facebook): che tipo di foto
    usa (persone, luoghi, dettagli, illustrazioni), con che luce e che atmosfera.
 4. **Scrivi il profilo** nel file `%{outbox}/profilo.md` con lo strumento Write. Puoi riscriverlo più volte mentre
    procedi: conta la versione finale. **Un profilo che non è salvato nel file non esiste.**

@@ -59,13 +59,17 @@ module Assistant
     # I file allegati ai post stanno in Active Storage, che sul disco li salva senza estensione: il formato
     # lo dice l'app (stored_extension: percorso → «.jpg», oppure nil), che conosce anche la cartella (storage_root).
     #
-    # La cartella di contesto dell'organizzazione (context_root), da cui si possono prendere foto e video:
-    # la imposta l'app; senza, da lì non si legge niente.
+    # Le cartelle e i file di contesto dell'organizzazione (context_roots), da cui si possono prendere foto e video:
+    # li imposta l'app; senza, da lì non si legge niente.
     class << self
-      attr_accessor :music_resolver, :stored_extension, :context_root
-      attr_writer :storage_root
+      attr_accessor :music_resolver, :stored_extension
+      attr_writer :storage_root, :context_roots
 
       def storage_root = @storage_root || File.join(APP_ROOT, "storage")
+      def context_roots = Array(@context_roots)
+
+      # Un percorso reale ammesso: dentro una delle cartelle, oppure proprio uno dei file.
+      def inside?(path, roots) = roots.any? { |root| path == root || path.start_with?("#{root}/") }
     end
 
     def initialize(recipe_path)
@@ -461,9 +465,9 @@ module Assistant
 
       path = self.class.real_path(value)
       storage = File.exist?(self.class.storage_root) ? File.realpath(self.class.storage_root) : nil
-      roots = [ self.class.context_root, File.join(APP_ROOT, "lib/assistant/risorse"), outbox ].compact
+      roots = [ *self.class.context_roots, File.join(APP_ROOT, "lib/assistant/risorse"), outbox ].compact
                 .select { |root| File.exist?(root) }.map { |root| File.realpath(root) } + [ storage ].compact
-      unless roots.any? { |root| path.start_with?("#{root}/") } && FORBIDDEN.none? { |pattern| path.match?(pattern) }
+      unless self.class.inside?(path, roots) && FORBIDDEN.none? { |pattern| path.match?(pattern) }
         raise Error, "#{label}: puoi usare solo file del contesto, delle risorse, dei post o della cartella di lavoro (#{value})."
       end
 

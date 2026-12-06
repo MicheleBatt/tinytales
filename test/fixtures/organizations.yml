@@ -2,7 +2,7 @@ creola:
   name: Scuola dell'Infanzia Santa Maria Goretti
   email: smgoretti@alice.it
   phone: +39 334 625 0626
-  context_url: <%= Rails.root.join("test/fixtures/files/contesto") %>
+  context_urls: <%= [ Rails.root.join("test/fixtures/files/contesto").to_s ].to_json %>
   assistant_instructions: "Pubblichiamo di solito martedì o giovedì alle 20.30."
   description: "Creola di Saccolongo (PD) · scuola paritaria parrocchiale"
   report_preface: |

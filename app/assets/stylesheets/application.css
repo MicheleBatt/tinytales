@@ -304,8 +304,13 @@ h1, h2, h3 { font-family: var(--titoli); font-weight: 600; line-height: 1.25; te
 .proposta-post-note { font-size: 12px; color: var(--giallo); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .proposta-post-note:empty { display: none; }
 .proposta-post-note::before { content: "Da completare: "; font-weight: 600; }
-.proposta-post-togli { font: inherit; font-size: 18px; line-height: 1; width: 28px; height: 28px; border: 1px solid transparent; border-radius: var(--raggio); background: none; color: var(--tenue); cursor: pointer; }
-.proposta-post-togli:hover { color: var(--rosso); background: var(--rosso-chiaro); border-color: #EBC1BC; }
+.proposta-post-azioni { display: flex; flex-direction: column; gap: 6px; }
+.proposta-post-bottone { font: inherit; font-size: 12px; white-space: nowrap; padding: 4px 10px; border: 1px solid var(--linea); border-radius: var(--raggio); background: var(--superficie); color: var(--inchiostro); cursor: pointer; text-align: left; }
+.proposta-post-crea:hover:not(:disabled) { color: var(--verde); background: var(--verde-chiaro); border-color: var(--verde); }
+.proposta-post-scarta:hover:not(:disabled) { color: var(--rosso); background: var(--rosso-chiaro); border-color: #EBC1BC; }
+.proposta-post-bottone:disabled { opacity: 0.5; cursor: progress; }
+.proposta-post.creata { border-left-color: var(--verde); background: var(--verde-chiaro); }
+.proposta-post-fatta { margin: 0; font-size: 12px; font-weight: 600; color: var(--verde); white-space: nowrap; }
 
 .proposte-piede { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; border-top: 1px solid var(--linea); background: var(--superficie-2); border-radius: 0 0 10px 10px; }
 .proposte-riepilogo { flex: 1 1 260px; margin: 0; font-size: 12.5px; color: var(--tenue); }
@@ -704,9 +709,50 @@ textarea.testo-post { resize: vertical; min-height: 320px; line-height: 1.5; }
 .galleria .da-rimuovere figcaption span { text-decoration: line-through; }
 .bottone-piccolo { font: inherit; font-size: 12px; color: var(--rosso); background: none; border: 1px solid #EBC1BC; border-radius: 4px; padding: 1px 7px; cursor: pointer; }
 .bottone-piccolo:hover { background: var(--rosso-chiaro); }
-.caricamento { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; }
-.caricamento input[type="file"] { font: inherit; font-size: 13px; max-width: 100%; }
+.caricamento { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 .caricamento .aiuto { margin: 0; }
+
+/* Il campo per caricare file (helper file_drop): un riquadro tratteggiato. Il campo vero è trasparente e lo copre
+   tutto, così il clic e il trascinamento arrivano a lui. */
+.zona-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 16px;
+  background: var(--superficie-2);
+  border: 1.5px dashed var(--linea-forte);
+  border-radius: 10px;
+  color: var(--tenue);
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.zona-file:hover, .zona-file:focus-within { border-color: var(--blu); background: var(--blu-chiaro); }
+.zona-file:focus-within { box-shadow: 0 0 0 3px var(--blu-chiaro); }
+.zona-file.zona-file-sopra { border-color: var(--blu); border-style: solid; background: var(--blu-chiaro); }
+.zona-file.zona-file-scelta { border-style: solid; border-color: var(--verde); background: var(--verde-chiaro); }
+.zona-file .zona-file-campo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.zona-file-icona {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  color: var(--blu);
+  font-size: 18px;
+  line-height: 1;
+}
+.zona-file-scelta .zona-file-icona { color: var(--verde); }
+.zona-file-anteprima { flex: none; width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: var(--superficie); border: 1px solid var(--linea); }
+.zona-file-anteprima:not([hidden]) + .zona-file-icona { display: none; }
+.zona-file-testi { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; }
+.zona-file-invito strong { color: var(--blu); font-weight: 600; }
+.zona-file-nome { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zona-file-scelta .zona-file-nome { color: var(--inchiostro); font-weight: 500; }
+.zona-file:has([aria-invalid="true"]) { border-color: var(--rosso); }
 
 .barra-azioni {
   position: sticky;
@@ -1061,7 +1107,23 @@ span.scaricabile { display: block; }
   font: inherit; font-size: 14px; color: var(--inchiostro); background: var(--superficie);
   border: 1px solid var(--linea-forte); border-radius: var(--raggio); padding: 7px 9px; width: 100%;
 }
-.logo-attuale { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.immagini-organizzazione { align-items: stretch; }
+.immagine-attuale { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; }
+.immagine-attuale img { max-height: 72px; max-width: 220px; object-fit: contain; padding: 6px; background: var(--superficie-2); border: 1px solid var(--linea); border-radius: var(--raggio); }
+.logo-completo { max-height: 64px; max-width: 100%; object-fit: contain; }
+.pagina-payoff { margin: 2px 0 0; font-style: italic; color: var(--blu-scuro); font-size: 14px; }
+.elenco-contesto { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.elenco-indirizzi { display: flex; flex-direction: column; gap: 6px; }
+.elenco-indirizzi:empty { display: none; }
+.indirizzo-contesto { display: flex; gap: 6px; align-items: center; }
+.indirizzo-contesto input { flex: 1; font: inherit; font-family: var(--mono); font-size: 13px; color: var(--inchiostro); background: var(--superficie);
+  border: 1px solid var(--linea-forte); border-radius: var(--raggio); padding: 7px 9px; min-width: 0; }
+.indirizzo-contesto input:focus { outline: none; border-color: var(--blu); box-shadow: 0 0 0 3px var(--blu-chiaro); }
+.bottone-togli { flex: none; width: 32px; height: 32px; font: inherit; font-size: 18px; line-height: 1; color: var(--tenue);
+  background: var(--superficie); border: 1px solid var(--linea-forte); border-radius: var(--raggio); cursor: pointer; }
+.bottone-togli:hover { color: var(--rosso); border-color: var(--rosso); background: var(--rosso-chiaro); }
+.bottone-aggiungi { margin-top: 2px; }
+.elenco-indirizzi-vuoto { margin: 0; }
 .pagina-social { border: 1px solid var(--linea); border-radius: var(--raggio); padding: 10px 14px 12px; margin: 10px 0 0; }
 .pagina-social legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
 .pagina-social > .aiuto { display: block; margin: 10px 0 0; }

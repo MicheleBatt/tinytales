@@ -12,8 +12,7 @@ class ContextChangesTest < ActiveSupport::TestCase
     @folder.join(".nascosto").write("x")
     @folder.join(".git").mkpath
     @folder.join(".git/config").write("x")
-    @org.define_singleton_method(:context_root) { @context_root }
-    @org.instance_variable_set(:@context_root, @folder.to_s)
+    @org.update_column(:context_urls, [ @folder.to_s ])
     @changes = ContextChanges.new(@org)
   end
 
@@ -32,14 +31,14 @@ class ContextChangesTest < ActiveSupport::TestCase
     @folder.join(".nascosto").write("cambiato")
     report = @changes.report
     assert_match "Sono informazioni per orientarti, non un elenco di post da fare", report
-    assert_match "Nuovi:\n- pagine/avviso-festa.html", report
-    assert_match "Cambiati:\n- pagine/chi-siamo.html", report
+    assert_match "Nuovi:\n- #{@folder.realpath}/pagine/avviso-festa.html", report
+    assert_match "Cambiati:\n- #{@folder.realpath}/pagine/chi-siamo.html", report
     assert_no_match(/nascosto|\.git/, report)
 
     @folder.join("pagine/chi-siamo.html").delete
     report = @changes.report
-    assert_match "Tolti:\n- pagine/chi-siamo.html", report
-    assert_match "Nuovi:\n- pagine/avviso-festa.html", report, "il riferimento non cambia finché un giro di proposte non lo segna"
+    assert_match "Tolti:\n- #{@folder.realpath}/pagine/chi-siamo.html", report
+    assert_match "Nuovi:\n- #{@folder.realpath}/pagine/avviso-festa.html", report, "il riferimento non cambia finché un giro di proposte non lo segna"
   end
 
   test "il riferimento si aggiorna solo a fine giro, e solo se in quel giro le novità sono state guardate" do
@@ -53,8 +52,7 @@ class ContextChangesTest < ActiveSupport::TestCase
   end
 
   test "sito: le pagine raggiungibili, con le frasi nuove delle pagine cambiate e senza menu né piè di pagina" do
-    @org.instance_variable_set(:@context_root, nil)
-    @org.update_column(:context_url, "https://www.scuola.example/")
+    @org.update_column(:context_urls, [ "https://www.scuola.example/" ])
     menu = "Scuola Esempio Home Chi siamo Blog"
     footer = "Via Roma 1 · Contatti"
     texts = { "https://www.scuola.example/" => "#{menu} Benvenuti nella nostra scuola. #{footer}",
@@ -70,5 +68,24 @@ class ContextChangesTest < ActiveSupport::TestCase
     report = @changes.report
     assert_match "- https://www.scuola.example/blog/festa: «Sabato la festa di Natale con i genitori.»", report
     assert_match "- https://www.scuola.example/chi-siamo: «Da quest'anno anche la prima media.", report
+  end
+
+  test "contesto misto: cartelle, file e siti insieme; un elemento in più fa ripartire il confronto" do
+    brochure = Pathname(Dir.mktmpdir("brochure")).join("brochure.pdf").tap { |file| file.write("v1") }
+    @org.update_column(:context_urls, [ @folder.to_s, brochure.to_s, "https://www.scuola.example/" ])
+    ContextChanges.page_reader = ->(_org, url) { Page.new(url:, title: "Scuola", media: [], links: [], text: "Benvenuti") if url == "https://www.scuola.example/" }
+    assert_match "È la prima volta", @changes.report
+
+    brochure.write("versione 2, più lunga")
+    @folder.join("pagine/orari.html").write("Orari")
+    report = @changes.report
+    assert_match "Cambiati:\n- #{brochure.realpath}", report
+    assert_match "Nuovi:\n- #{@folder.realpath}/pagine/orari.html", report
+    assert_no_match "www.scuola.example", report, "il sito non è cambiato"
+
+    @org.update_column(:context_urls, [ @folder.to_s ])
+    assert_match "È la prima volta", @changes.report, "il contesto è fatto di altro: si riparte"
+  ensure
+    FileUtils.rm_rf(brochure.dirname) if brochure
   end
 end

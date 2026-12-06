@@ -8,8 +8,13 @@
       <ul><% organization.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
     </div>
   <% end %>
-  <% if @logo_discarded %>
-    <p class="avviso avviso-info">Il logo scelto non è stato caricato: selezionalo di nuovo prima di salvare.</p>
+  <% if @images_discarded.present? %>
+    <% chosen = @images_discarded.map { |name| { icon: "l'icona scelta", logo: "il logo scelto" }[name] }.to_sentence(two_words_connector: " e ").upcase_first %>
+    <% verb = if @images_discarded.size > 1 then "non sono stati caricati: selezionali"
+              elsif @images_discarded == [ :icon ] then "non è stata caricata: selezionala"
+              else "non è stato caricato: selezionalo"
+              end %>
+    <p class="avviso avviso-info"><%= chosen %> <%= verb %> di nuovo prima di salvare.</p>
   <% end %>
 
   <section class="riquadro">
@@ -29,6 +34,14 @@
       <%= field_error(organization, :description) %>
       <span class="aiuto">Facoltativa. Compare sotto il nome nel report PDF, e Claude la legge insieme al nome.</span>
     </div>
+    <div class="campo">
+      <%= f.label :payoff, "Payoff" %>
+      <%= f.text_field :payoff, maxlength: 150, placeholder: "es. Educare alla Verità, al Bene, al Bello",
+                       "aria-invalid": organization.errors.include?(:payoff) %>
+      <%= field_error(organization, :payoff) %>
+      <span class="aiuto">Facoltativo: il motto dell'organizzazione, da mostrare sotto il nome. Claude lo conosce e può usarlo
+        nelle grafiche e nei video come firma, accanto al logo, e a volte nei testi.</span>
+    </div>
     <div class="riga-campi riga-campi-due">
       <div class="campo">
         <%= f.label :email, "Email" %>
@@ -45,16 +58,28 @@
 
   <section class="riquadro">
     <h2>Per Claude: contesto e istruzioni</h2>
-    <div class="campo">
-      <%= f.label :context_url, "Cartella o sito con il contesto dell'organizzazione" %>
-      <%= f.text_field :context_url, placeholder: "es. /home/michele/Progetti/scuola-infanzia-creola oppure https://www.esempio.it/",
-                       autocomplete: "off", spellcheck: false, "aria-invalid": organization.errors.include?(:context_url) %>
-      <%= field_error(organization, :context_url) %>
+    <div class="campo" data-controller="context-urls">
+      <span class="etichetta" id="contesto-etichetta">Siti, cartelle e file con il contesto dell'organizzazione</span>
+      <div class="elenco-indirizzi" data-context-urls-target="list" role="list" aria-labelledby="contesto-etichetta">
+        <% organization.context_urls.each do |url| %>
+          <%= render "indirizzo_contesto", url:, invalid: organization.errors[:context_urls].any? { |message| message.include?("«#{url}»") } %>
+        <% end %>
+      </div>
+      <%# Un valore vuoto sempre presente: così togliendo tutte le righe l'elenco si svuota davvero. %>
+      <%= hidden_field_tag "organization[context_urls][]", "", id: nil %>
+      <p class="aiuto elenco-indirizzi-vuoto" data-context-urls-target="empty" hidden>Nessun contesto: Claude conoscerà
+        l'organizzazione solo dai post, dalla pagina Facebook e da quello che gli dici.</p>
+      <template data-context-urls-target="template"><%= render "indirizzo_contesto", url: "", invalid: false %></template>
+      <div>
+        <button type="button" class="bottone bottone-secondario bottone-aggiungi" data-action="context-urls#add">+ Aggiungi un sito, una cartella o un file</button>
+      </div>
+      <%= field_error(organization, :context_urls) %>
       <span class="aiuto">Da qui Claude impara a conoscere l'organizzazione per prepararne i post: informazioni, pagine,
-        documenti, immagini e video. Con una <strong>cartella</strong> (percorso completo, dentro la tua home) Claude può
-        leggerne tutto il contenuto, sottocartelle comprese, e usarne foto e video nei post. Con un <strong>sito</strong>
-        può leggerne tutte le pagine, anche con «Internet» spento, e usarne foto e video nei post (li scarica l'app per lui).
-        Lascialo vuoto se non c'è.</span>
+        documenti, immagini e video. Puoi indicarne quanti vuoi, anche di tipi diversi:
+        un <strong>sito</strong> (https://…), di cui Claude legge tutte le pagine e le sottopagine collegate, anche con «Internet»
+        spento, e di cui l'app gli scarica foto e video; una <strong>cartella</strong> (percorso completo, dentro la tua home),
+        che Claude legge tutta, sottocartelle comprese; un singolo <strong>file</strong> (per esempio un PDF o una foto).
+        Una cartella di un altro computer o di un servizio remoto va prima collegata (montata) dentro la tua home.</span>
     </div>
     <div class="campo">
       <%= f.label :assistant_instructions, "Istruzioni per Claude" %>
@@ -100,19 +125,28 @@
   </section>
 
   <section class="riquadro">
-    <h2>Logo</h2>
-    <% if organization.logo.attached? %>
-      <div class="logo-attuale">
-        <%= render "logo", organization:, size: :large %>
-        <label class="scelta"><%= f.check_box :remove_logo %><span>Rimuovi il logo</span></label>
-      </div>
-    <% end %>
-    <div class="campo">
-      <%= f.label :logo, organization.logo.attached? ? "Sostituisci il logo" : "Immagine del logo" %>
-      <%= f.file_field :logo, accept: Organization::LOGO_TYPES.join(","), "aria-invalid": organization.errors.include?(:logo) %>
-      <%= field_error(organization, :logo) %>
-      <span class="aiuto">PNG, JPEG, WebP o GIF, fino a 10 MB. Compare nella testata dell'app e nel frontespizio del report PDF,
-        e Claude lo usa nelle grafiche se le sue istruzioni non indicano altri file.</span>
+    <h2>Icona e logo</h2>
+    <p class="aiuto">PNG, JPEG, WebP o GIF, fino a 10 MB. Claude li ha entrambi a disposizione per le grafiche e i video dei post.</p>
+    <div class="riga-campi riga-campi-due immagini-organizzazione">
+      <% { icon: [ "Icona", "Il simbolo dell'organizzazione, di solito quadrato: compare nella testata dell'app e nel frontespizio del report PDF." ],
+           logo: [ "Logo", "Il logo completo, con il nome ed eventualmente il payoff: Claude lo usa quando c'è spazio per firmare per intero." ] }.each do |name, (title, help)| %>
+        <% image = organization.public_send(name) %>
+        <div class="campo">
+          <%= f.label name, image.attached? ? "#{title}: sostituisci" : title %>
+          <% if image.attached? %>
+            <div class="immagine-attuale">
+              <%= image_tag image.variant(resize_to_limit: [ 360, 200 ]), alt: "#{title} attuale" %>
+              <label class="scelta"><%= f.check_box :"remove_#{name}" %><span>Rimuovi <%= name == :icon ? "l'icona" : "il logo" %></span></label>
+            </div>
+          <% end %>
+          <%= file_drop(hint: "PNG, JPEG, WebP o GIF") do %>
+            <%= f.file_field name, accept: Organization::IMAGE_TYPES.join(","), class: "zona-file-campo",
+                             data: file_input_data, "aria-invalid": organization.errors.include?(name) %>
+          <% end %>
+          <%= field_error(organization, name) %>
+          <span class="aiuto"><%= help %></span>
+        </div>
+      <% end %>
     </div>
   </section>
 

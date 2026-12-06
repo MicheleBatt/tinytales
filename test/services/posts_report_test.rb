@@ -83,7 +83,7 @@ class PostsReportTest < ActiveSupport::TestCase
 
   test "il report di un'altra organizzazione: il suo nome e il suo logo, niente della scuola dell'infanzia" do
     san_michele = organizations(:san_michele)
-    san_michele.logo.attach(io: file_fixture("sample.jpg").open, filename: "logo.jpg", content_type: "image/jpeg")
+    san_michele.icon.attach(io: file_fixture("sample.jpg").open, filename: "logo.jpg", content_type: "image/jpeg")
     html = report(san_michele.posts, organization: san_michele).html
     assert_includes html, "<strong>Scuola San Michele Arcangelo</strong></div>"
     assert_match %r{<img src="data:image/jpeg;base64,[A-Za-z0-9+/=]{100,}" alt="">}, html

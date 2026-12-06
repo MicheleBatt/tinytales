@@ -22,7 +22,7 @@ class SuggestionRunner < AssistantRunner
   # le prendiamo da lì, così restano uguali. Le regole d'oro proposte.md le ha già (%{golden_rules}).
   def graphics_rules
     text = format(AssistantRunner::INSTRUCTIONS.read, **prompt_values)
-    [ "Grafiche", "Video", "Foto e video della pagina Facebook", "Foto e video del sito di contesto" ]
+    [ "Grafiche", "Video", "Foto e video della pagina Facebook", "Foto e video dei siti di contesto" ]
       .map { |title| text[/^## #{Regexp.escape(title)}.*?(?=^## )/m].to_s }.join
   end
 

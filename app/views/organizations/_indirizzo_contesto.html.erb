@@ -1,0 +1,7 @@
+<%# Una riga dell'elenco dei contesti: un sito, una cartella o un file. %>
+<div class="indirizzo-contesto" role="listitem" data-context-urls-row>
+  <%= text_field_tag "organization[context_urls][]", url, id: nil, autocomplete: "off", spellcheck: false,
+                     placeholder: "https://www.esempio.it/ oppure /home/michele/Documenti/scuola",
+                     "aria-label": "Sito, cartella o file", "aria-invalid": invalid %>
+  <button type="button" class="bottone-togli" data-action="context-urls#remove" aria-label="Togli" title="Togli">×</button>
+</div>

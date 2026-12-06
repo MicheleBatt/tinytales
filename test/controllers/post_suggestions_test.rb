@@ -161,6 +161,59 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
     assert_not PostSuggestionBatch::ROOT.join(@token).exist?
   end
 
+  test "una proposta alla volta: approvata diventa subito una bozza, scartata sparisce con i suoi file" do
+    shared = @batch.outbox.join("comune.png").tap { |path| FileUtils.cp(file_fixture("sample.jpg"), path) }
+    only_mine = @batch.outbox.join("solo-mia.png").tap { |path| FileUtils.cp(file_fixture("sample.jpg"), path) }
+    FakeRunner.proposals = [
+      { "titolo" => "Auguri di Natale", "data" => "2026-12-22T20:30", "file" => [ shared.to_s, @batch.outbox.join("auguri.png").to_s ] },
+      { "titolo" => "Presepe", "data" => "2026-12-18T20:30", "file" => [ shared.to_s, only_mine.to_s ] },
+      { "titolo" => "Lavoretti", "data" => "2026-12-03T20:30", "file" => [ shared.to_s ] }
+    ]
+    creola = organizations(:creola)
+    travel_to(Time.zone.local(2026, 10, 27, 10)) { post organization_post_suggestions_path(creola), params: { token: @token } }
+    first, second, third = events.select { |e| e["type"] == "proposal" }.map { |e| e.dig("proposal", "id") }
+
+    assert_difference "Post.count", 1 do
+      post organization_approve_post_suggestion_path(creola, @token, first)
+    end
+    created = Post.order(:id).last
+    assert_equal({ "title" => "Auguri di Natale", "url" => edit_organization_post_path(creola, created) }, response.parsed_body)
+    assert created.draft?
+    assert_equal users(:michele), created.user
+    assert_equal %w[comune.png auguri.png], created.ordered_media.map { |m| m.filename.to_s }
+    assert_not @batch.outbox.join("auguri.png").exist?, "i file usati solo da lei se ne vanno: la bozza ha la sua copia"
+    assert shared.exist?, "quelli che servono ad altre proposte restano"
+
+    assert_no_difference("Post.count") { delete organization_discard_post_suggestion_path(creola, @token, second) }
+    assert_response :no_content
+    assert_not only_mine.exist?, "una proposta scartata porta via le sue grafiche"
+    assert shared.exist?
+
+    post organization_approve_post_suggestion_path(creola, @token, first)
+    assert_response :not_found, "già decisa: non si crea due volte"
+    delete organization_discard_post_suggestion_path(creola, @token, second)
+    assert_response :not_found
+
+    get organization_post_suggestion_events_path(creola, @token), params: { da: 0 }
+    assert_equal [ third ], response.parsed_body["events"].select { |e| e["type"] == "proposal" }.map { |e| e.dig("proposal", "id") },
+                 "riprendendo la finestra, quelle già decise non ricompaiono"
+
+    assert_difference("Post.count", 1) do
+      post organization_approve_post_suggestions_path(creola, @token), params: { ids: [ first, second, third ] }
+    end
+    assert_equal "Lavoretti", Post.order(:id).last.title, "«Crea le bozze» crea solo quelle ancora da decidere"
+    assert_not PostSuggestionBatch::ROOT.join(@token).exist?
+  end
+
+  test "scartando l'ultima proposta da decidere, poi si chiude la sessione: niente resta su disco" do
+    travel_to(Time.zone.local(2026, 10, 27, 10)) { post organization_post_suggestions_path(organizations(:creola)), params: { token: @token } }
+    ids = events.select { |e| e["type"] == "proposal" }.map { |e| e.dig("proposal", "id") }
+    ids.each { |id| delete organization_discard_post_suggestion_path(organizations(:creola), @token, id) }
+    assert_not @batch.outbox.join("auguri.png").exist?
+    delete organization_post_suggestion_path(organizations(:creola), @token)
+    assert_not PostSuggestionBatch::ROOT.join(@token).exist?
+  end
+
   test "una sessione di proposte non si usa dall'indirizzo di un'altra organizzazione" do
     san_michele = organizations(:san_michele)
     assert_nil PostSuggestionBatch.find(@token, san_michele)
@@ -172,6 +225,10 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
     get organization_post_suggestion_file_path(san_michele, @token, "auguri.png")
     assert_response :not_found
     delete organization_post_suggestion_path(san_michele, @token)
+    assert_response :not_found
+    post organization_approve_post_suggestion_path(san_michele, @token, 1)
+    assert_response :not_found
+    delete organization_discard_post_suggestion_path(san_michele, @token, 1)
     assert_response :not_found
     assert @batch.outbox.join("auguri.png").exist?
   end

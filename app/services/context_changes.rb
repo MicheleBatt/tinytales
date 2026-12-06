@@ -1,8 +1,9 @@
-# Che cosa è cambiato nel contesto di un'organizzazione (la sua cartella o il suo sito) dall'ultimo giro di proposte.
+# Che cosa è cambiato nel contesto di un'organizzazione (i suoi siti, cartelle e file) dall'ultimo giro di proposte.
 # Claude lo chiede con `bin/assistant novita` quando vuole orientarsi: è un'informazione, non un elenco di post da fare.
 #
-# - Un'impronta del contesto: per una cartella, i file con dimensione e data; per un sito, le pagine interne
-#   raggiungibili dall'indirizzo di contesto, con il loro testo visibile (lette con ContextSite, qualche pagina alla volta).
+# - Un'impronta del contesto, con tutti i suoi elementi insieme: per una cartella, i file (percorso completo) con dimensione
+#   e data; per un file, lo stesso; per un sito, le pagine interne raggiungibili dal suo indirizzo, con il loro testo
+#   visibile (lette con ContextSite, qualche pagina alla volta).
 # - Il confronto è con l'impronta di riferimento, che si aggiorna solo alla fine di un giro di proposte in cui
 #   Claude ha guardato le novità (mark_seen!): così una novità non si perde finché qualcuno non l'ha vista.
 # - Le impronte stanno in tmp/contesto/<id organizzazione>/ (fuori dalle cartelle in cui Claude può scrivere).
@@ -11,6 +12,7 @@ require "find"
 class ContextChanges
   # Nei test, una cartella per processo: i test girano in parallelo con le stesse organizzazioni.
   def self.root = Rails.root.join(Rails.env.test? ? "tmp/contesto-test-#{Process.pid}" : "tmp/contesto")
+  # Per ogni sito.
   MAX_PAGES = 60
   THREADS = 4
   MAX_FILES = 5_000
@@ -28,18 +30,25 @@ class ContextChanges
   def latest_path = dir.join("ultimo.json")
 
   # L'impronta del contesto di adesso: { "kind", "taken_at", "items" => { chiave => dati } }, oppure nil se non c'è.
+  # «kind» dice da che cosa è fatto il contesto: se cambia (un sito o una cartella in più o in meno), si riparte da capo.
   def snapshot
-    items = if (root = @organization.context_root)
-              folder_items(root)
-            elsif @organization.context_web?
-              site_items
-            end
-    items && { "kind" => @organization.context_root ? "cartella" : "sito", "taken_at" => Time.current.iso8601, "items" => items }
+    sources = @organization.context_sources.reject { |source| source.kind == :mancante }
+    return if sources.empty?
+
+    items = {}
+    sources.each do |source|
+      case source.kind
+      when :cartella then items.merge!(folder_items(source.path)) if items.size < MAX_FILES
+      when :file then items[source.path.to_s] = file_item(source.path)
+      when :sito then items.merge!(site_items(source.url))
+      end
+    end
+    { "kind" => "contesto: #{sources.map(&:url).sort.join(' · ')}", "taken_at" => Time.current.iso8601, "items" => items }
   end
 
   # Il testo per Claude: l'impronta di adesso si salva come «ultima»; la prima volta diventa anche il riferimento.
   def report
-    current = snapshot or return "Per questa organizzazione non c'è un contesto (cartella o sito) da confrontare."
+    current = snapshot or return "Per questa organizzazione non c'è un contesto (siti, cartelle o file) da confrontare."
     write(latest_path, current)
     reference = read(reference_path)
     unless reference && reference["kind"] == current["kind"]
@@ -69,7 +78,7 @@ class ContextChanges
     removed = old_items.keys - new_items.keys
     changed = (new_items.keys & old_items.keys).reject { |key| new_items[key]["impronta"] == old_items[key]["impronta"] }
     since = I18n.l(Time.zone.parse(reference["taken_at"]), format: "%-d %B %Y, %H:%M")
-    head = "Novità nel contesto (#{current['kind']}) dal #{since}, l'ultimo giro di proposte in cui le hai guardate."
+    head = "Novità nel contesto dal #{since}, l'ultimo giro di proposte in cui le hai guardate."
     return "#{head}\nNessuna novità: niente di nuovo, cambiato o tolto." if added.empty? && removed.empty? && changed.empty?
 
     lines = [ head,
@@ -112,6 +121,7 @@ class ContextChanges
     (split.(new_text) - split.(old_text)).join(" ")
   end
 
+  # I file di una cartella, con il percorso completo (le cartelle di contesto possono essere più d'una).
   def folder_items(root)
     base = Pathname(root)
     items = {}
@@ -120,19 +130,23 @@ class ContextChanges
       if path.directory? && path != base && (name.start_with?(".") || SKIPPED_DIRS.include?(name))
         Find.prune
       elsif path.file? && !name.start_with?(".")
-        stat = path.stat
-        items[path.relative_path_from(base).to_s] = { "impronta" => "#{stat.size}-#{stat.mtime.to_i}", "testo" => nil }
+        items[path.to_s] = file_item(path)
         break if items.size >= MAX_FILES
       end
     end
     items
   end
 
-  # Le pagine del sito raggiungibili dall'indirizzo di contesto, qualche pagina alla volta (con Chrome per i siti
+  def file_item(path)
+    stat = path.stat
+    { "impronta" => "#{stat.size}-#{stat.mtime.to_i}", "testo" => nil }
+  end
+
+  # Le pagine di un sito raggiungibili dal suo indirizzo di contesto, qualche pagina alla volta (con Chrome per i siti
   # fatti in JavaScript). Una pagina che non si riesce a leggere si salta.
-  def site_items
+  def site_items(start)
     items = {}
-    queue = [ @organization.context_url ]
+    queue = [ start ]
     seen = Set.new
     until queue.empty? || seen.size >= MAX_PAGES
       batch = queue.shift(THREADS).reject { |url| seen.include?(url) }.first(MAX_PAGES - seen.size)

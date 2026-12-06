@@ -112,9 +112,10 @@
     <%# Il campo serve solo a scegliere: ogni file scelto diventa una miniatura della galleria, con il suo campo. %>
     <div class="caricamento">
       <label for="aggiungi-file">Aggiungi immagini o video</label>
-      <input type="file" id="aggiungi-file" multiple accept="image/*,video/*"
-             data-action="change->media-editor#addChosen" data-media-editor-target="input">
-      <span class="aiuto">I nuovi file si aggiungono in fondo: poi puoi spostarli, guardarli e toglierli come gli altri.</span>
+      <%= file_drop(hint: "Si aggiungono in fondo: poi puoi spostarli, guardarli e toglierli come gli altri.", multiple: true) do %>
+        <%= file_field_tag nil, id: "aggiungi-file", multiple: true, accept: "image/*,video/*", class: "zona-file-campo",
+                           data: file_input_data(action: "change->media-editor#addChosen", media_editor_target: "input") %>
+      <% end %>
     </div>
   </section>
 

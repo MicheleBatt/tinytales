@@ -3,14 +3,14 @@ require "resolv"
 require "ipaddr"
 require "open3"
 
-# Le foto e i video del sito di contesto di un'organizzazione, per Claude (bin/assistant sito):
+# Le foto e i video dei siti di contesto di un'organizzazione, per Claude (bin/assistant sito):
 # l'elenco di una pagina, un foglio di anteprime numerate e lo scaricamento nella cartella di lavoro della chat.
 #
 # Claude può leggere il sito con WebFetch, ma non scaricarne i file. Lo fa l'app, con regole sue:
 # - molti siti costruiscono la pagina con JavaScript (l'HTML che arriva dal server è quasi vuoto): la pagina
-#   la apre Google Chrome senza finestra, come un visitatore, ma può collegarsi solo al sito di contesto
+#   la apre Google Chrome senza finestra, come un visitatore, ma può collegarsi solo al sito di quella pagina
 #   (niente altri siti, niente rete locale) e senza scaricare immagini; senza Chrome, vale l'HTML così com'è;
-# - le pagine devono essere del sito di contesto (stesso nome, con o senza «www.»), anche dopo i rimandi;
+# - le pagine devono essere di uno dei siti di contesto (stesso nome, con o senza «www.»), anche dopo i rimandi;
 # - Claude indica una pagina e dei numeri: i file sono solo quelli che l'app trova in quella pagina,
 #   che rilegge ogni volta (anche se stanno su un altro server, come le immagini su un servizio esterno);
 # - solo indirizzi pubblici: niente computer della rete locale né questo stesso computer;
@@ -58,12 +58,12 @@ class ContextSite
   # e chi risolve i nomi (nome → indirizzi IP).
   cattr_accessor :requester
   cattr_accessor :resolver, default: ->(host) { Resolv.getaddresses(host) }
-  # Chi apre la pagina come un browser (indirizzo, nomi del sito) → HTML dopo il JavaScript, oppure nil.
+  # Chi apre la pagina come un browser (indirizzo, nomi del suo sito) → HTML dopo il JavaScript, oppure nil.
   cattr_accessor :renderer, default: ->(url, hosts) { ContextSite.chrome_render(url, hosts) }
   # Chi fotografa la pagina (indirizzo, nomi del sito, file, «larghezza,altezza») → true se il file c'è.
   cattr_accessor :screenshotter, default: ->(url, hosts, path, size) { ContextSite.chrome_screenshot(url, hosts, path, size) }
 
-  # Il comando di Chrome: può collegarsi solo al sito di contesto. Gli altri nomi non si risolvono, e tutto
+  # Il comando di Chrome: può collegarsi solo al sito della pagina. Gli altri nomi non si risolvono, e tutto
   # il resto (anche gli indirizzi IP scritti per esteso, compreso questo computer) passa da un proxy che non esiste.
   # Per leggere la pagina, senza immagini; per fotografarla, con le immagini e i caratteri di Google Fonts.
   def self.chrome_command(url, hosts, profile, screenshot: nil, size: nil)
@@ -112,7 +112,7 @@ class ContextSite
   def initialize(organization)
     @organization = organization
     @hosts = organization.context_hosts
-    raise Error, "Il contesto di «#{organization.name}» non è un sito web." if @hosts.empty?
+    raise Error, "Nel contesto di «#{organization.name}» non c'è nessun sito web." if @hosts.empty?
 
     @pages = {}
   end
@@ -156,7 +156,7 @@ class ContextSite
     paths = SCREENS.to_h do |screen, size|
       path = File.join(outbox, "_aspetto-#{name}-#{screen}.png")
       File.delete(path) if File.exist?(path)
-      [ screen, (path if screenshotter.call(page.url, @hosts, path, size) && File.exist?(path)) ]
+      [ screen, (path if screenshotter.call(page.url, hosts_of(page.url), path, size) && File.exist?(path)) ]
     end
     shots = paths.filter_map { |screen, path| "#{screen} (#{SCREENS[screen].tr(',', '×')}): #{path}" if path }
     raise Error, "Non sono riuscito a fotografare la pagina (Chrome non risponde?)." if shots.empty?
@@ -218,10 +218,17 @@ class ContextSite
     raise Error, e.message
   end
 
+  # I nomi del sito di un indirizzo (con e senza «www.»): Chrome può collegarsi solo a quelli.
+  def hosts_of(url)
+    host = URI(url.to_s).host.to_s.downcase.delete_prefix("www.")
+    [ host, "www.#{host}" ]
+  end
+
   def site_uri!(url)
     uri = URI.parse(url.to_s.strip)
     unless uri.is_a?(URI::HTTP) && uri.host && @hosts.include?(uri.host.downcase) && uri.userinfo.nil?
-      raise Error, "Si leggono solo le pagine del sito di contesto (#{@hosts.first}): #{url}"
+      sites = @hosts.reject { |host| host.start_with?("www.") }
+      raise Error, "Si leggono solo le pagine #{sites.one? ? 'del sito' : 'dei siti'} di contesto (#{sites.join(', ')}): #{url}"
     end
 
     uri.fragment = nil
@@ -235,7 +242,7 @@ class ContextSite
     Tempfile.create("pagina") do |file|
       final = get(uri, MAX_PAGE_SIZE, file.path) { |next_uri| site_uri!(next_uri.to_s) }
       # Il sito ha risposto, dall'indirizzo finale: ora la pagina vera, dopo il JavaScript (se Chrome c'è).
-      html = renderer&.call(final.to_s, @hosts).presence || File.read(file.path, encoding: "UTF-8")
+      html = renderer&.call(final.to_s, hosts_of(final)).presence || File.read(file.path, encoding: "UTF-8")
       [ html.scrub, final ]
     end
   end
@@ -277,8 +284,9 @@ class ContextSite
     media = found.first(MAX_MEDIA).each_with_index.map do |f, i|
       Media.new(number: i + 1, kind: f[:kind], url: f[:url], description: f[:description], preview: f[:preview])
     end
+    site = hosts_of(base)
     links = doc.css("a[href]").filter_map { |a| absolute(a["href"], base) }
-               .select { |u| @hosts.include?(u.host.to_s.downcase) && !u.path.to_s.match?(/#{VIDEO}|#{IMAGE}|#{SKIPPED}/) }
+               .select { |u| site.include?(u.host.to_s.downcase) && !u.path.to_s.match?(/#{VIDEO}|#{IMAGE}|#{SKIPPED}/) }
                .map { |u| u.tap { |x| x.fragment = nil }.to_s }.uniq.reject { |u| u == base.to_s }.first(MAX_LINKS)
     Page.new(url: base.to_s, title: doc.at("title")&.text.to_s.squish, media:, links:, text: visible_text(doc))
   end
@@ -288,7 +296,7 @@ class ContextSite
     doc = Nokogiri::HTML(@documents.fetch(url.to_s))
     css = doc.css("style").map(&:text)
     doc.css("link[rel~='stylesheet'][href]").filter_map { |link| absolute(link["href"], url) }
-       .select { |u| @hosts.include?(u.host.to_s.downcase) }.first(MAX_STYLESHEETS).each do |sheet|
+       .select { |u| hosts_of(url).include?(u.host.to_s.downcase) }.first(MAX_STYLESHEETS).each do |sheet|
       Tempfile.create("stile") do |file|
         get(sheet, MAX_STYLESHEET_SIZE, file.path) { |next_uri| site_uri!(next_uri.to_s) }
         css << File.read(file.path, encoding: "UTF-8").scrub

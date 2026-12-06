@@ -19,7 +19,7 @@ class ContextSiteTest < ActiveSupport::TestCase
 
   setup do
     @organization = organizations(:san_michele)
-    @organization.update_column(:context_url, "https://www.sanmichele.it/eventi/autunno.html")
+    @organization.update_column(:context_urls, [ "https://www.sanmichele.it/eventi/autunno.html" ])
     @outbox = AssistantConversation::OUTBOX_ROOT.join(SecureRandom.uuid).tap(&:mkpath)
     @requests = []
     @responses = {}
@@ -47,7 +47,7 @@ class ContextSiteTest < ActiveSupport::TestCase
   end
 
   test "serve un sito come contesto" do
-    @organization.update_column(:context_url, nil)
+    @organization.update_column(:context_urls, [])
     assert_raises(ContextSite::Error) { ContextSite.new(@organization) }
   end
 

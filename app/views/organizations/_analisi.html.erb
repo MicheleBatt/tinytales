@@ -38,10 +38,11 @@
     <div class="proposte-corpo">
       <section data-context-analysis-target="intro" class="proposte-intro">
         <p>Claude studia a fondo il contesto di <strong><%= organization.name %></strong>
-          (<%= organization.context_web? ? "il sito #{organization.context_url}" : "la cartella #{organization.context_url}" %>):</p>
+          (<%= organization.context_sources.reject { |source| source.kind == :mancante }
+                           .map { |source| { sito: "il sito", cartella: "la cartella", file: "il file" }[source.kind] + " " + source.url }.to_sentence(two_words_connector: " e ", last_word_connector: " e ") %>):</p>
         <ul>
           <li>i contenuti: chi è, cosa fa, a chi si rivolge, i valori, il modo di scrivere;</li>
-          <li>l'aspetto<%= " (fotografa le pagine del sito, da computer e da telefono)" if organization.context_web? %>:
+          <li>l'aspetto<%= " (fotografa le pagine dei siti, da computer e da telefono)" if organization.context_sites.any? %>:
             colori, caratteri, impaginazione, immagini, stile;</li>
           <li>il tono di voce da usare nei post e lo stile di grafiche e video.</li>
         </ul>

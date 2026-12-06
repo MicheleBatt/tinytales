@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_090100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -101,12 +101,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_180000) do
   create_table "organizations", force: :cascade do |t|
     t.text "assistant_instructions"
     t.text "communication_profile"
-    t.string "context_url"
+    t.string "context_urls", default: [], null: false, array: true
     t.datetime "created_at", null: false
     t.boolean "deleted", default: false, null: false
     t.string "description"
     t.string "email"
     t.string "name", null: false
+    t.string "payoff"
     t.string "phone"
     t.datetime "profile_analyzed_at"
     t.text "report_preface"

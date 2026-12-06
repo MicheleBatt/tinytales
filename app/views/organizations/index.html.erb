@@ -27,7 +27,7 @@
     </div>
     <% @organizations.each do |organization| %>
       <div class="riga riga-organizzazione" id="<%= dom_id(organization) %>">
-        <%= render "logo", organization: %>
+        <%= render "icona", organization: %>
         <div class="riga-principale">
           <%= link_to organization.name, organization, class: "riga-titolo" %>
           <span class="riga-estratto"><%= [ organization.email, organization.phone ].compact.join(" · ").presence || "Nessun contatto" %></span>

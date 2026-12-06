@@ -7,9 +7,10 @@
 
 <div class="titolo-con-azione pagina-testa">
   <div class="testa-organizzazione">
-    <%= render "logo", organization: @organization, size: :large %>
+    <%= render "icona", organization: @organization, size: :large %>
     <div>
       <h1 class="pagina-titolo"><%= @organization.name %></h1>
+      <% if @organization.payoff %><p class="pagina-payoff"><%= @organization.payoff %></p><% end %>
       <% if @organization.description %><p class="pagina-sotto"><%= @organization.description %></p><% end %>
       <p class="pagina-sotto">Registrata il <%= l(@organization.created_at.to_date, format: :long) %></p>
     </div>
@@ -39,13 +40,29 @@
       <dd><%= @organization.assistant_instructions ? "#{number_with_delimiter(@organization.assistant_instructions.length, delimiter: '.')} caratteri per Claude" : tag.span("nessuna istruzione per Claude", class: "vuoto") %></dd>
       <dt>Contesto</dt>
       <dd>
-        <% if @organization.context_web? %>
-          <%= link_to @organization.context_url, @organization.context_url, target: "_blank", rel: "noopener" %>
-        <% elsif @organization.context_url %>
-          <code><%= @organization.context_url %></code>
-          <% unless @organization.context_root %><span class="pill pill-late">cartella non trovata</span><% end %>
+        <% if @organization.context? %>
+          <ul class="elenco-contesto">
+            <% @organization.context_sources.each do |source| %>
+              <li>
+                <% if source.site? %>
+                  <%= link_to source.url, source.url, target: "_blank", rel: "noopener" %>
+                <% else %>
+                  <code><%= source.url %></code>
+                  <% if source.kind == :mancante %><span class="pill pill-late">non trovato</span><% end %>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
         <% else %>
           <span class="vuoto">non indicato</span>
+        <% end %>
+      </dd>
+      <dt>Logo</dt>
+      <dd>
+        <% if @organization.logo.attached? %>
+          <%= image_tag @organization.logo.variant(resize_to_limit: [ 480, 160 ]), alt: "Logo di #{@organization.name}", class: "logo-completo" %>
+        <% else %>
+          <span class="vuoto">non caricato (Claude usa l'icona)</span>
         <% end %>
       </dd>
     </dl>

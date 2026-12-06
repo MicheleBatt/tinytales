@@ -7,13 +7,26 @@
 # Un'organizzazione non si cancella mai davvero: «Elimina» la segna come eliminata (deleted) e sparisce dall'app,
 # ma i suoi dati restano. Creandone una nuova con lo stesso nome si recupera quella, aggiornata con i dati nuovi.
 #
-# Il contesto (context_url) è da dove Claude impara a conoscere l'organizzazione per prepararne i post:
-# una cartella sul disco (Claude può leggerla tutta, sottocartelle comprese) oppure un sito web
-# (Claude può leggerne le pagine, anche con internet spento).
+# Il contesto (context_urls) è da dove Claude impara a conoscere l'organizzazione per prepararne i post:
+# un elenco, anche vuoto, di siti web, cartelle e file sul disco, mescolati come si vuole. Claude legge tutto:
+# le cartelle con tutte le sottocartelle, i file, e le pagine dei siti (anche con internet spento), da cui
+# l'app gli scarica anche foto e video.
+#
+# Due immagini, entrambe a disposizione di Claude per grafiche e video:
+# - l'icona (icon): il simbolo, quello della testata dell'app e del report PDF;
+# - il logo (logo): il logo completo, con l'eventuale nome e payoff.
 class Organization < ApplicationRecord
-  # Niente SVG: può contenere script, e il logo viene mostrato nelle pagine dell'app.
-  LOGO_TYPES = %w[image/png image/jpeg image/webp image/gif].freeze
-  MAX_LOGO_SIZE = 10.megabytes
+  # Niente SVG: può contenere script, e icona e logo vengono mostrati nelle pagine dell'app.
+  IMAGE_TYPES = %w[image/png image/jpeg image/webp image/gif].freeze
+  MAX_IMAGE_SIZE = 10.megabytes
+  IMAGES = { icon: "L'icona", logo: "Il logo" }.freeze
+  # Al massimo tanti indirizzi di contesto: ognuno diventa un permesso per Claude.
+  MAX_CONTEXT_URLS = 50
+  # Un elemento del contesto: kind è :sito, :cartella, :file oppure :mancante (un percorso che non c'è più).
+  ContextSource = Data.define(:url, :kind, :path) do
+    def site? = kind == :sito
+    def local? = %i[cartella file].include?(kind)
+  end
 
   # Dove può stare una cartella di contesto: dentro la home (nei test, una cartella temporanea).
   cattr_accessor :context_base, default: Dir.home
@@ -25,20 +38,22 @@ class Organization < ApplicationRecord
   has_many :memberships, dependent: :destroy
   has_many :members, through: :memberships, source: :user
 
+  has_one_attached :icon
   has_one_attached :logo
 
   # Le pagine social si compilano nello stesso form dell'organizzazione.
   accepts_nested_attributes_for :social_pages
 
-  # La casella «Rimuovi il logo» del form di modifica.
+  # Le caselle «Rimuovi l'icona» e «Rimuovi il logo» del form di modifica.
+  attribute :remove_icon, :boolean, default: false
   attribute :remove_logo, :boolean, default: false
 
   normalizes :name, with: ->(name) { name.squish }
   normalizes :email, with: ->(email) { email.strip.downcase.presence }
   normalizes :phone, with: ->(phone) { phone.squish.presence }
   normalizes :assistant_instructions, :report_preface, :communication_profile, with: ->(text) { text.strip.presence }
-  normalizes :description, with: ->(text) { text.squish.presence }
-  normalizes :context_url, with: ->(url) { url.strip.then { |u| u.start_with?("/") ? File.expand_path(u) : u }.presence }
+  normalizes :description, :payoff, with: ->(text) { text.squish.presence }
+  normalizes :context_urls, with: ->(urls) { Array(urls).filter_map { |url| Organization.normalize_context_url(url) }.uniq }
 
   validates :name, presence: true
   # Da che giorno si sincronizzano nell'app i post pubblicati direttamente sui social (SocialImport): dalla creazione.
@@ -46,13 +61,13 @@ class Organization < ApplicationRecord
   validate :name_not_taken
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
   validates :phone, format: { with: /\A\+?[\d\s.\/-]{6,20}\z/, message: "non è un numero di telefono valido" }, allow_nil: true
-  validate :logo_is_an_image
-  validate :context_url_is_valid, if: :will_save_change_to_context_url?
+  validate :images_are_images
+  validate :context_urls_are_valid, if: :will_save_change_to_context_urls?
   validates :assistant_instructions, :report_preface, length: { maximum: 20_000 }
   validates :communication_profile, length: { maximum: ContextAnalysis::MAX_SIZE }
-  validates :description, length: { maximum: 150 }
+  validates :description, :payoff, length: { maximum: 150 }
 
-  after_save :purge_logo, if: -> { remove_logo && !attachment_changes.key?("logo") }
+  after_save :purge_removed_images
 
   scope :by_name, -> { order(Arel.sql("lower(name)"), :id) }
   scope :active, -> { where(deleted: false) }
@@ -69,22 +84,60 @@ class Organization < ApplicationRecord
     organization
   end
 
-  def context_folder? = context_url.to_s.start_with?("/")
-  def context_web? = context_url.to_s.match?(%r{\Ahttps?://}i)
+  # Un indirizzo di contesto come si salva: un sito così com'è; un percorso (anche «~/…» o «file:///…») completo,
+  # senza la barra finale. Le righe vuote si scartano.
+  def self.normalize_context_url(url)
+    url = url.to_s.strip
+    return if url.empty?
 
-  # La cartella di contesto sul disco, con il percorso reale; nil se il contesto non è una cartella o non c'è più.
-  def context_root
-    Pathname(context_url).realpath if context_folder? && File.directory?(context_url)
+    url = URI::RFC2396_PARSER.unescape(url.sub(%r{\Afile://(localhost)?}i, "")) if url.match?(%r{\Afile://}i)
+    url.start_with?("/", "~/") || url == "~" ? File.expand_path(url) : url
   end
 
-  # I nomi del sito di contesto, con e senza «www.»: Claude può leggerne tutte le pagine con WebFetch.
-  def context_hosts
-    return [] unless context_web?
+  def self.web_url?(url) = url.to_s.match?(%r{\Ahttps?://}i)
 
-    host = URI.parse(context_url).host.to_s.downcase.delete_prefix("www.")
+  # I nomi di un sito, con e senza «www.» (vuoto se l'indirizzo non è un sito valido).
+  def self.site_hosts(url)
+    return [] unless web_url?(url)
+
+    host = URI.parse(url).host.to_s.downcase.delete_prefix("www.")
     host.match?(AssistantRunner::HOSTNAME) ? [ host, "www.#{host}" ] : []
   rescue URI::InvalidURIError
     []
+  end
+
+  # Gli elementi del contesto, nell'ordine del form, con il percorso reale di cartelle e file.
+  def context_sources
+    context_urls.map do |url|
+      next ContextSource.new(url:, kind: :sito, path: nil) if self.class.web_url?(url)
+
+      path = Pathname(url)
+      real = path.realpath if path.absolute? && path.exist?
+      kind = if real&.directory? then :cartella
+             elsif real&.file? then :file
+             else :mancante
+             end
+      ContextSource.new(url:, kind:, path: real)
+    rescue SystemCallError
+      ContextSource.new(url:, kind: :mancante, path: nil)
+    end
+  end
+
+  def context? = context_urls.any?
+
+  # Le cartelle e i file del contesto che ci sono davvero, con il percorso reale: Claude può leggerli tutti.
+  def context_folders = context_sources.select { |source| source.kind == :cartella }.map(&:path)
+  def context_files = context_sources.select { |source| source.kind == :file }.map(&:path)
+  def context_paths = context_sources.select(&:local?).map(&:path)
+
+  # I siti del contesto e tutti i loro nomi, con e senza «www.»: Claude può leggerne le pagine con WebFetch.
+  def context_sites = context_urls.select { |url| self.class.web_url?(url) }
+  def context_hosts = context_sites.flat_map { |url| self.class.site_hosts(url) }.uniq
+
+  # Un file sta nel contesto se è uno dei file indicati o sta dentro una delle cartelle (percorso reale).
+  def context_path?(real)
+    real = real.to_s
+    context_files.any? { |file| file.to_s == real } || context_folders.any? { |folder| real.start_with?("#{folder}/") }
   end
 
   # Le pagine social con le credenziali, cioè quelle su cui l'app può pubblicare.
@@ -145,47 +198,66 @@ class Organization < ApplicationRecord
     end
   end
 
-  def logo_is_an_image
-    return unless logo.attached?
+  def images_are_images
+    IMAGES.each do |name, label|
+      image = public_send(name)
+      next unless image.attached?
 
-    errors.add(:logo, "dev'essere un'immagine PNG, JPEG, WebP o GIF") unless LOGO_TYPES.include?(logo.content_type)
-    errors.add(:logo, "è troppo grande: il massimo è 10 MB") if logo.byte_size > MAX_LOGO_SIZE
+      errors.add(name, "dev'essere un'immagine PNG, JPEG, WebP o GIF") unless IMAGE_TYPES.include?(image.content_type)
+      errors.add(name, "è troppo grande: il massimo è 10 MB") if image.byte_size > MAX_IMAGE_SIZE
+    end
   end
 
-  def context_url_is_valid
-    return if context_url.blank?
+  # Ogni indirizzo per conto suo: l'errore dice quale non va e perché.
+  def context_urls_are_valid
+    if context_urls.size > MAX_CONTEXT_URLS
+      errors.add(:context_urls, "sono troppi: al massimo #{MAX_CONTEXT_URLS}")
+      return
+    end
 
-    problem =
-      if context_web? then "non è un indirizzo web valido" if context_hosts.empty? || URI.parse(context_url).userinfo
-      elsif context_folder? then context_folder_problem
-      else "dev'essere un indirizzo web (https://…) oppure il percorso completo di una cartella (/home/…)"
-      end
-    errors.add(:context_url, problem) if problem
+    context_urls.each do |url|
+      problem = if self.class.web_url?(url) then context_site_problem(url)
+                elsif url.start_with?("/") then context_path_problem(url)
+                else "dev'essere un indirizzo web (https://…) oppure il percorso completo di una cartella o di un file (/home/…)"
+                end
+      errors.add(:context_urls, "«#{url}» #{problem}") if problem
+    end
+  end
+
+  def context_site_problem(url)
+    "non è un indirizzo web valido" if self.class.site_hosts(url).empty? || URI.parse(url).userinfo
   rescue URI::InvalidURIError
-    errors.add(:context_url, "non è un indirizzo web valido")
+    "non è un indirizzo web valido"
   end
 
-  # Claude potrà leggere tutta la cartella: niente cartelle di sistema, nascoste (~/.ssh, ~/.config…),
-  # né l'app stessa o una cartella che la contiene.
-  def context_folder_problem
-    path = Pathname(context_url)
-    return "la cartella non esiste" unless path.directory?
-    return "la cartella non è leggibile" unless path.readable?
+  # Claude potrà leggere tutto: niente cartelle o file di sistema, nascosti (~/.ssh, ~/.config, .env…),
+  # né l'app stessa o una cartella che la contiene. Un file system remoto va montato dentro la home.
+  def context_path_problem(url)
+    path = Pathname(url)
+    return "non esiste (né cartella né file)" unless path.exist?
+
+    return "non è leggibile" unless path.readable?
 
     real = path.realpath
     base = Pathname(context_base).realpath
     app = Rails.root.realpath
     if real == base || !real.to_s.start_with?(base.to_s.delete_suffix("/") + "/")
-      "dev'essere una cartella dentro #{base}"
+      "dev'essere una cartella o un file dentro #{base}"
     elsif real.relative_path_from(base).each_filename.any? { |name| name.start_with?(".") }
-      "non può essere una cartella nascosta, né stare dentro una cartella nascosta"
+      "non può essere nascosto, né stare dentro una cartella nascosta"
     elsif real == app || app.to_s.start_with?("#{real}/") || real.to_s.start_with?("#{app}/")
       "non può essere la cartella dell'app TinyTales, né contenerla o stare dentro"
     end
   end
 
-  def purge_logo
-    logo.purge_later if logo.attached?
-    self.remove_logo = false
+  # «Rimuovi»: solo se nello stesso salvataggio non se n'è scelta una nuova.
+  def purge_removed_images
+    { icon: remove_icon, logo: remove_logo }.each do |name, remove|
+      next unless remove && !attachment_changes.key?(name.to_s)
+
+      image = public_send(name)
+      image.purge_later if image.attached?
+    end
+    self.remove_icon = self.remove_logo = false
   end
 end

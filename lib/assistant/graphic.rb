@@ -84,7 +84,7 @@ module Assistant
 
       ext = File.extname(real).downcase
       return (real.start_with?("#{File.realpath(@outbox)}/") ? real : nil) if ext == ".html"
-      return real if TYPES.key?(ext) && roots.any? { |root| real.start_with?("#{root}/") }
+      return real if TYPES.key?(ext) && Video.inside?(real, roots)
 
       # Gli allegati dei post: in Active Storage, senza estensione; il formato lo dice l'app.
       storage = storage_root
@@ -100,7 +100,7 @@ module Assistant
     private
 
     def roots
-      @roots ||= [ Video.context_root, File.join(Video::APP_ROOT, "lib/assistant/risorse"), @outbox ].compact
+      @roots ||= [ *Video.context_roots, File.join(Video::APP_ROOT, "lib/assistant/risorse"), @outbox ].compact
                    .select { |root| File.exist?(root) }.map { |root| File.realpath(root) }
     end
 

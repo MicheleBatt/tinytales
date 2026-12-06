@@ -149,34 +149,41 @@ class AssistantRunnerTest < ActiveSupport::TestCase
   test "le istruzioni parlano dell'organizzazione e della sua cartella di contesto" do
     prompt = AssistantRunner.new(@conversation).system_prompt
     assert_includes prompt, "«#{organizations(:creola).name}»"
-    assert_includes prompt, "Il contesto dell'organizzazione è la cartella `#{context}`"
+    assert_includes prompt, "la cartella `#{context}`: leggila tutta"
     assert_not_includes prompt, "%{", "nessun segnaposto rimasto"
     assert_equal context, AssistantRunner.new(@conversation).working_dir
   end
 
-  test "le istruzioni sono quelle dell'organizzazione: i suoi dati, il suo logo, le sue regole" do
+  test "le istruzioni sono quelle dell'organizzazione: i suoi dati, icona, logo e payoff, le sue regole" do
     creola = organizations(:creola)
+    creola.update_column(:payoff, "Crescere insieme")
+    creola.icon.attach(io: file_fixture("sample.jpg").open, filename: "icona.jpg", content_type: "image/jpeg")
     creola.logo.attach(io: file_fixture("sample.jpg").open, filename: "logo.jpg", content_type: "image/jpeg")
     prompt = AssistantRunner.new(@conversation.reload).system_prompt
     assert_includes prompt, "## L'organizzazione"
     assert_includes prompt, "Contatti: email smgoretti@alice.it · telefono +39 334 625 0626."
     assert_includes prompt, "Facebook «#{social_pages(:facebook).name}» (#{social_pages(:facebook).url}), abilitata alla pubblicazione"
     assert_includes prompt, "Instagram «#{social_pages(:instagram).name}»"
-    assert_includes prompt, "`#{ActiveStorage::Blob.service.path_for(creola.logo.key)}` (JPEG, logo.jpg;"
+    assert_includes prompt, "icona, cioè il simbolo dell'organizzazione: `#{ActiveStorage::Blob.service.path_for(creola.icon.key)}` (JPEG, icona.jpg)."
+    assert_includes prompt, "logo completo, con il nome ed eventualmente il payoff: `#{ActiveStorage::Blob.service.path_for(creola.logo.key)}` (JPEG, logo.jpg)."
+    assert_includes prompt, "il logo completo quando c'è spazio per firmare per intero"
+    assert_includes prompt, "Payoff: «Crescere insieme». È il motto dell'organizzazione"
     assert_includes prompt, "### Istruzioni specifiche di «#{creola.name}»"
     assert_includes prompt, "Pubblichiamo di solito martedì o giovedì alle 20.30."
 
     other = organizations(:san_michele).assistant_conversations.create!(token: SecureRandom.uuid)
     prompt = AssistantRunner.new(other).system_prompt
     assert_includes prompt, "Sei l'assistente dei post social di «Scuola San Michele Arcangelo»"
-    assert_includes prompt, "Logo: nessun logo caricato nell'app."
+    assert_includes prompt, "icona, cioè il simbolo dell'organizzazione: non caricato."
+    assert_includes prompt, "Non c'è né l'icona né il logo"
+    assert_includes prompt, "Payoff: non indicato."
     assert_includes prompt, "Non ce ne sono ancora."
     [ "Santa Maria Goretti", "Creola", "maestre", "orari_calendario", "#E8654A", "logo_trasparente", "20.30", "scuola dell'infanzia" ].each do |creola_only|
       assert_not_includes prompt, creola_only, "nelle istruzioni generali non resta niente della scuola dell'infanzia"
     end
     assert_not_includes prompt, "%{"
     assert_not_includes prompt, "sito di contesto («", "senza sito di contesto, niente sezione sul sito"
-    assert_not_includes prompt, "## Foto e video del sito di contesto"
+    assert_not_includes prompt, "## Foto e video dei siti di contesto"
   ensure
     FileUtils.rm_rf(other.outbox) if other
   end
@@ -189,7 +196,8 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "Mai contenuti negativi, astiosi, polemici"
     assert_includes prompt, "## Volti: sempre oscurati"
     assert_includes prompt, "**mai pubblicare foto o video\ncon volti riconoscibili**"
-    assert_includes prompt, "-scale 6% -scale 300x340! -blur 0x8", "il comando d'esempio arriva intero (il %% del modello diventa %)"
+    assert_includes prompt, '-draw "ellipse 420,330 38,46 0,360" -draw "ellipse 610,345 34,42 0,360" -blur 0x5', "il comando d'esempio arriva intero"
+    assert_includes prompt, "circa il 25% della larghezza", "il %% del modello diventa %"
     assert_not_includes prompt, "a meno di dirlo esplicitamente"
     assert_includes prompt, "### Profilo comunicativo di «#{creola.name}»\n\nNon c'è ancora"
 
@@ -226,7 +234,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "# Analizza il contesto di «#{creola.name}» e scrivi il suo profilo comunicativo"
     GOLDEN_RULES.each { |rule| assert_includes prompt, rule }
     assert_includes prompt, "## Far nascere il desiderio di farne parte"
-    assert_includes prompt, "Il contesto dell'organizzazione è la cartella `#{context}`"
+    assert_includes prompt, "la cartella `#{context}`: leggila tutta"
     assert_includes prompt, "Pubblichiamo di solito martedì o giovedì alle 20.30.", "le istruzioni specifiche valgono anche qui"
     assert_not_includes prompt, "Profilo vecchio da non ripetere"
     assert_not_includes prompt, "%{"
@@ -235,7 +243,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_equal "150", cmd[cmd.index("--max-turns") + 1]
     assert_includes cmd, "Edit(/#{analysis.outbox}/**)"
 
-    creola.update_column(:context_url, "https://www.scuolainfanziacreola.it/")
+    creola.update_column(:context_urls, [ "https://www.scuolainfanziacreola.it/" ])
     prompt = ProfileRunner.new(ContextAnalysis.new(creola.reload, token: analysis.token)).system_prompt
     assert_includes prompt, "sito aspetto"
   ensure
@@ -243,7 +251,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
   end
 
   test "con un sito come contesto: Claude lo legge anche a internet spento, e solo quello" do
-    organizations(:creola).update_column(:context_url, "https://www.scuolainfanziacreola.it/chi-siamo.html")
+    organizations(:creola).update_column(:context_urls, [ "https://www.scuolainfanziacreola.it/chi-siamo.html" ])
     runner = AssistantRunner.new(@conversation.reload)
     cmd = runner.command
     allowed = cmd[(cmd.index("--allowedTools") + 1)...cmd.index("--disallowedTools")]
@@ -256,14 +264,54 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_not_includes allowed, "WebFetch"
     assert_not runner.readable_roots.include?(context.to_s)
     assert_equal @conversation.outbox, runner.working_dir
-    assert_includes runner.system_prompt, "Il contesto dell'organizzazione è il sito https://www.scuolainfanziacreola.it/chi-siamo.html"
+    assert_includes runner.system_prompt, "il sito https://www.scuolainfanziacreola.it/chi-siamo.html: leggilo con WebFetch"
     assert_includes runner.prompt("ciao"), "[Internet: spento, tranne il sito di contesto dell'organizzazione (scuolainfanziacreola.it)"
-    assert_includes runner.system_prompt, "## Foto e video del sito di contesto"
+    assert_includes runner.system_prompt, "## Foto e video dei siti di contesto"
     assert_includes runner.system_prompt, "#{Rails.root.join('bin/assistant')} sito scarica #{@conversation.outbox} 'https://…' 1 2 …"
   end
 
+  test "un contesto misto: più cartelle, un file e più siti, tutti leggibili; un percorso sparito si segnala" do
+    extra = Pathname(Dir.mktmpdir("contesto-extra", Dir.home))
+    extra.join("foto.jpg").write("x")
+    brochure = Pathname(Dir.mktmpdir("contesto-file", Dir.home)).join("brochure.pdf").tap { |file| file.write("pdf") }
+    organizations(:creola).update_column(:context_urls, [ context.to_s, "https://www.scuolainfanziacreola.it/", extra.to_s,
+                                                          brochure.to_s, "https://scholasanctimichaeli.org/", "#{Dir.home}/non-esiste-#{SecureRandom.hex(4)}" ])
+    runner = AssistantRunner.new(@conversation.reload)
+    cmd = runner.command
+    allowed = cmd[(cmd.index("--allowedTools") + 1)...cmd.index("--disallowedTools")]
+    denied = cmd[(cmd.index("--disallowedTools") + 1)..]
+
+    assert_equal context, runner.working_dir, "parte dalla prima cartella"
+    assert_includes allowed, "Read(/#{context}/**)"
+    assert_includes allowed, "Read(/#{extra.realpath}/**)"
+    assert_includes allowed, "Read(/#{brochure.realpath})", "un file si legge da solo, non come cartella"
+    added = cmd.each_index.select { |i| cmd[i] == "--add-dir" }.map { |i| cmd[i + 1] }
+    assert_includes added, extra.realpath.to_s, "le altre cartelle di contesto si aggiungono"
+    %w[scuolainfanziacreola.it www.scuolainfanziacreola.it scholasanctimichaeli.org www.scholasanctimichaeli.org].each do |host|
+      assert_includes allowed, "WebFetch(domain:#{host})"
+    end
+    assert_includes denied, "Read(/#{extra.realpath}/.env*)"
+
+    policy = runner.imagemagick_policy.join("policy.xml").read
+    assert_includes policy, %(pattern="#{extra.realpath}/*")
+    assert_includes policy, %(pattern="#{brochure.realpath}")
+
+    prompt = runner.system_prompt
+    assert_includes prompt, "È fatto di 6 elementi, tutti dello stesso valore"
+    assert_includes prompt, "il file `#{brochure.realpath}`: leggilo con Read"
+    assert_includes prompt, "il sito https://scholasanctimichaeli.org/: leggilo con WebFetch"
+    assert_includes prompt, "in questo momento non si trova"
+    assert_includes prompt, "Esaminali tutti a fondo"
+    assert_includes prompt, "Le foto e i video dei siti di contesto (scuolainfanziacreola.it, scholasanctimichaeli.org)"
+    assert_includes runner.prompt("ciao"), "tranne i siti di contesto dell'organizzazione (scuolainfanziacreola.it, scholasanctimichaeli.org)"
+  ensure
+    FileUtils.rm_rf(extra) if extra
+    FileUtils.rm_rf(brochure.dirname) if brochure
+    FileUtils.rm_rf(AssistantRunner::POLICY_ROOT.join(@conversation.outbox.basename.to_s))
+  end
+
   test "senza contesto Claude legge solo l'app, e lo sa" do
-    organizations(:creola).update_column(:context_url, nil)
+    organizations(:creola).update_column(:context_urls, [])
     runner = AssistantRunner.new(@conversation.reload)
     assert_equal [ Rails.root.to_s ], runner.readable_roots
     assert_equal "Read,Glob,Grep,Edit,Write,Bash", runner.command.then { |cmd| cmd[cmd.index("--tools") + 1] }

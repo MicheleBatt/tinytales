@@ -2,6 +2,9 @@
 # Finché la persona non le approva restano fuori dal database, in tmp/proposte/<token>:
 # un file proposte.json e i file (grafiche, foto) da allegare.
 # Approvando, quelle tenute diventano bozze vere; annullando, la cartella viene cancellata.
+# Si può anche decidere una proposta alla volta: approvata diventa subito una bozza, scartata sparisce
+# con i suoi file; nell'elenco resta segnata (state), così gli id non si riusano e riprendendo la finestra
+# non ricompare.
 class PostSuggestionBatch
   class InvalidProposal < StandardError; end
 
@@ -56,10 +59,18 @@ class PostSuggestionBatch
     file.file? ? JSON.parse(file.read) : []
   end
 
+  # Quelle ancora da decidere (non approvate né scartate una per una).
+  def pending_proposals = proposals.reject { |p| p["state"] }
+
+  def pending?(id) = pending_proposals.any? { |p| p["id"] == id.to_i }
+
   # Controlla una proposta arrivata da Claude, copia nella cartella di lavoro i file presi dal sito
   # e la salva. Restituisce la proposta salvata, con il suo id.
   def add(raw, today: Date.current)
-    list = proposals
+    update_proposals { |list| add_to(list, raw, today:) }
+  end
+
+  def add_to(list, raw, today:)
     raise InvalidProposal, "raggiunto il massimo di #{MAX_PROPOSALS} proposte" if list.size >= MAX_PROPOSALS
 
     title = raw["titolo"].to_s.strip
@@ -80,9 +91,10 @@ class PostSuggestionBatch
       "publish_at" => publish_at.iso8601,
       "files" => Array(raw["file"]).filter_map { |path| import_file(path) }.uniq.first(10)
     }
-    ROOT.join(token, "proposte.json").write(JSON.pretty_generate(list << proposal))
+    list << proposal
     proposal
   end
+  private :add_to
 
   # Claude consegna ogni proposta come file JSON nella cartella di lavoro (proposta-01.json, …).
   # Qui si leggono quelli nuovi, nell'ordine dei nomi; una volta letti si rinominano, così non si rileggono.
@@ -114,22 +126,26 @@ class PostSuggestionBatch
   # Le bozze sono dell'utente che le approva: le ha preparate Claude, ma le ha create lui.
   def approve!(ids, user:)
     ids = Array(ids).map(&:to_i)
-    chosen = proposals.select { |p| ids.include?(p["id"]) }
-    pages = organization.publishing_pages.select { |page| page.platform == "facebook" }
-
-    posts = Post.transaction do
-      chosen.map do |p|
-        post = organization.posts.new(user:, title: p["title"], body: p["body"].presence, notes: p["notes"].presence,
-                        publish_at: Time.zone.parse(p["publish_at"]), status: :draft, social_pages: pages)
-        post.media = p["files"].filter_map { |name| file(name) }.map do |path|
-          { io: path.open, filename: path.basename.to_s, content_type: Marcel::MimeType.for(path) }
-        end
-        post.save!
-        post
-      end
-    end
+    chosen = pending_proposals.select { |p| ids.include?(p["id"]) }
+    posts = Post.transaction { chosen.map { |p| create_post(p, user:) } }
     discard!
     posts
+  end
+
+  # Una sola proposta diventa subito una bozza; le altre restano da decidere. nil se non è più da decidere.
+  def approve_one!(id, user:)
+    proposal = pending_proposals.find { |p| p["id"] == id.to_i } or return
+    post = create_post(proposal, user:)
+    close_proposal(proposal["id"], "approved", post_id: post.id)
+    post
+  end
+
+  # Scarta una sola proposta, con i file che usava solo lei (grafiche, foto copiate). false se non c'era.
+  def discard_one!(id)
+    return false unless pending?(id)
+
+    close_proposal(id.to_i, "discarded")
+    true
   end
 
   def discard!
@@ -139,6 +155,44 @@ class PostSuggestionBatch
 
   private
 
+  # Le bozze sono sulla pagina Facebook dell'organizzazione (se è abilitata), con i file della proposta.
+  def create_post(proposal, user:)
+    pages = organization.publishing_pages.select { |page| page.platform == "facebook" }
+    post = organization.posts.new(user:, title: proposal["title"], body: proposal["body"].to_s,
+                                  notes: proposal["notes"].presence, publish_at: Time.zone.parse(proposal["publish_at"]),
+                                  status: :draft, social_pages: pages)
+    post.media = proposal["files"].filter_map { |name| file(name) }.map do |path|
+      { io: path.open, filename: path.basename.to_s, content_type: Marcel::MimeType.for(path) }
+    end
+    post.save!
+    post
+  end
+
+  # Segna la proposta come decisa e cancella i suoi file, tranne quelli che servono ancora ad altre da decidere
+  # (una bozza approvata ha già la sua copia dei file).
+  def close_proposal(id, state, **extra)
+    orphans = []
+    update_proposals do |list|
+      proposal = list.find { |p| p["id"] == id }
+      proposal.merge!("state" => state, **extra.transform_keys(&:to_s))
+      still_used = list.reject { |p| p["state"] }.flat_map { |p| p["files"] }
+      orphans = proposal["files"] - still_used
+    end
+    orphans.each { |name| file(name)&.delete }
+  end
+
+  # Claude aggiunge proposte da un thread mentre la persona ne decide altre: l'elenco si cambia uno alla volta.
+  def update_proposals
+    outbox
+    File.open(ROOT.join(token, ".proposte.lock"), File::RDWR | File::CREAT) do |lock|
+      lock.flock(File::LOCK_EX)
+      list = proposals
+      result = yield list
+      ROOT.join(token, "proposte.json").write(JSON.pretty_generate(list))
+      result
+    end
+  end
+
   def parse_time(value)
     return unless value.to_s.match?(/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/)
 
@@ -147,8 +201,8 @@ class PostSuggestionBatch
     nil
   end
 
-  # Un file può venire dalla cartella di lavoro (grafiche create da Claude) o dalla cartella di contesto
-  # dell'organizzazione: in questo secondo caso lo copiamo, così tutto ciò che serve sta in un posto solo.
+  # Un file può venire dalla cartella di lavoro (grafiche create da Claude) o dal contesto dell'organizzazione
+  # (una delle sue cartelle o dei suoi file): in questo secondo caso lo copiamo, così tutto ciò che serve sta in un posto solo.
   def import_file(path)
     path = Pathname(path.to_s.strip)
     return unless path.absolute? && path.file? && path.basename.to_s.match?(MEDIA)
@@ -156,8 +210,7 @@ class PostSuggestionBatch
     real = path.realpath.to_s
     return path.basename.to_s if real.start_with?(outbox.realpath.to_s + "/")
 
-    context = organization.context_root or return
-    return unless real.start_with?("#{context}/")
+    return unless organization.context_path?(real)
 
     name = path.basename.to_s
     name = "#{path.basename('.*')}-#{SecureRandom.hex(2)}#{path.extname}" if outbox.join(name).exist?

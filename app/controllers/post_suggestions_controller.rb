@@ -5,6 +5,8 @@
 #                                      { type: "rejected", text: }, { type: "done", summary:, error: }
 #   POST   /proposte/:token/ferma      ferma Claude (restano le proposte arrivate)
 #   POST   /proposte/:token/approva    crea come bozze le proposte tenute
+#   POST   /proposte/:token/:id/approva crea subito la bozza di una sola proposta
+#   DELETE /proposte/:token/:id        scarta una sola proposta, con i suoi file
 #   DELETE /proposte/:token            annulla tutto: ferma Claude, cancella proposte e file
 #   GET    /proposte/:token/file/:name un file di una proposta, per l'anteprima
 # Claude lavora anche se la pagina si chiude: riaprendo l'elenco la finestra riprende da dove era arrivata.
@@ -39,8 +41,12 @@ class PostSuggestionsController < ApplicationController
     return render(json: { events: [], next: 0, finished: true }) unless task
 
     result = task.events(params[:da])
-    result[:events] = result[:events].map do |event|
-      event["type"] == "proposal" ? event.merge("proposal" => preview(@batch, event["proposal"])) : event
+    pending = @batch.pending_proposals.map { |p| p["id"] }
+    # Le proposte già decise una per una non ricompaiono riprendendo la finestra.
+    result[:events] = result[:events].filter_map do |event|
+      next event unless event["type"] == "proposal"
+
+      event.merge("proposal" => preview(@batch, event["proposal"])) if pending.include?(event["proposal"]["id"])
     end
     render json: result
   end
@@ -61,6 +67,20 @@ class PostSuggestionsController < ApplicationController
   rescue ActiveRecord::RecordInvalid => error
     render json: { error: "Non sono riuscito a creare le bozze: #{error.record.errors.full_messages.to_sentence}." },
            status: :unprocessable_content
+  end
+
+  def approve_one
+    post = @batch.approve_one!(params[:id], user: current_user)
+    return head(:not_found) unless post
+
+    render json: { title: post.title, url: edit_organization_post_path(@organization, post) }
+  rescue ActiveRecord::RecordInvalid => error
+    render json: { error: "Non sono riuscito a creare la bozza: #{error.record.errors.full_messages.to_sentence}." },
+           status: :unprocessable_content
+  end
+
+  def discard_one
+    @batch.discard_one!(params[:id]) ? head(:no_content) : head(:not_found)
   end
 
   def destroy

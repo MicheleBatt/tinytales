@@ -23,8 +23,10 @@ it:
         name: Nome
         email: Email
         phone: Telefono
+        icon: Icona
         logo: Logo
-        context_url: Contesto per Claude
+        payoff: Payoff
+        context_urls: Contesto per Claude
         assistant_instructions: Istruzioni per Claude
         description: Descrizione breve
         report_preface: Premessa del report

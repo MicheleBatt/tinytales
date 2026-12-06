@@ -2,12 +2,13 @@ import { Controller } from "@hotwired/stimulus"
 import { followEvents } from "claude_events"
 
 // «Proponi post con Claude»: la finestra che avvia Claude in background, ne mostra l'avanzamento
-// e le proposte una alla volta, e alla fine le crea come bozze (o annulla tutto).
+// e le proposte una alla volta. Ogni proposta si può creare subito come bozza o scartare (con i suoi file);
+// alla fine quelle rimaste si creano o si scartano tutte insieme.
 // Claude lavora sul server: chiudendo la finestra o lasciando la pagina il lavoro continua, e riaprendo
 // l'elenco dei post la finestra riprende da dove era arrivata (resume: il token del giro da riprendere).
 export default class extends Controller {
   static targets = ["dialog", "intro", "work", "status", "spinner", "activity", "elapsed", "thought", "list", "empty",
-                    "rejected", "summary", "introButtons", "runningButtons", "finalButtons", "approve", "card", "opener"]
+                    "rejected", "summary", "introButtons", "runningButtons", "finalButtons", "approve", "discardAll", "closeAll", "card", "opener"]
   static values = { url: String, resume: String }
 
   connect() {
@@ -28,7 +29,8 @@ export default class extends Controller {
   close(event) {
     event?.preventDefault()
     this.dialogTarget.close()
-    if (this.phase === "intro") this.reset()
+    if (this.phase === "intro" || this.closed) this.reset()
+    this.refreshIfCreated()
   }
 
   async start() {
@@ -51,6 +53,8 @@ export default class extends Controller {
   async follow(token) {
     this.token = token
     this.proposals = new Map()
+    this.created = 0
+    this.decided = false
     this.setPhase("running")
     this.startedAt = Date.now()
     clearInterval(this.timer)
@@ -109,6 +113,7 @@ export default class extends Controller {
     this.summaryTarget.textContent = this.plain(summary || "")
     this.activityTarget.textContent = this.proposals.size ? "Claude ha finito." : "Claude ha finito, senza proposte."
     this.updateCount()
+    this.cleanUpIfDone()
   }
 
   addCard(proposal) {
@@ -145,7 +150,8 @@ export default class extends Controller {
     card.querySelector(".proposta-post-corpo").textContent = proposal.body || "(nessun testo)"
     card.querySelector(".proposta-post-note").textContent = proposal.notes || ""
     if (proposal.notes) card.classList.add("con-note")
-    card.querySelector(".proposta-post-togli").addEventListener("click", () => this.remove(card))
+    card.querySelector(".proposta-post-crea").addEventListener("click", () => this.approveOne(card))
+    card.querySelector(".proposta-post-scarta").addEventListener("click", () => this.discardOne(card))
 
     this.proposals.set(String(proposal.id), proposal)
     this.listTarget.append(card)
@@ -154,12 +160,79 @@ export default class extends Controller {
     card.scrollIntoView({ block: "nearest", behavior: "smooth" })
   }
 
-  remove(card) {
+  // Una proposta alla volta: la bozza si crea subito, e la scheda resta, segnata, con il link alla bozza.
+  async approveOne(card) {
+    const buttons = card.querySelectorAll(".proposta-post-azioni button")
+    buttons.forEach((button) => { button.disabled = true })
+    try {
+      const response = await this.request("POST", `${this.sessionUrl()}/${card.dataset.id}/approva`)
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || "la proposta non c'è più")
+      this.created += 1
+      this.decided = true
+      this.proposals.delete(card.dataset.id)
+      card.classList.add("creata")
+      const done = document.createElement("p")
+      done.className = "proposta-post-fatta"
+      const link = document.createElement("a")
+      link.href = data.url
+      link.textContent = "Apri"
+      done.append("✓ Bozza creata · ", link)
+      card.querySelector(".proposta-post-azioni").replaceWith(done)
+      this.afterDecision()
+    } catch (error) {
+      buttons.forEach((button) => { button.disabled = false })
+      this.summaryTarget.textContent = `Non ho creato la bozza: ${error.message}.`
+    }
+  }
+
+  // Scartata, la proposta sparisce dal server con le grafiche e i file che usava solo lei.
+  async discardOne(card) {
+    const buttons = card.querySelectorAll(".proposta-post-azioni button")
+    buttons.forEach((button) => { button.disabled = true })
+    const response = await this.request("DELETE", `${this.sessionUrl()}/${card.dataset.id}`).catch(() => null)
+    if (!response || !(response.ok || response.status === 404)) {
+      buttons.forEach((button) => { button.disabled = false })
+      this.summaryTarget.textContent = "Non sono riuscito a scartare la proposta: riprova."
+      return
+    }
     this.proposals.delete(card.dataset.id)
+    this.decided = true
     card.remove()
-    this.emptyTarget.hidden = this.proposals.size > 0
-    if (!this.proposals.size) this.emptyTarget.textContent = this.phase === "final" ? "Nessuna proposta rimasta." : "Nessuna proposta tenuta, per ora."
+    this.afterDecision()
+  }
+
+  afterDecision() {
+    const handled = this.listTarget.children.length > 0
+    this.emptyTarget.hidden = this.proposals.size > 0 || handled
+    if (!this.proposals.size && !handled) {
+      this.emptyTarget.textContent = this.phase === "final" ? "Nessuna proposta rimasta." : "Nessuna proposta da decidere, per ora."
+    }
     this.updateCount()
+    this.cleanUpIfDone()
+  }
+
+  // Claude ha finito e non resta niente da decidere: la sessione si chiude (cartella e file cancellati).
+  cleanUpIfDone() {
+    if (this.phase !== "final" || this.proposals.size || this.closed) return
+    if (!this.decided) return
+    this.closed = true
+    this.request("DELETE", this.sessionUrl()).catch(() => {})
+    this.summaryTarget.textContent = this.created
+      ? (this.created === 1 ? "Fatto: 1 bozza creata." : `Fatto: ${this.created} bozze create.`)
+      : "Fatto: nessuna proposta tenuta."
+    this.emptyTarget.hidden = this.listTarget.children.length > 0
+    this.emptyTarget.textContent = "Nessuna proposta rimasta."
+    this.discardAllTarget.hidden = true
+    this.approveTarget.hidden = true
+    this.closeAllTarget.hidden = false
+  }
+
+  // Le bozze create una per una compaiono nell'elenco dei post quando la finestra si chiude.
+  refreshIfCreated() {
+    if (!this.created) return
+    this.created = 0
+    window.Turbo ? window.Turbo.visit(window.location.href, { action: "replace" }) : window.location.reload()
   }
 
   async approve() {
@@ -184,6 +257,7 @@ export default class extends Controller {
     await this.request("DELETE", this.sessionUrl()).catch(() => {})
     this.dialogTarget.close()
     this.reset()
+    this.refreshIfCreated()
   }
 
   // ---- stato della finestra ----
@@ -191,6 +265,11 @@ export default class extends Controller {
   reset() {
     this.token = null
     this.proposals = new Map()
+    this.closed = false
+    this.decided = false
+    this.discardAllTarget.hidden = false
+    this.approveTarget.hidden = false
+    this.closeAllTarget.hidden = true
     this.listTarget.replaceChildren()
     this.rejectedTarget.replaceChildren()
     this.emptyTarget.hidden = false

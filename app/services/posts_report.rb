@@ -138,13 +138,14 @@ class PostsReport
     post.publications.filter_map(&:remote_url)
   end
 
-  # Il logo dell'organizzazione, ridotto e messo dentro la pagina (Chrome non deve leggere file di Active Storage).
+  # L'icona dell'organizzazione (o, se manca, il logo), ridotta e messa dentro la pagina
+  # (Chrome non deve leggere file di Active Storage).
   def logo_data_url
-    return unless organization.logo.attached?
+    image = [ organization.icon, organization.logo ].find(&:attached?) or return
 
     @logo_data_url ||= begin
-      variant = organization.logo.variant(resize_to_limit: [ 500, 500 ]).processed
-      "data:#{variant.content_type || organization.logo.content_type};base64,#{Base64.strict_encode64(variant.download)}"
+      variant = image.variant(resize_to_limit: [ 500, 500 ]).processed
+      "data:#{variant.content_type || image.content_type};base64,#{Base64.strict_encode64(variant.download)}"
     end
   rescue ActiveStorage::Error, MiniMagick::Error, Errno::ENOENT
     nil

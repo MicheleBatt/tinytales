@@ -16,8 +16,8 @@ class ContextAnalysis
     @token = token.to_s
   end
 
-  # Si analizza solo un'organizzazione che ha un contesto (cartella o sito).
-  def self.possible?(organization) = organization.context_root.present? || organization.context_hosts.any?
+  # Si analizza solo un'organizzazione che ha un contesto raggiungibile (almeno un sito, una cartella o un file).
+  def self.possible?(organization) = organization.context_paths.any? || organization.context_hosts.any?
 
   # La cartella di lavoro: Claude scrive qui il profilo, le fotografie delle pagine, le anteprime.
   def outbox = ROOT.join(token).tap(&:mkpath)

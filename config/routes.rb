@@ -66,6 +66,9 @@ Rails.application.routes.draw do
     get "proposte/:token/eventi", to: "post_suggestions#events", as: :post_suggestion_events
     post "proposte/:token/ferma", to: "post_suggestions#stop", as: :stop_post_suggestions
     post "proposte/:token/approva", to: "post_suggestions#approve", as: :approve_post_suggestions
+    post "proposte/:token/:id/approva", to: "post_suggestions#approve_one", as: :approve_post_suggestion,
+         constraints: { id: /\d+/ }
+    delete "proposte/:token/:id", to: "post_suggestions#discard_one", as: :discard_post_suggestion, constraints: { id: /\d+/ }
     delete "proposte/:token", to: "post_suggestions#destroy", as: :post_suggestion
     get "proposte/:token/file/:name", to: "post_suggestions#file", as: :post_suggestion_file,
         constraints: { name: /[^\/]+/ }, format: false

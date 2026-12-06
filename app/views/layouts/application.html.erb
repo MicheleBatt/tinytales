@@ -30,7 +30,7 @@
                   else root_path
                   end %>
         <%= link_to home, class: "marchio" do %>
-          <%= image_tag (organization&.logo&.attached? ? organization.logo.variant(resize_to_limit: [ 120, 120 ]) : "logo_scuola.jpg"), alt: "", class: "marchio-logo" %>
+          <%= image_tag (organization&.icon&.attached? ? organization.icon.variant(resize_to_limit: [ 120, 120 ]) : "logo_scuola.jpg"), alt: "", class: "marchio-logo" %>
           <span>
             <span class="marchio-nome">TinyTales</span>
             <% if organization %><span class="marchio-sotto"><%= organization.name_in_database %></span><% end %>
@@ -53,8 +53,8 @@
               <% if my_organizations.any? %>
                 <% my_organizations.each do |org| %>
                   <%= link_to organization_path(org), class: "menu-utente-voce menu-utente-organizzazione", title: org.name do %>
-                    <% if org.logo.attached? %>
-                      <%= image_tag org.logo.variant(resize_to_limit: [ 48, 48 ]), alt: "", class: "menu-utente-logo" %>
+                    <% if org.icon.attached? %>
+                      <%= image_tag org.icon.variant(resize_to_limit: [ 48, 48 ]), alt: "", class: "menu-utente-logo" %>
                     <% else %>
                       <span class="menu-utente-logo menu-utente-iniziali" aria-hidden="true"><%= org.name.split.reject { |w| w.size < 3 }.first(2).map(&:first).join.upcase %></span>
                     <% end %>

@@ -39,6 +39,6 @@ class AssistantGuideTest < ActionDispatch::IntegrationTest
     assert_includes video, "### I linguaggi video\n\n#{VideoLanguages.intro}"
     assert_equal VideoLanguages.names, video.scan(/^### (.+)$/).flatten & VideoLanguages.names, "nell'ordine del file"
     assert_includes video, "bin/assistant video CARTELLA_DI_LAVORO/_video-festa.json"
-    assert_includes sections.first.text, "-scale 6% -scale", "il %% del modello diventa %"
+    assert_includes sections.first.text, "circa il 25% della larghezza", "il %% del modello diventa %"
   end
 end

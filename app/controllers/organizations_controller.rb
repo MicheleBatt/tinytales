@@ -18,7 +18,7 @@ class OrganizationsController < ApplicationController
   end
 
   def index
-    @organizations = Organization.active.by_name.with_attached_logo.includes(:social_pages)
+    @organizations = Organization.active.by_name.with_attached_icon.includes(:social_pages)
     @post_counts = Post.where(organization: @organizations).group(:organization_id).count
   end
 
@@ -84,17 +84,19 @@ class OrganizationsController < ApplicationController
     end
   end
 
-  # Un logo scelto in un form non valido non resta: va scelto di nuovo (come per i file dei post e dei brani).
+  # Icona e logo scelti in un form non valido non restano: vanno scelti di nuovo (come per i file dei post e dei brani).
   def render_form(view)
-    @logo_discarded = @organization.attachment_changes.delete("logo").present?
-    @organization.association(:logo_attachment).reset
+    @images_discarded = Organization::IMAGES.keys.select do |name|
+      @organization.attachment_changes.delete(name.to_s).present?.tap { @organization.association(:"#{name}_attachment").reset }
+    end
     build_social_pages
     render view, status: :unprocessable_content
   end
 
   def organization_params
-    params.expect(organization: [ :name, :email, :phone, :description, :context_url, :assistant_instructions, :communication_profile, :report_preface, :logo, :remove_logo,
+    params.expect(organization: [ :name, :email, :phone, :description, :payoff, :assistant_instructions, :communication_profile, :report_preface,
+                                  :icon, :remove_icon, :logo, :remove_logo, context_urls: [],
                                   social_pages_attributes: [ [ :id, :platform, :enabled, :name, :url, :external_id, :access_token ] ] ])
-          .tap { |permitted| permitted.delete(:logo) if permitted[:logo].blank? }
+          .tap { |permitted| Organization::IMAGES.each_key { |name| permitted.delete(name) if permitted[name].blank? } }
   end
 end

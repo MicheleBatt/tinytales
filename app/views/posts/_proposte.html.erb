@@ -19,9 +19,10 @@
       <p>Conosce il sito, i post dell'app, la memoria del progetto e il lavoro previsto. Può preparare grafiche
         nuove o usare le foto del sito. Se gli manca qualcosa (un dato, una foto) lascia il campo vuoto e lo
         scrive nelle note.</p>
-      <p>Le proposte compaiono qui una alla volta: puoi togliere subito quelle che non vanno. <strong>Nel database
-        non viene salvato niente</strong> finché non approvi: allora diventano bozze, da rivedere, programmare
-        e pubblicare quando vuoi.</p>
+      <p>Le proposte compaiono qui una alla volta: per ciascuna puoi <strong>creare subito la bozza</strong> o
+        <strong>scartarla</strong> (con le grafiche e i file preparati per lei), anche mentre Claude lavora; alla fine
+        puoi decidere tutte quelle rimaste insieme. <strong>Nel database non viene salvato niente</strong> finché
+        non approvi: allora diventano bozze, da rivedere, programmare e pubblicare quando vuoi.</p>
       <p class="proposte-avviso">Ci vogliono diversi minuti. Intanto puoi chiudere questa finestra e usare l'app:
         Claude continua a lavorare, e riaprendo l'elenco dei post ritrovi qui le sue proposte.</p>
     </section>
@@ -49,9 +50,12 @@
       <button type="button" class="bottone" data-action="post-suggestions#stop">Interrompi</button>
     </div>
     <div class="proposte-bottoni" data-post-suggestions-target="finalButtons" hidden>
-      <button type="button" class="bottone bottone-pericolo" data-action="post-suggestions#discard">Annulla tutto</button>
+      <button type="button" class="bottone bottone-pericolo" data-post-suggestions-target="discardAll"
+              data-action="post-suggestions#discard">Scarta le rimaste</button>
       <button type="button" class="bottone bottone-principale" data-post-suggestions-target="approve"
               data-action="post-suggestions#approve">Crea le bozze</button>
+      <button type="button" class="bottone bottone-principale" data-post-suggestions-target="closeAll"
+              data-action="post-suggestions#close" hidden>Chiudi</button>
     </div>
   </footer>
 
@@ -69,7 +73,10 @@
           <div class="proposta-post-corpo"></div>
         </details>
       </div>
-      <button type="button" class="proposta-post-togli" title="Togli questa proposta" aria-label="Togli questa proposta">×</button>
+      <div class="proposta-post-azioni">
+        <button type="button" class="proposta-post-bottone proposta-post-crea" title="Crea subito la bozza di questa proposta">✓ Crea bozza</button>
+        <button type="button" class="proposta-post-bottone proposta-post-scarta" title="Scarta questa proposta, con le sue grafiche e i suoi file">× Scarta</button>
+      </div>
     </li>
   </template>
 </dialog>

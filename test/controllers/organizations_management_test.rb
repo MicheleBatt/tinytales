@@ -172,22 +172,36 @@ class OrganizationsManagementTest < ActionDispatch::IntegrationTest
     assert_equal @san_michele, other.organization
   end
 
-  test "un logo non valido non resta e va scelto di nuovo; il logo si può rimuovere" do
-    patch organization_path(@creola), params: { organization: {
-      name: @creola.name, logo: Rack::Test::UploadedFile.new(StringIO.new("<svg/>"), "image/svg+xml", original_filename: "logo.svg")
-    } }
+  test "icona e logo: uno non valido non resta e va scelto di nuovo; si caricano e si rimuovono ognuno per conto suo" do
+    svg = -> { Rack::Test::UploadedFile.new(StringIO.new("<svg/>"), "image/svg+xml", original_filename: "logo.svg") }
+    jpg = -> { Rack::Test::UploadedFile.new(file_fixture("sample.jpg"), "image/jpeg") }
+    patch organization_path(@creola), params: { organization: { name: @creola.name, logo: svg.call } }
     assert_response :unprocessable_content
-    assert_select ".avviso-info", text: /logo scelto non è stato caricato/
+    assert_select ".avviso-info", text: /Il logo scelto non è stato caricato/
     assert_not @creola.reload.logo.attached?
 
-    patch organization_path(@creola), params: { organization: { name: @creola.name,
-                                                                 logo: Rack::Test::UploadedFile.new(file_fixture("sample.jpg"), "image/jpeg") } }
-    assert @creola.reload.logo.attached?
+    patch organization_path(@creola), params: { organization: { name: @creola.name, icon: svg.call, logo: jpg.call } }
+    assert_response :unprocessable_content
+    assert_select ".avviso-info", text: /L'icona scelta e il logo scelto non sono stati caricati/
+
+    get edit_organization_path(@creola)
+    assert_select ".zona-file input[type=file][name='organization[icon]']"
+    assert_select ".zona-file input[type=file][name='organization[logo]']"
+
+    patch organization_path(@creola), params: { organization: { name: @creola.name, icon: jpg.call, logo: jpg.call, payoff: "  Crescere   insieme " } }
+    @creola.reload
+    assert @creola.icon.attached?
+    assert @creola.logo.attached?
+    assert_equal "Crescere insieme", @creola.payoff
+    follow_redirect!
+    assert_select ".pagina-payoff", text: "Crescere insieme"
+    assert_select "img.logo-completo"
 
     perform_enqueued_jobs do
       patch organization_path(@creola), params: { organization: { name: @creola.name, remove_logo: "1" } }
     end
     assert_not @creola.reload.logo.attached?
+    assert @creola.icon.attached?, "l'icona resta"
   end
 
   test "il contesto per Claude si imposta dal form e compare nella scheda" do
@@ -197,25 +211,31 @@ class OrganizationsManagementTest < ActionDispatch::IntegrationTest
     folder = base.join("san-michele").tap(&:mkpath)
 
     get edit_organization_path(@san_michele)
-    assert_select "input[name='organization[context_url]']"
+    assert_select "template input[name='organization[context_urls][]']", 1
+    assert_select "input[type=hidden][name='organization[context_urls][]'][value='']", 1
 
-    patch organization_path(@san_michele), params: { organization: { name: @san_michele.name, context_url: "/etc" } }
+    patch organization_path(@san_michele), params: { organization: { name: @san_michele.name, context_urls: [ "", "https://www.sanmichele.it/", "/etc" ] } }
     assert_response :unprocessable_content
-    assert_select ".avviso-ritardo li", text: /Contesto per Claude: dev'essere una cartella dentro/
+    assert_select ".avviso-ritardo li", text: /Contesto per Claude: «\/etc» dev'essere una cartella o un file dentro/
+    assert_select ".elenco-indirizzi input[aria-invalid=true][value='/etc']", 1
+    assert_select ".elenco-indirizzi input[aria-invalid=false][value='https://www.sanmichele.it/']", 1
 
-    patch organization_path(@san_michele), params: { organization: { name: @san_michele.name, context_url: "#{folder}/" } }
+    patch organization_path(@san_michele), params: { organization: { name: @san_michele.name,
+                                                                      context_urls: [ "", "#{folder}/", "https://www.sanmichele.it/" ] } }
     assert_redirected_to organization_path(@san_michele)
-    assert_equal folder.to_s, @san_michele.reload.context_url
+    assert_equal [ folder.to_s, "https://www.sanmichele.it/" ], @san_michele.reload.context_urls
     follow_redirect!
-    assert_select ".dati-organizzazione code", text: folder.to_s
+    assert_select ".elenco-contesto code", text: folder.to_s
+    assert_select ".elenco-contesto a[href=?]", "https://www.sanmichele.it/"
 
     FileUtils.rm_rf(folder)
     get organization_path(@san_michele)
-    assert_select ".dati-organizzazione .pill-late", text: "cartella non trovata"
+    assert_select ".elenco-contesto .pill-late", text: "non trovato"
 
-    patch organization_path(@san_michele), params: { organization: { name: @san_michele.name, context_url: "https://www.sanmichele.it/" } }
+    patch organization_path(@san_michele), params: { organization: { name: @san_michele.name, context_urls: [ "" ] } }
+    assert_equal [], @san_michele.reload.context_urls, "togliendo tutte le righe il contesto si svuota"
     follow_redirect!
-    assert_select ".dati-organizzazione a[href=?]", "https://www.sanmichele.it/"
+    assert_select ".dati-organizzazione .vuoto", text: "non indicato"
   ensure
     Organization.context_base = original
     FileUtils.rm_rf(base) if base

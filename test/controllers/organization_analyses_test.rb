@@ -72,7 +72,7 @@ class OrganizationAnalysesTest < ActionDispatch::IntegrationTest
   end
 
   test "serve un contesto, e un'organizzazione eliminata non si analizza" do
-    organizations(:san_michele).update_column(:context_url, nil)
+    organizations(:san_michele).update_column(:context_urls, [])
     post organization_analysis_path(organizations(:san_michele))
     assert_response :unprocessable_content
     assert_match "serve un contesto", response.parsed_body["error"]
@@ -99,7 +99,7 @@ class OrganizationAnalysesTest < ActionDispatch::IntegrationTest
     assert_redirected_to organization_path(@creola)
     assert_equal "## Tono\nCaldo.", @creola.reload.communication_profile
 
-    organizations(:san_michele).update_column(:context_url, nil)
+    organizations(:san_michele).update_column(:context_urls, [])
     get organization_path(organizations(:san_michele))
     assert_select ".profilo-comunicativo button.bottone-claude", count: 0
     assert_select ".profilo-comunicativo .vuoto", text: /serve un contesto/
