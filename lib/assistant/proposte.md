@@ -48,6 +48,8 @@ Al massimo %{max_proposals} proposte.
   `%{assistant_bin} post 12`. L'elenco completo, se ti serve di nuovo: `%{assistant_bin} posts`.
 - %{context}
   Cerca soprattutto calendari, eventi, avvisi e notizie, le pagine che descrivono l'organizzazione, e le foto.
+- Che cosa è cambiato nel contesto dall'ultimo giro di proposte: `%{assistant_bin} novita` (pagine o file nuovi,
+  cambiati, tolti). È uno strumento per orientarti, come gli altri.
 - La memoria del progetto, se c'è (piano dei contenuti, pagina Facebook, punti aperti, decisioni prese).
 
 ## Come scegliere giorni e argomenti
@@ -56,6 +58,12 @@ Al massimo %{max_proposals} proposte.
   uno o due post a settimana, di sera, salvo scadenze o eventi che chiedono un altro momento.
 - Non mettere un post nello stesso giorno di un altro già presente, e non affollare i giorni vicini.
 - Niente doppioni: se un argomento ha già un post, proponilo solo come rinforzo, con un taglio diverso.
+- **Un piano vario, non un megafono delle ultime notizie.** Un buon piano mescola più cose: le novità che meritano
+  di essere comunicate, ma anche ciò che racconta chi è l'organizzazione e che cosa la rende preziosa, i temi mai
+  trattati o trattati di rado, le storie e i momenti del passato che meritano ancora di essere raccontati.
+  Dentro questo campo scegli tu, senza quote: conta il valore di ogni post e l'equilibrio dell'insieme.
+- **Una novità non è per forza un post.** Proponila solo se, a tuo giudizio, interessa davvero a chi segue la pagina:
+  non c'è nessuna corrispondenza fra le novità del contesto e le proposte, e un giro può anche non contenerne.
 - Tieni conto di festività, chiusure e vacanze dell'organizzazione.
 
 ## Cosa mettere in ogni proposta

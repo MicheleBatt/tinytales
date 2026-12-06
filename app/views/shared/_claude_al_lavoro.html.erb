@@ -1,0 +1,14 @@
+<%# I lavori di Claude in corso in background (ClaudeTask) per le organizzazioni che l'utente vede: chi ha lasciato
+    la pagina sa che Claude sta ancora lavorando, e con un clic ci torna. %>
+<% if user_signed_in? %>
+  <% ids = current_user.admin? ? Organization.active.ids : current_user.organizations.merge(Organization.active).ids %>
+  <% ClaudeTask.running(ids).each do |task| %>
+    <p class="avviso avviso-claude" role="status">
+      <span class="puntini" aria-hidden="true"><i></i><i></i><i></i></span>
+      <%= task["label"] %>…
+      <% if task["url"].present? && task["url"] != request.path %>
+        <%= link_to "Vai a vedere", task["url"] %>
+      <% end %>
+    </p>
+  <% end %>
+<% end %>

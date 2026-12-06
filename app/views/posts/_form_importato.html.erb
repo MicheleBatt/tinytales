@@ -1,0 +1,33 @@
+<%# La modifica di un post pubblicato direttamente sul social e importato: solo titolo e note, che esistono solo
+    nell'app. Testo, data, foto e video arrivano dal social (si vedono qui sotto) e da lì si cambiano. %>
+<%= form_with model: [ @organization, post ], class: "modulo" do |f| %>
+  <% if post.errors.any? %>
+    <div class="avviso avviso-ritardo" role="alert">
+      <strong>Il post non è stato salvato.</strong> Correggi questi punti:
+      <ul><% post.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <p class="avviso avviso-info">Pubblicato direttamente su <%= post.origin_label %>: testo, data, foto e video si aggiornano da lì.
+    Qui puoi cambiare solo il titolo (come lo vedi nell'app) e le note.</p>
+
+  <div class="campo">
+    <%= f.label :title, "Titolo" %>
+    <%= f.text_field :title, class: "campo-titolo", required: true, "aria-invalid": post.errors.include?(:title) %>
+    <%= field_error(post, :title) %>
+  </div>
+
+  <div class="campo">
+    <%= f.label :notes, "Note" %>
+    <%= f.text_area :notes, rows: 8, class: "testo-modificabile" %>
+  </div>
+
+  <div class="campo">
+    <span class="etichetta">Testo su <%= post.origin_label %></span>
+    <div class="proposta-post-corpo"><%= post.body.presence || "(senza testo)" %></div>
+  </div>
+
+  <div class="barra-azioni">
+    <%= f.submit "Salva titolo e note", class: "bottone" %>
+    <%= link_to "Annulla", organization_post_path(@organization, post), class: "bottone bottone-secondario" %>
+  </div>
+<% end %>

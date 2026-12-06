@@ -5,7 +5,13 @@ class Post < ApplicationRecord
 
   belongs_to :organization
   # Chi l'ha creato nell'app (anche se l'ha preparato Claude): obbligatorio, e non si cambia dal form.
-  belongs_to :user
+  # Un post pubblicato direttamente su un social e importato (origin «facebook») non ha un autore TinyTales.
+  belongs_to :user, optional: true
+
+  # Da dove viene il post: creato nell'app, o pubblicato direttamente su Facebook e importato (SocialImport).
+  ORIGINS = %w[tinytales facebook].freeze
+  validates :origin, inclusion: { in: ORIGINS }
+  validates :user, presence: true, unless: :imported?
   has_many :publications, dependent: :destroy
   has_many :social_pages, through: :publications
   has_one :assistant_conversation, dependent: :destroy
@@ -16,6 +22,12 @@ class Post < ApplicationRecord
   end
 
   class TransitionError < StandardError; end
+
+  # Pubblicato direttamente sul social e importato: testo, data e file arrivano dal social e qui sono in sola lettura
+  # (Facebook non lascia a un'app modificare i post che non ha creato); titolo e note restano dell'app.
+  def imported? = origin != "tinytales"
+
+  def origin_label = { "facebook" => "Facebook" }.fetch(origin, "TinyTales")
 
   validates :title, presence: true
   # La data può mancare solo nelle bozze: chi è programmato o pubblicato ce l'ha sempre.
@@ -61,6 +73,35 @@ class Post < ApplicationRecord
     %w[social_pages]
   end
 
+  # Filtri dell'elenco che non sono colonne: da dove viene il post e se ha immagini o video (q[origin_kind], q[with_media]).
+  def self.ransackable_scopes(_auth_object = nil) = %i[origin_kind with_media]
+
+  # «app»: creati in TinyTales; «social»: pubblicati direttamente su una pagina social e importati.
+  scope :origin_kind, lambda { |kind|
+    case kind.to_s
+    when "app" then where(origin: "tinytales")
+    when "social" then where.not(origin: "tinytales")
+    else all
+    end
+  }
+
+  # «any»: almeno un'immagine o un video; «image»: almeno un'immagine; «video»: almeno un video; «none»: nessuno dei due.
+  MEDIA_FILTERS = { "any" => %w[image/% video/%], "image" => %w[image/%], "video" => %w[video/%] }.freeze
+  scope :with_media, lambda { |kind|
+    kind = kind.to_s
+    if kind == "none" then where.not(id: with_attachments_of(MEDIA_FILTERS["any"]))
+    elsif MEDIA_FILTERS.key?(kind) then where(id: with_attachments_of(MEDIA_FILTERS[kind]))
+    else all
+    end
+  }
+
+  # Gli id dei post con almeno un allegato di uno di questi tipi (content_type con LIKE, per esempio «image/%»).
+  def self.with_attachments_of(patterns)
+    ActiveStorage::Attachment.joins(:blob).where(record_type: "Post", name: "media")
+                             .where(patterns.map { "active_storage_blobs.content_type LIKE ?" }.join(" OR "), *patterns)
+                             .select(:record_id)
+  end
+
   # Il form assegna i file nell'ordine voluto: prima gli id firmati di quelli da tenere,
   # poi i nuovi caricamenti. Ci annotiamo quell'ordine per salvarlo dopo il salvataggio.
   def media=(attachables)
@@ -87,15 +128,16 @@ class Post < ApplicationRecord
   # - pubblicare subito, qualunque data abbia: la data diventa quella vera di uscita;
   # - programmare, a una data futura (scelta nella finestra di Programma, o quella già impostata).
   # Un post pubblicato si può sempre spubblicare: torna bozza.
-  def publishable?(_now = Time.current) = draft?
-  def schedulable?(now = Time.current) = draft? && publish_at.present? && publish_at > now
+  # Un post importato si pubblica, programma e modifica solo dal social da cui viene.
+  def publishable?(_now = Time.current) = draft? && !imported?
+  def schedulable?(now = Time.current) = draft? && !imported? && publish_at.present? && publish_at > now
   # Una bozza con la data passata: per programmarla bisogna sceglierne una nuova.
   def date_expired?(now = Time.current) = draft? && publish_at.present? && publish_at <= now
 
   def publish!(now = Time.current)
     raise TransitionError, "Si può pubblicare solo una bozza." unless publishable?(now)
 
-    update!(status: :published, publish_at: now)
+    update!(status: :published, publish_at: now, removed_from_social_at: nil)
   end
 
   # Facebook pubblica da sé i post programmati quando arriva l'ora: qui li segniamo pubblicati.
@@ -106,7 +148,7 @@ class Post < ApplicationRecord
   def schedule!(now = Time.current)
     raise TransitionError, "Per programmare una bozza serve una data di pubblicazione nel futuro." unless schedulable?(now)
 
-    update!(status: :scheduled)
+    update!(status: :scheduled, removed_from_social_at: nil)
   end
 
   # Pubblicato o programmato: torna bozza. Un programmato tiene la sua data, da riproporre con «Programma».

@@ -26,7 +26,8 @@ class SuggestionRunner < AssistantRunner
       .map { |title| text[/^## #{Regexp.escape(title)}.*?(?=^## )/m].to_s }.join
   end
 
-  def prompt(_message = nil, _attachments = [])
+  # Stessa firma di AssistantRunner#prompt, che run chiama con la storia della chat: qui si parte sempre da zero.
+  def prompt(_message = nil, _attachments = [], history: nil)
     last = @today + PostSuggestionBatch::HORIZON
     <<~TXT
       [Richiesta]

@@ -83,6 +83,10 @@ class FacebookMedia
   end
 
   # La cartella di lavoro di una chat o di una richiesta di proposte, come per i video.
+  # Scarica un file dai server di Facebook in base + estensione (con gli stessi controlli: solo fbcdn.net, solo
+  # immagini e video, entro il limite). Lo usa la sincronizzazione dei post (SocialImport). Restituisce il percorso.
+  def fetch!(url, base, video: false) = fetch_media(url, base, video ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE)
+
   def self.outbox!(dir)
     real = File.realpath(dir.to_s)
     raise Error, "Non è una cartella: #{dir}" unless File.directory?(real)

@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { followEvents } from "claude_events"
 
 // La chat con l'assistente (Claude Code) nelle pagine di creazione e modifica di un post.
 // Manda il messaggio insieme allo stato attuale del form, mostra la risposta mentre arriva
@@ -105,7 +106,7 @@ function typeInto(element, text, onDone = () => {}) {
 export default class extends Controller {
   static targets = ["panel", "opener", "messages", "intro", "stored", "input", "send", "stop", "status",
                     "pending", "fileInput", "attach", "internet"]
-  static values = { url: String, token: String, postId: String, fileUrl: String }
+  static values = { url: String, token: String, postId: String, fileUrl: String, eventsUrl: String, stopUrl: String, running: Boolean }
 
   connect() {
     this.idlePlaceholder = this.inputTarget.placeholder
@@ -117,6 +118,12 @@ export default class extends Controller {
     })
     this.setOpen(this.readOpen())
     this.scrollToEnd()
+    if (this.runningValue) this.resumeReply()
+  }
+
+  // Lasciando la pagina si smette solo di seguire: Claude finisce la risposta e la salva nella chat.
+  disconnect() {
+    this.controller?.abort()
   }
 
   // ---------- apertura e chiusura ----------
@@ -295,6 +302,41 @@ export default class extends Controller {
     this.pendingFiles = []
     this.renderPending()
     this.setInternet(false)
+    const ctx = this.replyBubble()
+    this.setBusy(true, "Claude sta pensando…")
+
+    try {
+      const response = await fetch(this.urlValue, {
+        method: "POST",
+        headers: { "X-CSRF-Token": this.csrf(), Accept: "application/json" },
+        body: this.payload(text, files, internet)
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `il server ha risposto con l'errore ${response.status}.`)
+      await this.followReply(data.events, ctx)
+    } catch (error) {
+      if (error.name !== "AbortError") this.addError(ctx.reply, `Non sono riuscito a parlare con Claude: ${error.message}`)
+    } finally {
+      this.closeReply(ctx)
+    }
+  }
+
+  // Claude sta già rispondendo (la pagina è stata riaperta mentre lavorava): si riprende a seguire la risposta.
+  async resumeReply() {
+    this.introTarget.hidden = true
+    const ctx = this.replyBubble()
+    this.setBusy(true, "Claude sta lavorando…")
+    try {
+      await this.followReply(this.eventsUrlValue, ctx)
+    } catch (error) {
+      if (error.name !== "AbortError") this.addError(ctx.reply, `Non riesco a seguire la risposta di Claude: ${error.message}`)
+    } finally {
+      this.closeReply(ctx)
+    }
+  }
+
+  // La bolla della risposta, con le attività, l'indicatore di lavoro e la macchina da scrivere.
+  replyBubble() {
     const reply = this.addMessage("assistant", "")
     const body = reply.querySelector(".msg-corpo")
     const activity = document.createElement("ul")
@@ -304,79 +346,62 @@ export default class extends Controller {
     this.working.className = "msg-lavoro"
     this.working.innerHTML = `<span class="puntini" aria-hidden="true"><i></i><i></i><i></i></span><span class="msg-lavoro-testo"></span>`
     reply.append(this.working)
-
     this.writerTyping = false
     this.activityTyping = 0
-    this.setBusy(true, "Claude sta pensando…")
-    this.controller = new AbortController()
-    let raw = ""
-    const writer = new Typewriter((shown, typing) => {
+    const ctx = { reply, body, activity, raw: "" }
+    ctx.writer = new Typewriter((shown, typing) => {
       this.renderInto(body, shown, true, !typing)
       if (typing) this.appendCaret(body)
       this.writerTyping = typing
       this.updateIndicator()
       this.scrollToEnd()
     })
-
-    try {
-      const response = await fetch(this.urlValue, {
-        method: "POST",
-        headers: { "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content, Accept: "application/x-ndjson" },
-        body: this.payload(text, files, internet),
-        signal: this.controller.signal
-      })
-      if (!response.ok || !response.body) {
-        const detail = await response.json().then((j) => j.error).catch(() => null)
-        throw new Error(detail || `il server ha risposto con l'errore ${response.status}.`)
-      }
-
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ""
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        let newline
-        while ((newline = buffer.indexOf("\n")) >= 0) {
-          const line = buffer.slice(0, newline).trim()
-          buffer = buffer.slice(newline + 1)
-          if (!line) continue
-          const event = JSON.parse(line)
-          if (event.type === "delta") {
-            raw += event.text
-            writer.push(event.text)
-            this.setBusy(true, "Claude sta lavorando…")
-          } else if (event.type === "activity") {
-            const item = document.createElement("li")
-            activity.append(item)
-            this.activityTyping += 1
-            typeInto(item, event.text, () => { this.activityTyping -= 1; this.updateIndicator() })
-            this.setBusy(true, event.text)
-            this.scrollToEnd()
-          } else if (event.type === "done" && event.error) {
-            this.addError(reply, event.error)
-          }
-        }
-      }
-      await writer.finished()
-    } catch (error) {
-      writer.flush()
-      if (error.name === "AbortError") raw += "\n\n_(risposta interrotta)_"
-      else this.addError(reply, `Non sono riuscito a parlare con Claude: ${error.message}`)
-    } finally {
-      writer.stop()
-      this.renderInto(body, raw, true)
-      if (!raw.trim() && !reply.querySelector(".msg-errore")) body.textContent = "(nessuna risposta)"
-      this.working.remove()
-      this.setBusy(false)
-      this.scrollToEnd()
-      this.inputTarget.focus()
-    }
+    return ctx
   }
 
-  stop() {
-    this.controller?.abort()
+  // Segue gli eventi della risposta, che Claude prepara sul server: la pagina può anche chiudersi, la risposta
+  // si salva comunque nella chat.
+  async followReply(url, ctx) {
+    this.controller = new AbortController()
+    await followEvents(url, (event) => {
+      if (event.type === "delta") {
+        ctx.raw += event.text
+        ctx.writer.push(event.text)
+        this.setBusy(true, "Claude sta lavorando…")
+      } else if (event.type === "activity") {
+        const item = document.createElement("li")
+        ctx.activity.append(item)
+        this.activityTyping += 1
+        typeInto(item, event.text, () => { this.activityTyping -= 1; this.updateIndicator() })
+        this.setBusy(true, event.text)
+        this.scrollToEnd()
+      } else if (event.type === "done" && event.error) {
+        this.addError(ctx.reply, event.error)
+      }
+    }, { signal: this.controller.signal })
+    await ctx.writer.finished()
+  }
+
+  closeReply(ctx) {
+    ctx.writer.flush()
+    ctx.writer.stop()
+    this.renderInto(ctx.body, ctx.raw, true)
+    if (!ctx.raw.trim() && !ctx.reply.querySelector(".msg-errore")) ctx.body.textContent = "(nessuna risposta)"
+    this.working?.remove()
+    this.controller = null
+    this.setBusy(false)
+    this.scrollToEnd()
+    this.inputTarget.focus()
+  }
+
+  // Ferma Claude sul server: la risposta si chiude con quello che ha scritto finora.
+  async stop() {
+    this.setBusy(true, "Fermo Claude…")
+    await fetch(this.stopUrlValue, { method: "POST", headers: { "X-CSRF-Token": this.csrf() } }).catch(() => {})
+  }
+
+  csrf() {
+    return document.querySelector("meta[name='csrf-token']")?.content
   }
 
   appendCaret(container) {

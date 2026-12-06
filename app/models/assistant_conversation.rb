@@ -35,6 +35,21 @@ class AssistantConversation < ApplicationRecord
 
   def self.accepted_extensions = UPLOAD_KINDS.values.flatten
 
+  # Le chat senza post si tengono per questo tempo dall'ultima attività, poi si eliminano con i loro file.
+  ORPHAN_RETENTION = 30.days
+
+  # Elimina le chat senza post (aperte su «Nuovo post» e mai salvate) ferme da più di older_than, con messaggi e file;
+  # salta quelle in cui Claude sta ancora lavorando. Restituisce i token eliminati. Gira all'avvio dell'app
+  # (config/initializers/pulizia_chat.rb) e con bin/rails assistant:cleanup.
+  def self.cleanup_orphans!(older_than: ORPHAN_RETENTION)
+    where(post_id: nil).where(updated_at: ...older_than.ago).filter_map do |conversation|
+      next if ClaudeTask.live?(AssistantMessagesController.task_key(conversation.token))
+
+      conversation.destroy!
+      conversation.token
+    end
+  end
+
   # La cartella dove l'assistente può creare immagini per questo post, e dove finiscono gli allegati.
   def outbox
     OUTBOX_ROOT.join(token).tap(&:mkpath)

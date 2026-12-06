@@ -24,6 +24,15 @@
 @font-face { font-family: "Schoolbell"; src: url("font/Schoolbell.ttf"); font-weight: 400; font-style: normal; font-display: block; }
 @font-face { font-family: "Sniglet"; src: url("font/Sniglet-800.ttf"); font-weight: 800; font-style: normal; font-display: block; }
 @font-face { font-family: "Sour Gummy"; src: url("font/SourGummy-700.ttf"); font-weight: 700; font-style: normal; font-display: block; }
+/* Caratteri variabili (Google Fonts, licenza OFL): tutti i pesi dell'intervallo. */
+@font-face { font-family: "Bodoni Moda"; src: url("font/BodoniModa-Variabile.ttf"); font-weight: 400 900; font-style: normal; font-display: block; }
+@font-face { font-family: "Bodoni Moda"; src: url("font/BodoniModa-Italic-Variabile.ttf"); font-weight: 400 900; font-style: italic; font-display: block; }
+@font-face { font-family: "Cormorant Garamond"; src: url("font/CormorantGaramond-Variabile.ttf"); font-weight: 300 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Cormorant Garamond"; src: url("font/CormorantGaramond-Italic-Variabile.ttf"); font-weight: 300 700; font-style: italic; font-display: block; }
+@font-face { font-family: "DM Serif Display"; src: url("font/DMSerifDisplay-400.ttf"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "DM Serif Display"; src: url("font/DMSerifDisplay-Italic-400.ttf"); font-weight: 400; font-style: italic; font-display: block; }
+@font-face { font-family: "Manrope"; src: url("font/Manrope-Variabile.ttf"); font-weight: 200 800; font-style: normal; font-display: block; }
+@font-face { font-family: "Libre Franklin"; src: url("font/LibreFranklin-Variabile.ttf"); font-weight: 100 900; font-style: normal; font-display: block; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; overflow: hidden; }

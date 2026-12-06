@@ -1,21 +1,23 @@
 import { Controller } from "@hotwired/stimulus"
+import { followEvents } from "claude_events"
 
 // «Proponi post con Claude»: la finestra che avvia Claude in background, ne mostra l'avanzamento
 // e le proposte una alla volta, e alla fine le crea come bozze (o annulla tutto).
-// Chiudendo la finestra mentre Claude lavora, il lavoro continua: il bottone lo riapre.
+// Claude lavora sul server: chiudendo la finestra o lasciando la pagina il lavoro continua, e riaprendo
+// l'elenco dei post la finestra riprende da dove era arrivata (resume: il token del giro da riprendere).
 export default class extends Controller {
   static targets = ["dialog", "intro", "work", "status", "spinner", "activity", "elapsed", "thought", "list", "empty",
                     "rejected", "summary", "introButtons", "runningButtons", "finalButtons", "approve", "card", "opener"]
-  static values = { url: String }
+  static values = { url: String, resume: String }
 
   connect() {
     this.reset()
+    if (this.resumeValue) this.follow(this.resumeValue)
   }
 
-  // Lasciando la pagina a lavoro in corso o con proposte non approvate: si ferma tutto e si butta via.
+  // Lasciando la pagina si smette solo di seguire: Claude continua, e le proposte restano da approvare.
   disconnect() {
     this.abort?.abort()
-    if (this.token && this.phase !== "intro") this.request("DELETE", this.sessionUrl(), { keepalive: true })
     clearInterval(this.timer)
   }
 
@@ -30,52 +32,52 @@ export default class extends Controller {
   }
 
   async start() {
-    this.token = crypto.randomUUID()
+    const token = crypto.randomUUID()
+    this.setPhase("running")
+    try {
+      const body = new FormData()
+      body.append("token", token)
+      const response = await this.request("POST", this.urlValue, { body })
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `errore ${response.status}`)
+    } catch (error) {
+      this.token = token
+      this.finish(`Errore: ${error.message}`)
+      return
+    }
+    this.follow(token)
+  }
+
+  // Segue il giro di Claude con questo token dal primo evento: per un giro appena avviato e per uno ripreso.
+  async follow(token) {
+    this.token = token
     this.proposals = new Map()
     this.setPhase("running")
     this.startedAt = Date.now()
+    clearInterval(this.timer)
     this.timer = setInterval(() => this.tick(), 1000)
     this.tick()
     this.abort = new AbortController()
 
     let finished = false
     try {
-      const body = new FormData()
-      body.append("token", this.token)
-      const response = await fetch(this.urlValue, {
-        method: "POST", body, signal: this.abort.signal,
-        headers: { "X-CSRF-Token": this.csrf(), Accept: "application/x-ndjson" }
-      })
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `errore ${response.status}`)
-
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ""
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split("\n")
-        buffer = lines.pop()
-        for (const line of lines) {
-          if (!line.trim()) continue
-          const event = JSON.parse(line)
-          if (event.type === "done") {
-            finished = true
-            this.finish(event.error ? `Claude si è fermato: ${event.error}` : event.summary)
-          } else {
-            this.handle(event)
-          }
+      await followEvents(`${this.sessionUrl()}/eventi`, (event) => {
+        if (event.type === "done") {
+          finished = true
+          this.finish(event.error ? `Claude si è fermato: ${event.error}` : event.summary)
+        } else {
+          this.handle(event)
         }
-      }
+      }, { signal: this.abort.signal, onBatch: (data) => { if (data.started_at) this.startedAt = Date.parse(data.started_at) } })
       if (!finished) this.finish("Claude si è fermato prima di finire.")
     } catch (error) {
-      if (!finished) this.finish(error.name === "AbortError" ? "Interrotto: restano le proposte arrivate finora." : `Errore: ${error.message}`)
+      if (error.name !== "AbortError" && !finished) this.finish(`Errore: ${error.message}`)
     }
   }
 
-  stop() {
-    this.abort?.abort()
+  // Ferma Claude sul server: l'evento di fine arriva con il resto, e le proposte arrivate restano.
+  async stop() {
+    this.activityTarget.textContent = "Fermo Claude…"
+    await this.request("POST", `${this.sessionUrl()}/ferma`).catch(() => {})
   }
 
   handle(event) {

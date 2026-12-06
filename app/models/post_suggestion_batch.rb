@@ -33,6 +33,12 @@ class PostSuggestionBatch
   # La cartella nasce segnata con l'organizzazione che l'ha creata, e resta sua.
   def owned? = outbox.join(OWNER_FILE).read.strip == organization.id.to_s
 
+  # La sessione c'è ancora (non approvata né annullata) ed è di questa organizzazione? Guarda senza creare la cartella.
+  def exists?
+    owner = ROOT.join(token, OWNER_FILE)
+    owner.file? && owner.read.strip == organization.id.to_s
+  end
+
   # La cartella di lavoro: Claude può scriverci, e da qui si servono le anteprime.
   def outbox
     ROOT.join(token).tap do |dir|

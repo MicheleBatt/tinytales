@@ -10,11 +10,15 @@ module ActiveSupport
 
     fixtures :all
 
+    # I lavori di Claude in background girano subito, nella richiesta: i dati di prova restano nella sua transazione.
+    ClaudeTask.inline = true
+
     # Nessun test parla davvero con Facebook: ogni test ha il suo client finto.
     setup do
       @facebook = FakeFacebookClient.new
       SocialPublishers::Facebook.client_builder = ->(_page) { @facebook }
       SocialMetrics::Facebook.client_builder = ->(_page) { @facebook }
+      SocialImport::Facebook.client_builder = ->(_page) { @facebook }
     end
 
     # Esegue il blocco con le regole di ImageMagick di una chat che lavora in outbox, come i comandi
@@ -39,4 +43,8 @@ class ActionDispatch::IntegrationTest
 end
 
 # I file caricati durante i test (Active Storage del test, in tmp/storage) non servono dopo: via a fine esecuzione.
-Minitest.after_run { FileUtils.rm_rf(Dir.glob(Rails.root.join("tmp/storage/*"))) }
+Minitest.after_run do
+  FileUtils.rm_rf(Dir.glob(Rails.root.join("tmp/storage/*")))
+  FileUtils.rm_rf(Dir.glob(Rails.root.join("tmp/claude_tasks-test-*"))) # i registri dei lavori di Claude dei test
+  FileUtils.rm_rf(Dir.glob(Rails.root.join("tmp/contesto-test-*"))) # le impronte del contesto dei test
+end

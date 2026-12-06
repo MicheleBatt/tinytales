@@ -1,12 +1,18 @@
 import { Controller } from "@hotwired/stimulus"
+import { followEvents } from "claude_events"
 
 // «✦ Analizza il contesto con Claude» nella scheda di un'organizzazione: la finestra che avvia l'analisi,
 // ne mostra l'avanzamento e alla fine ricarica la pagina con il profilo comunicativo nuovo.
-// Chiudendo la finestra l'analisi continua (il bottone la riapre); lasciando la pagina si ferma.
+// Claude lavora sul server: chiudendo la finestra o lasciando la pagina l'analisi continua e il profilo si salva;
+// riaprendo la scheda la finestra riprende a seguirla (running).
 export default class extends Controller {
   static targets = ["dialog", "intro", "work", "activity", "elapsed", "thought", "summary",
                     "introButtons", "runningButtons", "finalButtons", "spinner"]
-  static values = { url: String }
+  static values = { url: String, running: Boolean }
+
+  connect() {
+    if (this.runningValue) this.follow()
+  }
 
   disconnect() {
     this.abort?.abort()
@@ -24,50 +30,54 @@ export default class extends Controller {
 
   async start() {
     this.setPhase("running")
+    try {
+      const response = await fetch(this.urlValue, {
+        method: "POST", headers: { "X-CSRF-Token": this.csrf(), Accept: "application/json" }
+      })
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `errore ${response.status}`)
+    } catch (error) {
+      this.finish({ error: error.message, saved: false })
+      return
+    }
+    this.follow()
+  }
+
+  // Segue l'analisi dal primo evento: appena avviata o ripresa.
+  async follow() {
+    this.setPhase("running")
     this.startedAt = Date.now()
+    clearInterval(this.timer)
     this.timer = setInterval(() => this.tick(), 1000)
     this.tick()
     this.abort = new AbortController()
 
     let finished = false
     try {
-      const response = await fetch(this.urlValue, {
-        method: "POST", signal: this.abort.signal,
-        headers: { "X-CSRF-Token": document.querySelector("meta[name='csrf-token']")?.content, Accept: "application/x-ndjson" }
-      })
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `errore ${response.status}`)
-
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ""
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split("\n")
-        buffer = lines.pop()
-        for (const line of lines) {
-          if (!line.trim()) continue
-          const event = JSON.parse(line)
-          if (event.type === "done") {
-            finished = true
-            this.finish(event)
-          } else if (event.type === "activity") {
-            this.activityTarget.textContent = event.text
-          } else if (event.type === "status") {
-            this.thoughtTarget.hidden = false
-            this.thoughtTarget.textContent = event.text.replace(/[*_`#]/g, "")
-          }
+      await followEvents(`${this.urlValue}/eventi`, (event) => {
+        if (event.type === "done") {
+          finished = true
+          this.finish(event)
+        } else if (event.type === "activity") {
+          this.activityTarget.textContent = event.text
+        } else if (event.type === "status") {
+          this.thoughtTarget.hidden = false
+          this.thoughtTarget.textContent = event.text.replace(/[*_`#]/g, "")
         }
-      }
+      }, { signal: this.abort.signal, onBatch: (data) => { if (data.started_at) this.startedAt = Date.parse(data.started_at) } })
       if (!finished) this.finish({ error: "Claude si è fermato prima di finire.", saved: false })
     } catch (error) {
-      if (!finished) this.finish({ error: error.name === "AbortError" ? "Analisi interrotta: il profilo non è cambiato." : error.message, saved: false })
+      if (error.name !== "AbortError" && !finished) this.finish({ error: error.message, saved: false })
     }
   }
 
-  stop() {
-    this.abort?.abort()
+  // Ferma Claude sul server: l'evento di fine arriva con il resto.
+  async stop() {
+    this.activityTarget.textContent = "Fermo Claude…"
+    await fetch(`${this.urlValue}/ferma`, { method: "POST", headers: { "X-CSRF-Token": this.csrf() } }).catch(() => {})
+  }
+
+  csrf() {
+    return document.querySelector("meta[name='csrf-token']")?.content
   }
 
   // Con il profilo salvato si ricarica la pagina, che lo mostra.

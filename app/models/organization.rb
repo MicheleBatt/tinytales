@@ -41,6 +41,8 @@ class Organization < ApplicationRecord
   normalizes :context_url, with: ->(url) { url.strip.then { |u| u.start_with?("/") ? File.expand_path(u) : u }.presence }
 
   validates :name, presence: true
+  # Da che giorno si sincronizzano nell'app i post pubblicati direttamente sui social (SocialImport): dalla creazione.
+  before_create { self.social_sync_since ||= Date.current }
   validate :name_not_taken
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_nil: true
   validates :phone, format: { with: /\A\+?[\d\s.\/-]{6,20}\z/, message: "non è un numero di telefono valido" }, allow_nil: true

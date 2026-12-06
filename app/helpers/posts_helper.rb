@@ -24,12 +24,30 @@ module PostsHelper
     end
   end
 
+  # Chi ha creato il post: un utente dell'app, oppure nessuno (pubblicato direttamente sul social e importato).
+  def post_author(post)
+    post.imported? || post.user.nil? ? "pubblicato direttamente su #{post.origin_label}" : "creato da #{post.user.full_name}"
+  end
+
+  # Lo stato del post, più due segni della sincronizzazione dai social: «da Facebook» per un post pubblicato
+  # direttamente sul social e importato, «Eliminato da Facebook» per un post dell'app tornato bozza perché sul social
+  # non c'è più.
   def status_pill(post)
-    if post.overdue? && post.scheduled?
-      tag.span("Programmato, ora passata", class: "pill pill-late")
-    else
-      tag.span(status_label(post.status), class: "pill pill-#{post.status}")
+    main = if post.overdue? && post.scheduled?
+             tag.span("Programmato, ora passata", class: "pill pill-late")
+           else
+             tag.span(status_label(post.status), class: "pill pill-#{post.status}")
+           end
+    signs = []
+    if post.imported?
+      signs << tag.span("da #{post.origin_label}", class: "pill pill-neutra",
+                        title: "Pubblicato direttamente su #{post.origin_label}: testo, data e file si aggiornano da lì")
     end
+    if post.draft? && post.removed_from_social_at
+      signs << tag.span("Eliminato da Facebook", class: "pill pill-late",
+                        title: "Eliminato direttamente da Facebook il #{l(post.removed_from_social_at, format: :long)}: nell'app è tornato bozza")
+    end
+    safe_join([ main, *signs ], " ")
   end
 
   # Le piattaforme del post, per i messaggi di conferma: «sulla pagina Facebook», «dalle pagine Facebook e Instagram».

@@ -8,7 +8,7 @@
 <header class="dettaglio-testa">
   <div class="scheda-meta">
     <span class="scheda-data"><%= publish_time(@post) %></span>
-    <span class="scheda-autore">creato da <%= @post.user.full_name %></span>
+    <span class="scheda-autore"><%= post_author(@post) %></span>
     <% if @post.publish_at %><span class="scheda-quando"><%= days_label(@post.publish_at) %></span><% end %>
   </div>
   <h1><%= @post.title %></h1>
@@ -23,6 +23,14 @@
       <span class="nota-stato">nessuna pagina social collegata</span>
     <% end %>
   </div>
+
+  <% if @post.imported? %>
+    <p class="avviso avviso-info">Questo post è stato pubblicato direttamente su <%= @post.origin_label %> e l'app lo ha importato:
+      testo, data, foto e video si aggiornano da lì, e da lì si modifica o si elimina. Qui puoi cambiare il titolo e le note.</p>
+  <% elsif @post.draft? && @post.removed_from_social_at %>
+    <p class="avviso avviso-ritardo">Il <%= l(@post.removed_from_social_at, format: :long) %> questo post risultava eliminato
+      direttamente da Facebook: nell'app è tornato bozza, con note, chat e statistiche. Puoi ripubblicarlo o eliminarlo.</p>
+  <% end %>
 
   <%= render "statistiche", post: @post, points: @stats_points %>
   <% if PostStats.shown?(@post) %>

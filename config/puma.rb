@@ -25,7 +25,8 @@
 # Any libraries that use a connection pool or another resource pool should
 # be configured to provide at least as many connections as the number of
 # threads. This includes Active Record's `pool` parameter in `database.yml`.
-threads_count = ENV.fetch("RAILS_MAX_THREADS", 3)
+# TinyTales: 10, perché le pagine (con le loro immagini) non facciano la fila mentre Claude lavora.
+threads_count = ENV.fetch("RAILS_MAX_THREADS", 10)
 threads threads_count, threads_count
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.

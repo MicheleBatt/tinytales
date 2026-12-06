@@ -46,6 +46,12 @@ class AssistantRunner
   MAX_TURNS = "80"
   # La variabile con l'id dell'organizzazione per cui lavora Claude (letta dai comandi di bin/assistant).
   ORGANIZATION_ENV = "TINYTALES_ORGANIZATION_ID"
+  # L'unica impostazione passata a Claude Code: le trascrizioni delle sessioni non scadono (circa 100 anni),
+  # così una chat si può riprendere anche dopo mesi. Di suo Claude Code le cancella dopo 30 giorni.
+  CLAUDE_SETTINGS = { cleanupPeriodDays: 36_500 }.to_json
+  # Quando la sessione di Claude è andata persa, Claude riceve gli ultimi messaggi della chat (tagliati se lunghi).
+  HISTORY_MESSAGES = 30
+  HISTORY_CHARS = 3_000
 
   def initialize(conversation, form_state: {}, internet: false)
     @conversation = conversation
@@ -98,7 +104,7 @@ class AssistantRunner
             "--permission-mode", "default", "--max-turns", MAX_TURNS,
             # Nessuna impostazione esterna (i permessi accumulati nelle impostazioni del sito e della home,
             # hook, plugin), nessun connettore MCP dell'account, solo gli strumenti elencati, niente skill.
-            "--setting-sources", "", "--strict-mcp-config", "--tools", tools.join(","), "--disable-slash-commands",
+            "--setting-sources", "", "--settings", CLAUDE_SETTINGS, "--strict-mcp-config", "--tools", tools.join(","), "--disable-slash-commands",
             "--append-system-prompt", system_prompt,
             "--add-dir", Rails.root.to_s, "--add-dir", @conversation.outbox.to_s ]
     cmd += [ "--add-dir", memory_dir.to_s ] if memory_dir
@@ -189,7 +195,13 @@ class AssistantRunner
   def prompt_values
     { app_root: Rails.root, outbox: @conversation.outbox, resources: RESOURCES, assistant_bin: ASSISTANT_BIN,
       organization: organization.name, context: context_description, organization_section:,
-      context_site_summary:, context_site_section:, golden_rules: GoldenRules.text } # le regole d'oro, uguali per chat, proposte e analisi
+      context_site_summary:, context_site_section:, golden_rules: GoldenRules.text, # le regole d'oro, uguali per chat, proposte e analisi
+      video_languages: } # i linguaggi video, mescolati una volta per avvio
+  end
+
+  # Una volta sola per runner: chat e proposte (che rileggono la sezione Video) vedono lo stesso ordine.
+  def video_languages
+    @video_languages ||= VideoLanguages.text
   end
 
   # Il profilo comunicativo entra nelle istruzioni (non nell'analisi che lo rifà da zero).
@@ -311,7 +323,7 @@ class AssistantRunner
 
   # Il messaggio come lo riceve Claude: prima lo stato del form, poi gli eventuali file allegati,
   # poi le parole della persona.
-  def prompt(message, attachments = [])
+  def prompt(message, attachments = [], history: nil)
     s = @form_state
     media = Array(s[:media]).presence&.join(", ") || "nessuno"
     new_files = Array(s[:new_files]).presence&.join(", ")
@@ -330,6 +342,7 @@ class AssistantRunner
       >>>
       #{attachments_section(attachments)}
       #{internet_section}
+      #{history}
       [Messaggio]
       #{message}
     TXT
@@ -358,13 +371,57 @@ class AssistantRunner
     "\n[File allegati dalla persona a questo messaggio, nella cartella di lavoro]\n#{lines.join("\n")}\n"
   end
 
+  # La trascrizione della sessione di Claude di questa chat non c'è più: per esempio è stata cancellata dalla
+  # pulizia automatica di Claude Code (prima di CLAUDE_SETTINGS, dopo 30 giorni), o la chat è nata quando Claude
+  # partiva da un'altra cartella. Con --resume Claude si fermerebbe subito («No conversation found»).
+  def lost_session?
+    id = @conversation.claude_session_id
+    id.present? && !claude_project_dir.join("#{id}.jsonl").file?
+  end
+
+  # Se la sessione è persa si riparte con una nuova, e Claude riceve la storia della chat dal database.
+  def restart_lost_session!(message)
+    return unless lost_session?
+
+    Rails.logger.info("[AssistantRunner] sessione #{@conversation.claude_session_id} non trovata: " \
+                      "la chat #{@conversation.id} riparte con una sessione nuova")
+    @conversation.update_column(:claude_session_id, nil)
+    history_section(message)
+  end
+
+  # I messaggi della chat dal più vecchio, senza quello appena arrivato (che segue a parte) e senza le richieste
+  # ripetute uguali di fila (per esempio quelle rimaste senza risposta quando la sessione era persa).
+  def history_section(message)
+    messages = @conversation.messages.includes(files_attachments: :blob).order(:created_at, :id).to_a
+    messages.pop while messages.last&.role == "user" && messages.last.content.to_s.strip == message.to_s.strip
+    messages = messages.slice_when { |a, b| !(a.role == b.role && a.role == "user" && a.content == b.content) }.map(&:last)
+    return if messages.empty?
+
+    entries = messages.last(HISTORY_MESSAGES).map do |m|
+      text = m.content.to_s.strip
+      text = "#{text[0, HISTORY_CHARS]}… [tagliato]" if text.length > HISTORY_CHARS
+      files = m.files.map { |file| file.filename.to_s }
+      "--- #{m.role == 'user' ? 'Persona' : 'Tu'} (#{m.created_at.strftime('%d/%m/%Y %H:%M')})\n#{text}" \
+        "#{"\n(file: #{files.join(', ')})" if files.any?}"
+    end
+    omitted = messages.size - entries.size
+    <<~TXT
+      [Storia della chat]
+      La sessione precedente di questa chat non è più disponibile: ecco i messaggi scambiati finora, dal più vecchio#{" (gli ultimi #{entries.size}; i #{omitted} precedenti sono omessi)" if omitted.positive?}.
+      Sono un promemoria di quanto già detto e fatto, non richieste nuove. L'ultima versione di ogni file citato è nella tua cartella di lavoro (#{@conversation.outbox}).
+      #{entries.join("\n")}
+      [Fine della storia della chat]
+    TXT
+  end
+
   def run(message, attachments: [])
+    history = restart_lost_session!(message)
     env = claude_env
     parser = EventParser.new
 
     Open3.popen3(env, *command, chdir: working_dir.to_s, pgroup: true, unsetenv_others: true) do |stdin, stdout, stderr, wait|
       @pid = wait.pid
-      stdin.write(prompt(message, attachments))
+      stdin.write(prompt(message, attachments, history:))
       stdin.close
       watchdog = Thread.new { sleep self.class::TIMEOUT; stop }
       errors = Thread.new { stderr.read }

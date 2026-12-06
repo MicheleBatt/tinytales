@@ -107,12 +107,13 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     save_readings
     get organization_posts_path(organizations(:creola), q: { status_eq: "draft" })
     assert_select ".riga-metriche .metrica", count: 0
-    assert_select "[data-controller=stats-refresh]", count: 0
+    assert_select "[data-controller=stats-refresh][data-stats-refresh-url-value*='statistiche']", count: 0
   end
 
-  test "il calendario non chiede le statistiche dell'elenco" do
+  test "il calendario non chiede le statistiche dell'elenco (solo la sincronizzazione dei post dai social)" do
     get organization_posts_path(organizations(:creola), vista: "calendario")
-    assert_select "[data-controller=stats-refresh]", count: 0
+    assert_select "[data-controller=stats-refresh][data-stats-refresh-url-value*='statistiche']", count: 0
+    assert_select "[data-controller=stats-refresh][data-stats-refresh-url-value='#{sincronizza_organization_posts_path(organizations(:creola))}']"
   end
 
   test "l'aggiornamento dell'elenco legge da Facebook e sostituisce i numeri delle righe" do

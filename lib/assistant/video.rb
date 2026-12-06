@@ -290,29 +290,43 @@ module Assistant
         .then { |last| { label: last, duration: d, transition: transition(scene, i, label) } }
     end
 
-    # La tela su cui si muove la «telecamera»: più grande del video nella direzione del movimento.
-    # Per gli zoom si lavora al doppio della risoluzione, così l'ingrandimento è fluido e non trema.
+    # La tela su cui si muove la «telecamera»: più grande del video nella direzione dello scorrimento.
+    # Per i movimenti forti si parte dal doppio della risoluzione, così la foto ingrandita resta nitida.
     def canvas(movement, zoom)
+      k = zoom > 0.15 ? 2 : 1
       case movement
-      when "zoom-avanti", "zoom-indietro" then [ even(width * 2), even(height * 2) ]
-      when "scorri-sinistra", "scorri-destra" then [ even(width * (1 + zoom)), height ]
-      when "scorri-su", "scorri-giu" then [ width, even(height * (1 + zoom)) ]
+      when "zoom-avanti", "zoom-indietro" then [ even(width * k), even(height * k) ]
+      when "scorri-sinistra", "scorri-destra" then [ even(width * (1 + zoom) * k), even(height * k) ]
+      when "scorri-su", "scorri-giu" then [ even(width * k), even(height * (1 + zoom) * k) ]
       else [ width, height ]
       end
     end
 
-    def motion(movement, zoom, d, cw, ch)
-      p = "(t/#{num(d)})"
+    # Zoom e scorrimenti scelgono a ogni fotogramma il riquadro della foto da mostrare, calcolato a frazioni di pixel
+    # e interpolato (filtro perspective): un movimento lento avanza di pochissimo a ogni fotogramma, senza gli scatti
+    # dei ritagli e dei ridimensionamenti a pixel interi (fotogrammi fermi alternati a salti).
+    def motion(movement, zoom, d, _cw, _ch)
+      progress = "min(in/#{num(FPS * d)},1)"
       case movement
       when "zoom-avanti", "zoom-indietro"
-        s = movement == "zoom-avanti" ? "(1+#{num(zoom)}*#{p})" : "(1+#{num(zoom)}*(1-#{p}))"
-        [ "scale=w='2*trunc(#{cw}*#{s}/2)':h='2*trunc(#{ch}*#{s}/2)':eval=frame", "crop=#{cw}:#{ch}", "scale=#{width}:#{height}" ]
-      when "scorri-destra" then [ "crop=#{width}:#{height}:x='(in_w-out_w)*#{p}':y=0" ]
-      when "scorri-sinistra" then [ "crop=#{width}:#{height}:x='(in_w-out_w)*(1-#{p})':y=0" ]
-      when "scorri-giu" then [ "crop=#{width}:#{height}:x=0:y='(in_h-out_h)*#{p}'" ]
-      when "scorri-su" then [ "crop=#{width}:#{height}:x=0:y='(in_h-out_h)*(1-#{p})'" ]
+        s = movement == "zoom-avanti" ? "(1+#{num(zoom)}*#{progress})" : "(1+#{num(zoom)}*(1-#{progress}))"
+        m = "((1-1/#{s})/2)"
+        window("W*#{m}", "H*#{m}", "W*(1-2*#{m})", "H*(1-2*#{m})")
+      when "scorri-destra", "scorri-sinistra", "scorri-giu", "scorri-su"
+        position = movement.end_with?("destra", "giu") ? progress : "(1-#{progress})"
+        if %w[scorri-sinistra scorri-destra].include?(movement)
+          window("W*(1-1/#{num(1 + zoom)})*#{position}", "0", "W/#{num(1 + zoom)}", "H")
+        else
+          window("0", "H*(1-1/#{num(1 + zoom)})*#{position}", "W", "H/#{num(1 + zoom)}")
+        end
       else []
       end
+    end
+
+    # Il riquadro (x, y, larghezza, altezza: espressioni in W e H, la misura della tela) portato a tutto video.
+    def window(x, y, w, h)
+      corners = { x0: x, y0: y, x1: "#{x}+#{w}", y1: y, x2: x, y2: "#{y}+#{h}", x3: "#{x}+#{w}", y3: "#{y}+#{h}" }
+      [ "perspective=#{corners.map { |k, v| "#{k}='#{v}'" }.join(':')}:interpolation=cubic:eval=frame", "scale=#{width}:#{height}" ]
     end
 
     # Un'immagine (di solito un PNG trasparente grande quanto il video, con una scritta o un disegno)

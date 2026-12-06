@@ -2,7 +2,10 @@
        data-assistant-url-value="<%= organization_assistant_messages_path(@organization) %>"
        data-assistant-token-value="<%= @assistant_token %>"
        data-assistant-post-id-value="<%= post.id %>"
-       data-assistant-file-url-value="<%= organization_assistant_file_path(@organization, token: @assistant_token, name: "__NOME__") %>">
+       data-assistant-file-url-value="<%= organization_assistant_file_path(@organization, token: @assistant_token, name: "__NOME__") %>"
+       data-assistant-events-url-value="<%= organization_assistant_events_path(@organization, @assistant_token) %>"
+       data-assistant-stop-url-value="<%= organization_stop_assistant_path(@organization, @assistant_token) %>"
+       data-assistant-running-value="<%= ClaudeTask.live?(AssistantMessagesController.task_key(@assistant_token)) %>">
   <button type="button" class="assistente-apri" data-assistant-target="opener" data-action="assistant#open" hidden>
     ✦ Claude
   </button>

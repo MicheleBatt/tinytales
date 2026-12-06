@@ -619,6 +619,9 @@ h1, h2, h3 { font-family: var(--titoli); font-weight: 600; line-height: 1.25; te
 .avviso-ritardo ul { margin: 4px 0 0; padding-left: 18px; }
 .avviso-ok { background: var(--verde-chiaro); border-color: #C5E5D2; color: var(--verde); }
 .avviso-info { background: var(--giallo-chiaro); border-color: #F0DDB4; color: #8A5A14; }
+/* Claude lavora in background (ClaudeTask): la barra in testa a ogni pagina, finché non ha finito. */
+.avviso-claude { background: var(--blu-chiaro); border-color: #C9D9F2; color: var(--blu-scuro); display: flex; align-items: center; gap: 8px; }
+.avviso-claude a { margin-left: auto; font-weight: 600; }
 
 /* ---------- azioni sul post ---------- */
 
@@ -1080,10 +1083,10 @@ span.scaricabile { display: block; }
 .testo-markdown code { font-family: var(--mono); font-size: 12.5px; background: var(--superficie-2); padding: 0 4px; border-radius: 3px; }
 
 /* Le regole d'oro nella scheda dell'organizzazione: sette schede numerate, poi il testo intero a richiesta. */
-.regole-doro { margin-top: 14px; }
+.regole-doro, .come-crea { margin-top: 14px; }
 .regole-doro-fisse { font-size: 12px; color: var(--tenue); background: var(--superficie-2); border: 1px solid var(--linea);
                      border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
-.regole-doro .regole-doro-elenco { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; gap: 8px;
+.regole-doro .regole-doro-elenco, .come-crea .regole-doro-elenco { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; gap: 8px;
                                    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 .regola-doro { display: flex; gap: 10px; align-items: flex-start; background: var(--superficie-2); border: 1px solid var(--linea);
                border-radius: var(--raggio); padding: 10px 12px; }
@@ -1091,7 +1094,26 @@ span.scaricabile { display: block; }
                       font-size: 12.5px; font-weight: 700; display: grid; place-items: center; }
 .regola-doro h3 { font-size: 13.5px; font-weight: 600; margin: 2px 0 3px; }
 .regola-doro p { font-size: 12.5px; line-height: 1.45; color: var(--tenue); margin: 0; }
-.regole-doro .testo-markdown h4 { font-size: 15px; margin: 18px 0 6px; }
+.regole-doro .testo-markdown h4, .come-crea .testo-markdown h4 { font-size: 15px; margin: 18px 0 6px; }
+
+/* Come Claude crea immagini e video: stesse schede delle regole d'oro, in tre gruppi, poi le istruzioni intere. */
+.come-crea-titoletto { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--tenue);
+                       margin: 16px 0 6px; }
+.come-crea .regola-doro-numero { background: var(--blu-chiaro); color: var(--blu); }
+.come-crea .linguaggi-video { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.come-crea .linguaggio-video { flex-direction: column; }
+.come-crea .esempio-video { position: relative; display: block; width: 100%; margin-top: auto; padding: 0; border: 0;
+                            background: #1D2230; border-radius: 4px; overflow: hidden; cursor: pointer; }
+.come-crea .esempio-video video { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: contain; }
+.come-crea .esempio-video-etichetta { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 999px;
+                                      background: rgba(29, 34, 48, .78); color: #fff; font-size: 11.5px; font-weight: 600;
+                                      transition: opacity .2s; }
+.come-crea .esempio-video.in-riproduzione .esempio-video-etichetta { opacity: 0; }
+.come-crea .esempio-video:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
+.come-crea .testo-markdown h5 { font-size: 13.5px; margin: 14px 0 4px; }
+.come-crea .testo-markdown h6 { font-size: 13px; margin: 12px 0 4px; color: var(--tenue); }
+.testo-markdown pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--superficie-2); border: 1px solid var(--linea);
+                      border-radius: 4px; padding: 8px; font-family: var(--mono); font-size: 12px; margin: 0 0 10px; }
 
 /* Accesso e utente */
 .accesso { max-width: 420px; margin: 48px auto 0; }

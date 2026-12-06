@@ -7,7 +7,8 @@
   </p>
 <% end %>
 
-<div data-controller="post-suggestions" data-post-suggestions-url-value="<%= organization_post_suggestions_path(@organization) %>">
+<div data-controller="post-suggestions" data-post-suggestions-url-value="<%= organization_post_suggestions_path(@organization) %>"
+     data-post-suggestions-resume-value="<%= @suggestions_resume %>">
 <div class="titolo-con-azione pagina-testa">
   <div>
     <h1 class="pagina-titolo">Post</h1>
@@ -73,6 +74,16 @@
     <%= f.select :social_pages_id_eq, @social_pages.map { |p| [ "#{p.platform_label} · #{p.name}", p.id ] }, include_blank: "Tutte" %>
   </div>
   <div class="filtro">
+    <%= label_tag "q_origin_kind", "Origine" %>
+    <%= select_tag "q[origin_kind]", options_for_select([ [ "Creati nell'app", "app" ], [ "Pubblicati sui social", "social" ] ],
+                                                         params.dig(:q, :origin_kind)), include_blank: "Tutte", id: "q_origin_kind" %>
+  </div>
+  <div class="filtro">
+    <%= label_tag "q_with_media", "Immagini e video" %>
+    <%= select_tag "q[with_media]", options_for_select(PostsController::MEDIA_FILTER_LABELS.map { |value, label| [ label.upcase_first, value ] },
+                                                       params.dig(:q, :with_media)), include_blank: "Tutti", id: "q_with_media" %>
+  </div>
+  <div class="filtro">
     <%= f.label :publish_at_gteq, "Dal" %>
     <%= f.date_field :publish_at_gteq %>
   </div>
@@ -111,6 +122,11 @@
     <%= render "view_switch" %>
   </div>
 
+  <%# Dopo il caricamento il browser chiede di portare nell'app i post pubblicati direttamente sulle pagine social
+      (SocialImport): se qualcosa cambia, la pagina si ricarica e lo dice. In tutte le viste, anche il calendario. %>
+  <% if @organization.social_pages.any? { |page| page.connected? && SocialImport::READERS.key?(page.platform) } %>
+    <span hidden data-controller="stats-refresh" data-stats-refresh-url-value="<%= sincronizza_organization_posts_path(@organization) %>"></span>
+  <% end %>
   <% if @view == "calendario" %>
     <%= render "calendario" %>
   <% elsif @posts.any? %>

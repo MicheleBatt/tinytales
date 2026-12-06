@@ -22,6 +22,8 @@ Rails.application.routes.draw do
       get :report, path: "report", on: :collection
       # Visualizzazioni e persone raggiunte aggiornate dai social, chieste dal browser dopo il caricamento (Turbo Stream).
       get :stats, path: "statistiche", on: :collection, as: :statistiche
+      # I post pubblicati direttamente sulle pagine social, portati nell'app (SocialImport), chiesti dal browser dopo il caricamento.
+      get :import_social, path: "sincronizza", on: :collection, as: :sincronizza
       member do
         patch :publish
         patch :schedule
@@ -39,6 +41,8 @@ Rails.application.routes.draw do
 
     # La chat con l'assistente nelle pagine di creazione e modifica dei post.
     post "assistente/messaggi", to: "assistant_messages#create", as: :assistant_messages
+    get "assistente/:token/eventi", to: "assistant_messages#events", as: :assistant_events
+    post "assistente/:token/ferma", to: "assistant_messages#stop", as: :stop_assistant
     get "assistente/file/:token/:name", to: "assistant_files#show", as: :assistant_file,
         constraints: { name: /[^\/]+/ }, format: false
 
@@ -54,9 +58,13 @@ Rails.application.routes.draw do
 
     # «✦ Analizza il contesto con Claude» dalla scheda: il profilo comunicativo dell'organizzazione.
     post "analisi", to: "organization_analyses#create", as: :analysis
+    get "analisi/eventi", to: "organization_analyses#events", as: :analysis_events
+    post "analisi/ferma", to: "organization_analyses#stop", as: :stop_analysis
 
     # «Proponi post con Claude» dall'elenco: proposte in background, da approvare o annullare.
     post "proposte", to: "post_suggestions#create", as: :post_suggestions
+    get "proposte/:token/eventi", to: "post_suggestions#events", as: :post_suggestion_events
+    post "proposte/:token/ferma", to: "post_suggestions#stop", as: :stop_post_suggestions
     post "proposte/:token/approva", to: "post_suggestions#approve", as: :approve_post_suggestions
     delete "proposte/:token", to: "post_suggestions#destroy", as: :post_suggestion
     get "proposte/:token/file/:name", to: "post_suggestions#file", as: :post_suggestion_file,

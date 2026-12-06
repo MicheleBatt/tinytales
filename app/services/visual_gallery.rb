@@ -12,6 +12,8 @@ class VisualGallery
   SHEET = "_galleria.jpg"
   # La riga delle note che descrive l'idea visiva del post (la scrive Claude quando propone il file).
   IDEA = /^\s*Idea grafica:\s*(.+?)\s*$/i
+  # La riga con il linguaggio scelto per un video (vedi lib/assistant/linguaggi_video.md).
+  LANGUAGE = /^\s*Linguaggio video:\s*(.+?)\s*$/i
   IMAGE_FORMATS = { "image/jpeg" => "jpg", "image/png" => "png", "image/webp" => "webp", "image/gif" => "gif",
                     "image/heic" => "heic", "image/heif" => "heic" }.freeze
 
@@ -39,7 +41,9 @@ class VisualGallery
             "-background", "white", "jpg:#{target}" ])
       "Galleria salvata in #{target} (guardala con Read): i #{posts.size} post con le immagini o i video più recenti, " \
         "dal più nuovo.\n#{legend(posts)}\n" \
-        "Scegli un'idea visiva diversa da tutte queste: composizione, metafora, tecnica, posizione del logo."
+        "Per una grafica scegli un'idea visiva diversa da tutte queste: composizione, metafora, tecnica, posizione del logo. " \
+          "Per un video la galleria serve a sapere che cosa è già stato fatto: scegli il linguaggio più adatto al post, " \
+          "anche se è lo stesso di un video recente."
     end
   end
 
@@ -57,8 +61,9 @@ class VisualGallery
       file = post.ordered_media.first
       date = post.publish_at ? I18n.l(post.publish_at.to_date, format: "%-d %b %Y") : "senza data"
       idea = post.notes.to_s[IDEA, 1]
+      language = post.notes.to_s[LANGUAGE, 1]
       "#{i + 1}. post #{post.id} · #{date} · #{post.title} · #{file.video? ? 'video (4 fotogrammi)' : 'immagine'} «#{file.filename}»" \
-        "#{" · idea: #{idea}" if idea}"
+        "#{" · linguaggio: #{language}" if language}#{" · idea: #{idea}" if idea}"
     end.join("\n")
   end
 

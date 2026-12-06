@@ -1,12 +1,14 @@
 # «Proponi post con Claude» dall'elenco dei post di un'organizzazione (indirizzi sotto /organizzazioni/:id).
-#   POST   /proposte          avvia Claude in background e trasmette, una riga JSON per evento:
-#                             { type: "activity" | "status", text: }, { type: "proposal", proposal: },
-#                             { type: "rejected", text: }, { type: "done", summary:, error: }
-#   POST   /proposte/:token/approva   crea come bozze le proposte tenute
-#   DELETE /proposte/:token            annulla tutto: cancella proposte e file
+#   POST   /proposte                   avvia Claude in background (ClaudeTask) e risponde subito
+#   GET    /proposte/:token/eventi?da= gli eventi dal numero da in poi:
+#                                      { type: "activity" | "status", text: }, { type: "proposal", proposal: },
+#                                      { type: "rejected", text: }, { type: "done", summary:, error: }
+#   POST   /proposte/:token/ferma      ferma Claude (restano le proposte arrivate)
+#   POST   /proposte/:token/approva    crea come bozze le proposte tenute
+#   DELETE /proposte/:token            annulla tutto: ferma Claude, cancella proposte e file
 #   GET    /proposte/:token/file/:name un file di una proposta, per l'anteprima
+# Claude lavora anche se la pagina si chiude: riaprendo l'elenco la finestra riprende da dove era arrivata.
 class PostSuggestionsController < ApplicationController
-  include ActionController::Live
   include OrganizationScoped
 
   # Nei test si sostituisce con un finto, per non lanciare Claude Code.
@@ -14,13 +16,38 @@ class PostSuggestionsController < ApplicationController
 
   before_action :set_batch, except: :create
 
+  def self.task_key(token) = "proposte-#{token}"
+
   def create
     batch = PostSuggestionBatch.find(params[:token], @organization)
-    if batch
-      stream_proposals(batch)
-    else
-      render json: { error: "Sessione non valida." }, status: :unprocessable_content
+    return render(json: { error: "Sessione non valida." }, status: :unprocessable_content) unless batch
+
+    task = ClaudeTask.start(self.class.task_key(batch.token), kind: "proposte", organization_id: @organization.id,
+                            label: "Claude sta proponendo post per #{@organization.name}",
+                            url: organization_posts_path(@organization)) do |job|
+      work(job, batch, runner_class.new(batch))
     end
+    if task
+      render json: { started: true, events: organization_post_suggestion_events_path(@organization, batch.token) }
+    else
+      render json: { error: "Claude sta già lavorando a queste proposte." }, status: :conflict
+    end
+  end
+
+  def events
+    task = ClaudeTask.find(self.class.task_key(@batch.token))
+    return render(json: { events: [], next: 0, finished: true }) unless task
+
+    result = task.events(params[:da])
+    result[:events] = result[:events].map do |event|
+      event["type"] == "proposal" ? event.merge("proposal" => preview(@batch, event["proposal"])) : event
+    end
+    render json: result
+  end
+
+  def stop
+    ClaudeTask.stop(self.class.task_key(@batch.token))
+    head :no_content
   end
 
   def approve
@@ -37,6 +64,7 @@ class PostSuggestionsController < ApplicationController
   end
 
   def destroy
+    ClaudeTask.stop(self.class.task_key(@batch.token))
     @batch.discard!
     head :no_content
   end
@@ -48,49 +76,48 @@ class PostSuggestionsController < ApplicationController
 
   private
 
-  def stream_proposals(batch)
-    response.headers["Content-Type"] = "application/x-ndjson"
-    response.headers["Cache-Control"] = "no-cache"
-    response.headers["Last-Modified"] = Time.now.httpdate # evita che Rack::ETag trattenga lo stream
-
+  # Il lavoro di Claude, nel thread di ClaudeTask: gli eventi vanno nel registro, le proposte salvate come file
+  # si importano a ogni evento (e un'ultima volta alla fine).
+  def work(job, batch, runner)
+    job.runner = runner
+    started = Time.current
     extractor = ProposalExtractor.new
     last_line = nil
-    runner = runner_class.new(batch)
     runner.run(nil) do |event|
       case event[:type]
       when "delta"
-        result = extractor.push(event[:text])
-        result[:lines].each { |line| last_line = line; send_event(type: "status", text: line.truncate(160)) }
+        extractor.push(event[:text])[:lines].each { |line| last_line = line; job.emit(type: "status", text: line.truncate(160)) }
       when "done"
-        import_proposals(batch) # ultimo controllo della cartella, per non perdere niente
+        ClaudeTask.app { import_proposals(job, batch) } # ultimo controllo della cartella, per non perdere niente
         extractor.finish.each { |line| last_line = line }
-        send_event(type: "done", summary: last_line, error: event[:error])
+        error = event[:error] || ("interrotto: restano le proposte arrivate finora" if job.stopped?)
+        # Le novità del contesto che Claude ha guardato in questo giro diventano il riferimento per il prossimo
+        # (solo se il giro è andato a buon fine: altrimenti si ripresentano).
+        ClaudeTask.app { ContextChanges.new(batch.organization).mark_seen!(started) } unless error
+        job.emit(type: "done", summary: last_line, error:)
       else
-        send_event(event)
+        job.emit(event)
       end
-      import_proposals(batch) unless event[:type] == "done"
+      ClaudeTask.app { import_proposals(job, batch) } unless event[:type] == "done"
     end
-  rescue ActionController::Live::ClientDisconnected, IOError
-    runner&.stop
-  rescue StandardError => error
-    runner&.stop
-    Rails.logger.error("Proposte di Claude: #{error.class}: #{error.message}")
-    send_event(type: "done", summary: nil, error: "errore interno dell'app (#{error.class})")
-  ensure
-    response.stream.close
   end
 
+  # Solo una sessione che c'è ancora: dopo l'approvazione o l'annullamento, niente la ricrea.
   def set_batch
-    @batch = PostSuggestionBatch.find(params[:token], @organization) or head(:not_found)
+    token = params[:token].to_s
+    @batch = PostSuggestionBatch.new(token, @organization) if token.match?(PostSuggestionBatch::TOKEN_FORMAT)
+    head(:not_found) unless @batch&.exists?
   end
 
-  # Le proposte che Claude ha salvato come file dall'ultimo controllo.
-  def import_proposals(batch)
+  # Le proposte che Claude ha salvato come file dall'ultimo controllo (l'anteprima si prepara quando si leggono).
+  def import_proposals(job, batch)
+    return unless batch.exists? # annullate mentre Claude lavorava
+
     batch.import_pending.each do |result|
       if result.is_a?(Hash)
-        send_event(type: "proposal", proposal: preview(batch, result))
+        job.emit(type: "proposal", proposal: result)
       else
-        send_event(type: "rejected", text: "Proposta scartata: #{result}.")
+        job.emit(type: "rejected", text: "Proposta scartata: #{result}.")
       end
     end
   end
@@ -106,9 +133,5 @@ class PostSuggestionsController < ApplicationController
           "video" => name.match?(/\.(mp4|mov|m4v|webm)\z/i) }
       end
     )
-  end
-
-  def send_event(event)
-    response.stream.write("#{event.to_json}\n")
   end
 end

@@ -48,8 +48,14 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
     @batch.discard!
   end
 
+  # L'avvio risponde con l'indirizzo degli eventi; gli eventi si leggono da lì (nei test il lavoro è già finito).
   def events
-    response.body.lines.map { |line| JSON.parse(line) }
+    body = response.parsed_body
+    if body["events"].is_a?(String)
+      get body["events"], params: { da: 0 }
+      body = response.parsed_body
+    end
+    body["events"]
   end
 
   test "l'elenco ha il bottone e la finestra con la spiegazione" do
@@ -65,7 +71,8 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
       end
     end
     assert_response :success
-    assert_equal "application/x-ndjson", response.media_type
+    assert_equal({ "started" => true, "events" => organization_post_suggestion_events_path(organizations(:creola), @token) },
+                 response.parsed_body, "Claude lavora in background: la richiesta risponde subito")
 
     assert_includes events, { "type" => "activity", "text" => "Leggo orari_calendario.html" }
     assert_includes events, { "type" => "status", "text" => "Guardo il calendario." }
@@ -81,8 +88,43 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
     assert_empty @batch.outbox.glob("proposta-*.json"), "i file letti vengono rinominati"
     assert_equal 2, @batch.proposals.size
 
+    total = events.size
     get proposals.first["files"].first["url"]
     assert_response :success
+
+    get organization_post_suggestion_events_path(organizations(:creola), @token), params: { da: 3 }
+    assert_equal total - 3, response.parsed_body["events"].size, "si riprende dal numero indicato"
+    assert response.parsed_body["finished"]
+  end
+
+  test "lasciando la pagina le proposte restano: riaprendo l'elenco, la finestra le ritrova" do
+    travel_to(Time.zone.local(2026, 10, 27, 10)) { post organization_post_suggestions_path(organizations(:creola)), params: { token: @token } }
+    get organization_posts_path(organizations(:creola))
+    assert_select "[data-controller=post-suggestions][data-post-suggestions-resume-value='#{@token}']"
+
+    get organization_posts_path(organizations(:san_michele))
+    assert_select "[data-controller=post-suggestions][data-post-suggestions-resume-value='']", 1, "solo nell'organizzazione giusta"
+
+    delete organization_post_suggestion_path(organizations(:creola), @token)
+    get organization_posts_path(organizations(:creola))
+    assert_select "[data-controller=post-suggestions][data-post-suggestions-resume-value='']"
+    get organization_post_suggestion_events_path(organizations(:creola), @token)
+    assert_response :not_found
+    assert_not PostSuggestionBatch::ROOT.join(@token).exist?, "una lettura dopo l'annullamento non ricrea la cartella"
+  end
+
+  test "un giro già in corso non si avvia due volte, e si può fermare" do
+    batch_key = PostSuggestionsController.task_key(@token)
+    ClaudeTask.inline = false
+    blocker = Queue.new
+    ClaudeTask.start(batch_key, organization_id: organizations(:creola).id) { blocker.pop }
+    post organization_post_suggestions_path(organizations(:creola)), params: { token: @token }
+    assert_response :conflict
+    assert ClaudeTask.live?(batch_key)
+  ensure
+    blocker&.push(:fine)
+    sleep 0.05 while ClaudeTask.live?(batch_key)
+    ClaudeTask.inline = true
   end
 
   test "approvando, le proposte tenute diventano bozze su Facebook, con i file; poi la cartella sparisce" do

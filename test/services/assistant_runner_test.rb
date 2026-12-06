@@ -279,6 +279,62 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_equal "abc-123", cmd[cmd.index("--resume") + 1]
   end
 
+  test "le trascrizioni delle sessioni non scadono, e non passano altre impostazioni" do
+    cmd = AssistantRunner.new(@conversation).command
+    assert_equal({ "cleanupPeriodDays" => 36_500 }, JSON.parse(cmd[cmd.index("--settings") + 1]))
+  end
+
+  # Una cartella dei progetti finta, per non toccare quella vera di Claude Code.
+  def runner_with_projects(dir)
+    AssistantRunner.new(@conversation).tap { |runner| runner.define_singleton_method(:claude_project_dir) { dir } }
+  end
+
+  test "con la trascrizione presente la sessione si riprende così com'è" do
+    Dir.mktmpdir do |dir|
+      @conversation.update!(claude_session_id: "abc-123")
+      File.write(File.join(dir, "abc-123.jsonl"), "{}")
+      runner = runner_with_projects(Pathname(dir))
+
+      assert_not runner.lost_session?
+      assert_nil runner.restart_lost_session!("Ciao")
+      assert_equal "abc-123", @conversation.reload.claude_session_id
+    end
+  end
+
+  test "con la trascrizione persa si riparte con una sessione nuova e la storia della chat" do
+    Dir.mktmpdir do |dir|
+      @conversation.update!(claude_session_id: "abc-123")
+      @conversation.messages.create!(role: "user", content: "Mi fai un'immagine?", created_at: 3.hours.ago)
+      @conversation.messages.create!(role: "assistant", content: "Ecco i fuochi d'artificio. " + "x" * 4_000,
+                                     created_at: 2.hours.ago)
+      2.times { |i| @conversation.messages.create!(role: "user", content: "E i palloncini?", created_at: (100 - i).minutes.ago) }
+      2.times { |i| @conversation.messages.create!(role: "user", content: "Ancora più bella?", created_at: (60 - i).minutes.ago) }
+      @conversation.messages.create!(role: "user", content: "Ancora più bella?")
+      runner = runner_with_projects(Pathname(dir))
+
+      assert runner.lost_session?
+      history = runner.restart_lost_session!("Ancora più bella?")
+      assert_nil @conversation.reload.claude_session_id
+      assert_not_includes runner.command, "--resume"
+
+      assert_includes history, "[Storia della chat]"
+      assert_includes history, "--- Persona"
+      assert_includes history, "Mi fai un'immagine?"
+      assert_includes history, "--- Tu"
+      assert_includes history, "… [tagliato]"
+      assert_equal 1, history.scan("E i palloncini?").size, "richieste uguali di fila una volta sola"
+      assert_not_includes history, "Ancora più bella?", "il messaggio nuovo e le sue copie senza risposta seguono a parte"
+
+      prompt = runner.prompt("Ancora più bella?", [], history:)
+      assert_operator prompt.index("[Storia della chat]"), :<, prompt.index("[Messaggio]")
+    end
+  end
+
+  test "una chat nuova non ha storia da raccontare" do
+    assert_not AssistantRunner.new(@conversation).lost_session?
+    assert_not_includes AssistantRunner.new(@conversation).prompt("Ciao"), "[Storia della chat]"
+  end
+
   test "le istruzioni contengono la cartella di lavoro e il protocollo delle proposte" do
     prompt = AssistantRunner.new(@conversation).system_prompt
     assert_includes prompt, @conversation.outbox.to_s
@@ -340,6 +396,48 @@ class AssistantRunnerTest < ActiveSupport::TestCase
 
     assert_match "tutti i #{AssistantRunner::MAX_TURNS} passi", events.first[:error]
     assert_match "«continua»", events.first[:error]
+  end
+
+  test "i linguaggi video entrano nella sezione Video, mescolati una volta per avvio, in chat e nelle proposte" do
+    runner = AssistantRunner.new(@conversation)
+    prompt = runner.system_prompt
+    assert_includes prompt, "### I linguaggi video\n\n#{VideoLanguages.intro}"
+    VideoLanguages.names.each { |name| assert_includes prompt, "### #{name}\n" }
+    assert_includes prompt, "«Linguaggio video: … — perché: …»"
+    assert_includes prompt, "**il linguaggio serve il messaggio, e fa provare\nl'emozione che avevi scelto?**"
+    assert_includes prompt, "Nessun linguaggio appartiene a un'emozione"
+    assert_includes prompt, "**Parti dal messaggio e dall'emozione, non da un modello.**"
+    assert_not_includes prompt, "Scegli una o due transizioni e usale per tutto il video"
+    assert_equal runner.video_languages, runner.video_languages, "lo stesso ordine per tutta la risposta"
+
+    proposals = SuggestionRunner.new(PostSuggestionBatch.new(SecureRandom.uuid, organizations(:creola))).system_prompt
+    assert_equal 1, proposals.scan("### I linguaggi video").size
+    VideoLanguages.names.each { |name| assert_includes proposals, "### #{name}\n" }
+  end
+
+  test "run va fino in fondo con tutti e tre i runner (chat, proposte, analisi), con un Claude finto" do
+    fake = file_fixture("claude_finto.sh").to_s
+    batch = PostSuggestionBatch.new(SecureRandom.uuid, organizations(:creola))
+    analysis = ContextAnalysis.new(organizations(:creola))
+    [ AssistantRunner.new(@conversation), SuggestionRunner.new(batch), ProfileRunner.new(analysis) ].each do |runner|
+      runner.define_singleton_method(:command) { [ fake ] }
+      events = []
+      runner.run(runner.instance_of?(AssistantRunner) ? "ciao" : nil) { |event| events << event }
+      assert_equal [ { type: "delta", text: "Fatto" }, { type: "done", error: nil } ], events, runner.class.name
+    end
+  ensure
+    batch&.discard!
+    analysis&.discard!
+  end
+
+  test "proposte e analisi accettano il prompt come lo chiama run, con la storia della chat" do
+    batch = PostSuggestionBatch.new(SecureRandom.uuid, organizations(:creola))
+    assert_match "[Richiesta]", SuggestionRunner.new(batch).prompt(nil, [], history: nil)
+    analysis = ContextAnalysis.new(organizations(:creola))
+    assert_match "[Richiesta]", ProfileRunner.new(analysis).prompt(nil, [], history: nil)
+  ensure
+    batch&.discard!
+    analysis&.discard!
   end
 
   test "i comandi frequenti vengono detti a parole" do

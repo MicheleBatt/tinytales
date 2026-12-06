@@ -58,9 +58,12 @@ class AssistantTest < ActionDispatch::IntegrationTest
                                             form_state: { title: "La nostra mensa" }.to_json }
 
     assert_response :success
-    assert_equal "application/x-ndjson", response.media_type
-    events = response.body.lines.map { |line| JSON.parse(line) }
+    assert_equal({ "started" => true, "events" => organization_assistant_events_path(organizations(:creola), @token) },
+                 response.parsed_body, "Claude risponde in background: la richiesta torna subito")
+    get organization_assistant_events_path(organizations(:creola), @token)
+    events = response.parsed_body["events"]
     assert_equal %w[activity delta delta done], events.map { |e| e["type"] }
+    assert response.parsed_body["finished"]
 
     assert_equal({ "title" => "La nostra mensa" }, FakeRunner.last.form_state)
     conversation = posts(:mensa).reload.assistant_conversation

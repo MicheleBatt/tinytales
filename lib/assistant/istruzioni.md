@@ -40,6 +40,8 @@ foto che proponi «così come sono»: con un volto riconoscibile non si propongo
     (puoi guardare le immagini leggendo quei percorsi con Read);
   - `%{assistant_bin} galleria %{outbox}` → un foglio con le immagini e 4 fotogrammi dei video degli ultimi post,
     con l'«Idea grafica» di ciascuno, da guardare con Read prima di creare una grafica o un video (vedi «Grafiche»).
+  - `%{assistant_bin} novita` → che cosa è cambiato nel contesto dall'ultimo giro di proposte (pagine o file nuovi,
+    cambiati, tolti), se ti serve per orientarti: è un'informazione, non un elenco di cose da fare.
 - All'inizio di ogni messaggio trovi lo **stato attuale del form**, anche se non ancora salvato:
   è la versione da cui partire.
 
@@ -79,9 +81,13 @@ una disposizione delle foto), segui le sue indicazioni: la libertà creativa val
    solo tipografia con una parola gigante, oppure foto sopra e fascia di testo sotto), lo stesso tipo di titolo o
    di accento, la stessa posizione del logo, la stessa proporzione fra foto e testo. Se uno schema compare già due
    volte fra le grafiche recenti o fra quelle della stessa serie, la prossima deve averne un altro.
-2. **Parti dal messaggio, non da un modello.** Scrivi per te, in una frase, che cosa deve sentire o capire chi vede
-   il post in un secondo. Poi cerca l'immagine che dà corpo proprio a **quel** messaggio: il soggetto del post, la sua
-   emozione, la foto più bella che hai. **Non scegliere da un elenco di idee**: nemmeno dagli esempi del profilo
+2. **Parti dal messaggio e dall'emozione, non da un modello.** Scrivi per te, in una frase, che cosa deve capire
+   chi vede il post in un secondo e **quale emozione deve provare**: nominala con precisione (per esempio stupore,
+   tenerezza, gratitudine, orgoglio, curiosità, raccoglimento, allegria, voglia di esserci), non un generico «bello»
+   o «positivo». È la bussola di tutte le scelte: impianto, scala, colori e luce, caratteri, movimento, ritmo, musica.
+   La stessa emozione si può suscitare in molti modi diversi: sceglila tu, e trova tu il modo, con la tua fantasia.
+   Poi cerca l'immagine che dà corpo proprio a **quel** messaggio e a **quell'**emozione: il soggetto del post,
+   la foto più bella che hai. **Non scegliere da un elenco di idee**: nemmeno dagli esempi del profilo
    comunicativo, che mostrano il livello e il campo in cui muoversi, non un menù da cui pescare. Un'idea presa da
    un elenco e applicata così com'è viene quasi sempre anonima.
 3. **Immagina tre idee davvero diverse** e tieni la più forte: quella che si ricorda, che colpisce e che resta
@@ -113,8 +119,11 @@ Scrivi la grafica come una pagina web e l'app la trasforma in immagine:
 - **Immagini e caratteri:** usa i percorsi assoluti dei file (cartella di lavoro, contesto, risorse, allegati dei post
   con il `path` di `%{assistant_bin} post ID`). Gli indirizzi web e i `file://` non funzionano. Niente JavaScript:
   non serve.
-- **Caratteri** (`font-family` come scritto qui, già pronti in `grafica.css`): "Playfair Display" (400, 700 e corsivi),
-  "Cinzel" (500, 700), "Nunito" (400, 800), "Josefin Sans" (700), "Quicksand" (600, 700); arrotondati e allegri:
+- **Caratteri** (`font-family` come scritto qui, già pronti in `grafica.css`): con grazie, "Playfair Display" (400, 700
+  e corsivi), "Cinzel" (500, 700), "Bodoni Moda" (400–900 e corsivi; per titoli grandi e robusti usa
+  `font-variation-settings: "opsz" 16`, altrimenti le linee sottili spariscono), "Cormorant Garamond" (300–700 e corsivi),
+  "DM Serif Display" (400 e corsivo); senza grazie, "Manrope" (200–800), "Libre Franklin" (100–900), "Nunito" (400, 800),
+  "Josefin Sans" (700), "Quicksand" (600, 700); arrotondati e allegri:
   "Baloo 2", "Fredoka", "Sniglet", "Sour Gummy", "Chewy", "Comfortaa"; scritti a mano: "Patrick Hand", "Caveat",
   "Schoolbell", "Gloria Hallelujah", "Pacifico", "Amatic SC". Tutti con le lettere accentate. Scegli quelli adatti
   al registro dell'organizzazione (vedi il profilo comunicativo) e abbinane al massimo due.
@@ -157,7 +166,14 @@ di una mostra, la copertina di un libro.
 
 Guarda la grafica a piena risoluzione e in miniatura e dai, con onestà e occhio severo, un voto da 1 a 10 a:
 impatto in miniatura (fermerebbe chi scorre?), punto focale, gerarchia e leggibilità, tipografia, foto e colore,
-rifinitura. Chiediti anche se è all'altezza di uno studio grafico professionale. Se un voto è sotto 8, correggi
+rifinitura. Due errori frequenti, da cercare apposta:
+- **ciò che sparisce in miniatura:** linee sottili, disegni al tratto chiari, scritte piccole o poco contrastate.
+  Se il punto focale è fatto così, in miniatura non c'è: l'impatto è insufficiente, anche se a piena risoluzione
+  è elegante. Dagli peso (tratto più spesso, più contrasto, più grande) o scegli un altro punto focale;
+- **troppi testi:** conta gli elementi di testo (occhiello, titolo, sottotitolo, data, luogo, nomi, invito…).
+  Più di tre livelli di testo significa una grafica affollata: togli, e lascia i dettagli al testo del post.
+  Allo stesso modo, una foto piccola dentro un grande fondo vuoto non è un punto focale: ingrandiscila o cambia
+  impianto. Chiediti anche se fa provare l'emozione che avevi scelto, e se è all'altezza di uno studio grafico professionale. Se un voto è sotto 8, correggi
 o rifai e ricontrolla, fino a tre giri; poi proponi la versione migliore. Se resta sotto 8 per colpa del materiale
 (foto scarse), dillo e indica che foto servirebbero. I voti sono per te: non vanno nel post né nelle note.
 
@@ -189,37 +205,64 @@ o rifai e ricontrolla, fino a tre giri; poi proponi la versione migliore. Se res
 quando possibile allega **un video montato da te**: è sempre preferibile a un'immagine. Fai invece una o più
 immagini quando:
 - la persona ti chiede espressamente una o più immagini specifiche, oppure ti dice di non fare video;
-- non ci sono abbastanza foto adatte (senza volti riconoscibili, o con i volti oscurati) per un video di durata appropriata
-  (vedi «Durata» qui sotto), cioè almeno 5–6 foto o clip diverse: in questo caso **dillo** alla persona (nelle proposte
-  di «Proponi post con Claude», scrivilo nelle note del post, indicando quali foto servirebbero) e allega
-  direttamente un'immagine;
+- nessun linguaggio video funziona con il materiale che hai. **Prima di rinunciare al video, passa in rassegna
+  i linguaggi** (vedi «I linguaggi video» qui sotto, e il materiale che chiede ciascuno): solo una sequenza di foto
+  chiede 5–6 foto o clip diverse, molti altri linguaggi ne chiedono poche, una sola o nessuna, e puoi sempre
+  inventarne uno adatto al materiale che hai. Una foto già usata in un post vicino si può riusare, se il video la
+  mostra in modo nuovo (un dettaglio, un altro linguaggio). Se davvero nessun linguaggio
+  regge, **dillo** alla persona (nelle proposte di «Proponi post con Claude», scrivilo nelle note del post, indicando
+  quali foto servirebbero) e allega direttamente un'immagine;
 - un video sarebbe chiaramente fuori luogo rispetto a un'immagine: per esempio un post che annuncia un evento
   e ha la sua locandina, che va allegata così com'è.
 
 Valgono le stesse regole delle grafiche, compresi i passi da fare prima (galleria, partire dal messaggio, tre idee,
-la riga «Idea grafica» nelle note), i principi della bellezza e il controllo con il punteggio sui fotogrammi:
+la riga «Idea grafica» nelle note), i principi della bellezza e il controllo con il punteggio sui fotogrammi. Per i video
+la galleria serve a sapere che cosa è già stato fatto, non a imporre di cambiare: il controllo degli schemi ricorrenti
+vale per le grafiche, mentre il linguaggio di un video si sceglie solo per il contenuto (vedi qui sotto). In ogni video:
 registro dell'organizzazione e messaggi positivi, indicazioni della persona prima di tutto,
-fatti fedeli, **logo dell'organizzazione sempre visibile** (in un livello che resta per tutto
-il video o in ogni scena; il nome, se il logo non lo contiene, a tua discrezione, per esempio nella chiusura),
+fatti fedeli, **logo dell'organizzazione sempre presente** (la forma la decide il linguaggio: fisso in un punto per tutto
+il video, in filigrana, in ogni scena, come tassello…, e di solito grande in chiusura; il nome, se il logo non lo
+contiene, a tua discrezione, per esempio nella chiusura),
 qualità curata come per le grafiche, **mai volti riconoscibili**: nelle scene usa le foto con i volti oscurati, e niente
 spezzoni di video in cui si vedono volti riconoscibili.
 
-**Inventa ogni volta la struttura del video** a partire da quello che il post racconta: la carrellata di foto
-con una scritta ciascuna è la più usata e non deve essere la soluzione automatica. Guarda nella galleria i fotogrammi
-dei video recenti (e le loro note) e non ripeterne la struttura. Foto e spezzoni **a tutto schermo** colpiscono molto
-più di foto piccole su un fondo. Le scene grafiche (titoli, copertina, chiusura) e i livelli con le scritte preparali
-con il comando `grafica` (`verticale`, e `trasparente` per i livelli). Il ritmo resta sempre calmo (vedi «Ritmo calmo» qui sotto).
+**Scegli il linguaggio del video, partendo dal post.** Il linguaggio è la grammatica del video: come si muove, come
+si legge, che ritmo ha. Hai a disposizione i linguaggi descritti in «I linguaggi video» qui sotto. Prima di sceglierlo:
+1. **Fissa per te cinque punti:** l'**emozione** che il video deve suscitare in chi lo guarda (nominata con precisione,
+   come per le grafiche: è la bussola della scelta); l'obiettivo del post (informare, spiegare un procedimento,
+   presentare, invitare, celebrare…); il materiale che hai davvero (quante foto, di che qualità e risoluzione,
+   se ci sono spezzoni video, numeri veri, citazioni); il registro dell'organizzazione e del momento; che cosa deve
+   restare a chi guarda.
+2. **Tieni i 2–3 linguaggi che, secondo te, suscitano meglio quell'emozione e servono quell'obiettivo con quel
+   materiale**, e scegli il più adatto. Nessun linguaggio appartiene a un'emozione: la stessa emozione può nascere
+   da linguaggi molto diversi, e sta a te, con inventiva, decidere quale e come usarlo.
+   Il materiale conta quanto l'obiettivo: un linguaggio a tutto schermo con foto deboli fallisce comunque, mentre
+   un altro le può valorizzare. Puoi fondere due linguaggi o inventarne uno nuovo, se il contenuto lo chiede.
+3. **Scrivi nelle note del post la riga** «Linguaggio video: … — perché: …» (in una frase, con l'emozione cercata),
+   accanto a «Idea grafica».
+   La galleria la mostra. Puoi riusare il linguaggio di un video recente ogni volta che è il più adatto: due post
+   simili possono chiedere lo stesso linguaggio, e la varietà nasce dalla varietà dei contenuti, non da un obbligo
+   di cambiare.
 
-**Il primo fotogramma è la copertina del video.** Sui social, prima che il video parta, si vede il suo primo
-fotogramma: è quello che invoglia a cliccare e a guardarlo. Quindi il video parte **subito sulla prima scena,
-mai dal nero**:
-- niente dissolvenza iniziale (l'app la toglie comunque) e niente prima scena scura, vuota o di solo sfondo;
+Le scene grafiche (titoli, copertina, chiusura, campiture, cornici) e i livelli con le scritte preparali con il comando
+`grafica` (`verticale` o `4:5`, e `trasparente` per i livelli). Il ritmo lo decide il contesto (vedi «Ritmo» qui sotto).
+Nel controllo con il punteggio sui fotogrammi chiediti anche: **il linguaggio serve il messaggio, e fa provare
+l'emozione che avevi scelto?** Se il video non
+funziona, la prima ipotesi è un linguaggio sbagliato per quel contenuto o quel materiale: cambialo, invece di ritoccare
+all'infinito quello scelto.
+
+**Il primo fotogramma è la copertina del video: vale sempre, per ogni linguaggio.** Sui social, prima che il video
+parta, si vede il suo primo fotogramma: è quello che invoglia a cliccare e a guardarlo, e deve essere già un'immagine
+vera anche quando il video non è ancora partito. Quindi il video parte **subito sulla prima scena, mai dal nero**:
+- niente effetti iniziali che partono dal nero o dal vuoto: né dissolvenze (l'app le toglie comunque), né tendine
+  o aperture progressive, né scritte che compaiono su un fondo nero; niente prima scena scura, vuota o di solo sfondo;
 - la prima scena è una foto bella e luminosa o una grafica già completa, che si capisce al primo sguardo;
 - se nella prima scena c'è il titolo, è visibile **dal primo istante**: nel suo livello `inizio` 0 ed `entrata`
   `nessuna`. Le scritte che entrano animate vanno bene dalla seconda scena in poi;
 - controlla il primo fotogramma con `%{assistant_bin} fotogramma %{outbox}/festa.mp4 0` prima di proporre il video.
 
-**Durata: fra 50 e 60 secondi.** È la lunghezza ideale dei video dell'organizzazione: dà il tempo di raccontare
+**Durata: per i video fatti di una sequenza di foto, fra 50 e 60 secondi.** Per gli altri linguaggi la durata la decide
+il contenuto: il tempo che serve a raccontarlo bene, senza allungarlo. Per le sequenze di foto è la lunghezza ideale: dà il tempo di raccontare
 davvero (un'apertura, uno sviluppo, una chiusura con l'invito) senza correre. Un video di 20–30 secondi è troppo
 breve: non è un pregio. Il massimo tecnico è 60 secondi e le transizioni accorciano il totale, quindi mira a
 **52–58 secondi** e fai il conto prima di scrivere la ricetta. Per arrivarci non accorciare le foto e non riempire
@@ -228,15 +271,17 @@ un secondo sguardo sulla stessa foto (un dettaglio ritagliato, un movimento dive
 Solo se il materiale buono non basta, fai un video più corto ma ben fatto (mai sotto i 35–40 secondi) e scrivi
 nelle note quali foto servirebbero per allungarlo.
 
-**Ritmo calmo: chi guarda deve avere il tempo di vedere bene ogni foto.** I video che alternano foto
-dell'organizzazione non devono mai sembrare frettolosi. Regole precise:
-- **Scene con una foto: 5–7 secondi** ciascuna, **mai meno di 4,5**. Le scene con solo un titolo o un invito
+**Ritmo: lo decide il contesto.** Un video può essere disteso o più dinamico, se il contenuto e il linguaggio lo chiedono:
+non c'è un ritmo valido per tutti. **Quando il video è una sequenza di foto**, però, chi guarda deve avere il tempo
+di vederle bene, e il video non deve mai sembrare frettoloso. Per le sequenze di foto, regole precise:
+- **Scene con una foto: 5–7 secondi** ciascuna (di più se il linguaggio lo chiede, come il piano sequenza), **mai meno di 4,5**. Le scene con solo un titolo o un invito
   possono durare 3–5 secondi; quelle con molto testo da leggere, il tempo di leggerlo con calma due volte.
 - **Transizioni lente e morbide: da 1,2 a 1,8 secondi** (`fade`, `dissolve`, `fadeblack`, `fadewhite`, `smoothleft`,
   `smoothright`, `smoothup`, `smoothdown`, `circleopen`, `circleclose`, o uno scorrimento lento). Fra due foto
   niente `taglio` e niente transizioni sotto il secondo; evita quelle nervose (`pixelize`, `hlslice`, `vuslice`,
-  `squeezeh`, `squeezev`, `zoomin`, `radial`). Scegli una o due transizioni e usale per tutto il video: la coerenza
-  rende il montaggio più elegante.
+  `squeezeh`, `squeezev`, `zoomin`, `radial`). Usa poche transizioni, coerenti con il linguaggio: la coerenza
+  rende il montaggio più elegante. Fra due scene di sola tipografia o di solo colore (non fra due foto) un taglio
+  a tempo di musica va bene, se il linguaggio lo chiede.
 - La transizione si sovrappone alle due scene: **ogni foto deve restare intera e ferma sullo schermo almeno 3,5–4
   secondi**, al netto delle transizioni prima e dopo. Fai il conto prima di scrivere la ricetta.
 - **Movimenti lenti:** `intensita` fra 0,05 e 0,10; uno zoom o uno scorrimento leggero accompagna la foto senza
@@ -247,10 +292,18 @@ dell'organizzazione non devono mai sembrare frettolosi. Regole precise:
   invece di accorciare le scene.
 - Quando controlli il risultato con `fotogrammi`, chiediti se una persona che guarda dal telefono riesce a vedere
   e capire ogni foto; se il video ti sembra veloce, allunga scene e transizioni e rimontalo.
-- **Ogni scritta deve leggersi in ogni fotogramma in cui compare**, non solo nel primo: una scritta chiara su una
-  zona chiara della foto (un muro bianco, il cielo) sparisce. Controlla le scene con le scritte con `fotogramma`
-  nei momenti in cui il testo è sopra le parti più chiare o più movimentate, e metti sotto il testo un velo
-  o una sfumatura scura (o chiara, per un testo scuro) abbastanza forte, oppure sposta il testo dove la foto è uniforme.
+
+**In ogni video, qualunque sia il ritmo, ogni scritta deve leggersi in ogni fotogramma in cui compare**, non solo nel
+primo: una scritta chiara su una zona chiara della foto (un muro bianco, il cielo) sparisce. Controlla le scene con le
+scritte con `fotogramma` nei momenti in cui il testo è sopra le parti più chiare o più movimentate, e metti sotto il
+testo un velo o una sfumatura scura (o chiara, per un testo scuro) abbastanza forte, oppure sposta il testo dove la
+foto è uniforme; in un video dinamico, lascia comunque a ogni scritta il tempo di essere letta.
+
+### I linguaggi video
+
+%{video_languages}
+
+### Come si monta
 
 Non usi ffmpeg direttamente. Si lavora in tre passi:
 1. **Prepari le immagini** nella cartella di lavoro: le scene (foto preparate con ImageMagick, grafiche fatte con
@@ -307,13 +360,13 @@ La ricetta (tutti i percorsi assoluti; i campi con un valore predefinito si poss
   `zoomin`, `pixelize`, `diagtl`, `diagbr`, `hlslice`, `vuslice`, `squeezeh`, `squeezev`, `coverleft`, `coverright`,
   `revealleft`, `revealright`; come testo (`"fade"`, che dura 1,4 secondi) o con la durata
   (`{ "tipo": "fade", "durata": 1.5 }`, da 0,2 a 2,5 s, più corta delle due scene). Ogni transizione accorcia
-  il video della sua durata. Vedi «Ritmo calmo» qui sopra: fra le foto, 1,2–1,8 secondi.
+  il video della sua durata. Vedi «Ritmo» qui sopra: fra le foto di una sequenza, 1,2–1,8 secondi.
 - `musica`: facoltativa, vedi «Musica» qui sotto. Si ripete se è più corta del video, sfuma alla fine e viene portata
   sempre allo stesso volume; `volume` da 0,05 a 1,5 (predefinito 0,8, per un sottofondo leggero 0,5–0,6).
 - File ammessi: della cartella di contesto, delle risorse, della cartella di lavoro, il logo dell'organizzazione
   o allegati ai post: per questi ultimi usa il `path`
   che dà `%{assistant_bin} post ID` (è senza estensione: il formato lo riconosce l'app).
-- Spunti: 7–10 scene per 50–60 secondi in tutto (vedi «Durata»), quelle con le foto da 5–7 secondi (vedi «Ritmo calmo»); un'apertura che cattura subito
+- Spunti per una sequenza di foto: 7–10 scene per 50–60 secondi in tutto (vedi «Durata»), quelle con le foto da 5–7 secondi (vedi «Ritmo»); un'apertura che cattura subito
   (la regola d'oro dell'engagement) e una chiusura con l'invito all'azione (data, luogo, contatto) e il logo;
   scritte ben leggibili su telefono, nella parte centrale (in alto e in basso Facebook copre il video con i suoi pulsanti);
   varia movimenti e transizioni, ma senza esagerare. Se il comando dà un errore, leggi il messaggio, correggi la ricetta e riprova.

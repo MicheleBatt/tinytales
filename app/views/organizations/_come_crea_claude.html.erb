@@ -1,0 +1,98 @@
+<%# Come Claude crea immagini e video: le regole d'oro messe in pratica. Uguale per ogni organizzazione, in sola lettura.
+    I linguaggi video (VideoLanguages) e il testo intero (AssistantGuide) vengono dagli stessi file che legge Claude,
+    quindi restano sempre allineati alle sue istruzioni. %>
+<section class="riquadro come-crea" aria-labelledby="come-crea-titolo">
+  <div class="riquadro-testa">
+    <h2 id="come-crea-titolo">Come Claude crea immagini e video</h2>
+    <span class="regole-doro-fisse">Valgono per ogni organizzazione · non modificabili</span>
+  </div>
+  <p class="aiuto">
+    Le regole d'oro, messe in pratica. Claude non usa intelligenze artificiali che inventano immagini: lavora con le foto
+    e i video veri di <%= organization.name %> (dal contesto, dalla pagina Facebook, dagli allegati), disegna le grafiche
+    come pagine web che l'app trasforma in immagini e monta i video con gli strumenti dell'app. Ogni volta segue lo stesso
+    metodo, che gli lascia la libertà di inventare.
+  </p>
+
+  <h3 class="come-crea-titoletto">Sempre, in ogni immagine e video</h3>
+  <ul class="regole-doro-elenco">
+    <% [ [ "Nessun volto riconoscibile", "Né di bambini né di adulti, nemmeno su richiesta: i volti si oscurano sempre, e Claude controlla il risultato." ],
+         [ "Il logo c'è sempre", "In ogni immagine e video creati. Dove e come lo sceglie Claude, cambiandolo da un post all'altro; il nome solo se il logo non lo contiene già." ],
+         [ "Solo fatti veri", "Date, luoghi, numeri e nomi vengono dal contesto o dalla persona. Quello che manca si chiede, non si inventa." ],
+         [ "Si legge al primo sguardo", "Anche dal telefono: Claude guarda ogni grafica in miniatura e ogni scritta dei video in tutti i fotogrammi in cui compare." ],
+         [ "Il primo fotogramma è già un'immagine", "Ogni video parte subito sulla sua prima scena, mai dal nero: anche prima di premere play si vede un'immagine vera, che fa da copertina." ] ].each do |title, text| %>
+      <li class="regola-doro">
+        <span class="regola-doro-numero" aria-hidden="true">✓</span>
+        <div><h3><%= title %></h3><p><%= text %></p></div>
+      </li>
+    <% end %>
+  </ul>
+
+  <h3 class="come-crea-titoletto">Come nasce una grafica</h3>
+  <ol class="regole-doro-elenco">
+    <% [ [ "Guarda che cosa è già stato fatto", "Il foglio con le grafiche e i video degli ultimi post, con l'idea di ciascuno." ],
+         [ "Parte dal messaggio e dall'emozione", "Che cosa deve capire chi vede il post in un secondo, e quale emozione deve provare: è la bussola di ogni scelta. Mai da un elenco di idee già pronte: produce grafiche anonime." ],
+         [ "Immagina tre idee diverse", "E tiene la più forte, scartando quelle che somigliano ai post recenti." ],
+         [ "La realizza come una pagina web", "Con tipografia vera, griglie, foto ritagliate e corrette: l'app la fotografa e ne fa un'immagine." ],
+         [ "Si dà un voto, severo", "Impatto in miniatura, punto focale, leggibilità, tipografia, foto e colore, rifinitura: sotto 8 rifà, fino a tre volte." ],
+         [ "Lascia traccia dell'idea", "Nelle note del post, una riga «Idea grafica», così i post successivi sanno che cosa è già stato fatto." ] ].each_with_index do |(title, text), i| %>
+      <li class="regola-doro">
+        <span class="regola-doro-numero" aria-hidden="true"><%= i + 1 %></span>
+        <div><h3><%= title %></h3><p><%= text %></p></div>
+      </li>
+    <% end %>
+  </ol>
+  <p class="aiuto">
+    <strong>I principi della bellezza</strong>, gli stessi di uno studio grafico professionale: un punto focale che domina,
+    differenze di scala decise, poco testo con una gerarchia chiara, margini generosi, tipografia curata, foto come cuore
+    della grafica (e, se sono deboli, un dettaglio o la sola tipografia), pochi colori della propria tavolozza, rifinitura.
+  </p>
+
+  <h3 class="come-crea-titoletto">Video: un linguaggio scelto per ogni post</h3>
+  <p class="aiuto">
+    Il linguaggio è la grammatica del video: come si muove, come si legge, che ritmo ha. Claude ne ha a disposizione
+    <%= VideoLanguages.languages.size %>, tutti collaudati, e nessuno è legato a un argomento o a un'emozione. Non c'è un
+    turno da rispettare: sceglie il più adatto partendo dall'emozione che il video deve suscitare, e ragionando anche
+    sull'obiettivo del post, sul materiale che c'è davvero, sul registro e su che cosa deve restare a chi guarda;
+    mette a confronto due o tre candidati e scrive nelle note «Linguaggio video: … — perché: …».
+    Può riusare il linguaggio di un video recente, se è il più adatto: la varietà nasce dalla varietà dei contenuti.
+    Può anche fondere due linguaggi o inventarne uno nuovo. Le schede gli arrivano ogni volta in un ordine diverso,
+    perché nessuna sia favorita solo perché viene letta per prima.
+  </p>
+  <p class="aiuto">
+    <strong>Il ritmo lo decide il contesto:</strong> un video può essere disteso o più dinamico. Quando il video è una
+    sequenza di foto, le foto restano ben visibili, le transizioni sono morbide e la durata ideale è fra 50 e 60 secondi.
+  </p>
+  <p class="aiuto">Sotto ogni linguaggio, un breve esempio della resa, con immagini e testi segnaposto: con le foto e i testi
+    di <%= organization.name %> il video sarà fatto allo stesso modo, ma con i suoi contenuti.</p>
+  <ul class="regole-doro-elenco linguaggi-video">
+    <% VideoLanguages.languages.each do |language| %>
+      <li class="regola-doro linguaggio-video">
+        <div><h3><%= language.name %></h3><p><%= language.summary %></p></div>
+        <%# Un esempio generico della resa: foto segnaposto disegnate, testi e logo finti (app/assets/videos/linguaggi). %>
+        <% if (demo = VideoLanguages.demo(language)) %>
+          <%# Passandoci sopra l'esempio parte nella scheda; il clic lo apre a tutto schermo (lightbox, con ← → fra i linguaggi). %>
+          <button type="button" class="esempio-video" data-controller="demo-video"
+                  data-action="mouseenter->demo-video#play mouseleave->demo-video#pause"
+                  data-lightbox="<%= asset_path(demo) %>" data-lightbox-type="video" data-lightbox-group="linguaggi-video"
+                  data-lightbox-caption="Esempio del linguaggio «<%= language.name %>»" data-lightbox-scarica="no"
+                  aria-label="Guarda a tutto schermo l'esempio del linguaggio «<%= language.name %>»">
+            <video src="<%= asset_path(demo) %>" poster="<%= image_path(VideoLanguages.demo_poster(language)) %>"
+                   muted loop playsinline preload="none" data-demo-video-target="video"></video>
+            <span class="esempio-video-etichetta" aria-hidden="true">⤢ Guarda a tutto schermo</span>
+          </button>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+
+  <details class="profilo-testo">
+    <summary>Leggi le istruzioni per intero (il testo che riceve Claude)</summary>
+    <div class="testo-markdown">
+      <p class="aiuto">I percorsi delle cartelle sono scritti in forma generica: in ogni chat Claude riceve quelli veri.</p>
+      <% AssistantGuide.sections.each do |section| %>
+        <h4><%= section.title %></h4>
+        <%= SimpleMarkdown.to_html(section.text, heading: ->(html, level) { "<h#{[ level + 2, 6 ].min}>#{html}</h#{[ level + 2, 6 ].min}>" }) %>
+      <% end %>
+    </div>
+  </details>
+</section>

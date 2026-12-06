@@ -9,6 +9,12 @@
 <% inline = local_assigns[:inline_confirm] %>
 <% if inline %><div class="azioni-con-conferma" data-conferma-in-linea><% end %>
 <div class="azioni-post">
+  <% if post.imported? %>
+    <%# Pubblicato direttamente sul social: si pubblica, modifica ed elimina da lì; qui solo titolo e note. %>
+    <%= link_to "Modifica titolo e note", edit_organization_post_path(@organization, post), class: "bottone bottone-secondario" %>
+    <span class="aiuto">Pubblicato direttamente su <%= post.origin_label %>: per cambiarlo o eliminarlo usa <%= post.origin_label %>,
+      e l'app si aggiorna da sola.</span>
+  <% else %>
   <% on_pages = social_pages_phrase(post) %>
   <% from_pages = social_pages_phrase(post, from: true) %>
   <% if post.draft? %>
@@ -59,6 +65,7 @@
   <%= button_to "Elimina", organization_post_path(@organization, post), method: :delete, params: back, class: "bottone bottone-pericolo",
                 form: { data: { turbo_confirm: confirm, confirm_title: "Eliminare il post?", confirm_button: "Elimina", confirm_tone: "pericolo",
                                 busy_message: (post.draft? ? nil : "Eliminazione del post e rimozione #{from_pages} in corso…") } } %>
+  <% end %>
 </div>
 <% if inline %></div><% end %>
 <% end %>

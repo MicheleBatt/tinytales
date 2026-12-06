@@ -34,7 +34,15 @@ class OrganizationAnalysesTest < ActionDispatch::IntegrationTest
 
   teardown { OrganizationAnalysesController.runner_class = @original }
 
-  def events = response.body.lines.map { |line| JSON.parse(line) }
+  # L'avvio risponde con l'indirizzo degli eventi; gli eventi si leggono da lì (nei test il lavoro è già finito).
+  def events
+    body = response.parsed_body
+    if body["events"].is_a?(String)
+      get body["events"], params: { da: 0 }
+      body = response.parsed_body
+    end
+    body["events"]
+  end
 
   test "salva il profilo scritto da Claude, trasmette l'avanzamento e cancella la cartella di lavoro" do
     travel_to Time.zone.local(2026, 11, 30, 16) do

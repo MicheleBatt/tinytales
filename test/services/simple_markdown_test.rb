@@ -16,4 +16,14 @@ class SimpleMarkdownTest < ActiveSupport::TestCase
   test "l'HTML scritto nel testo resta testo" do
     assert_equal "<p>&lt;script&gt;x&lt;/script&gt; <code>a</code></p>", SimpleMarkdown.to_html("<script>x</script> `a`")
   end
+
+  test "un blocco fra ``` resta com'è, con gli a capo e senza interpretare niente" do
+    html = SimpleMarkdown.to_html("Ricetta:\n```json\n{\n  \"a\": \"<b>**x**</b>\"\n}\n```\nFine.")
+    assert_equal "<p>Ricetta:</p><pre><code>{\n  &quot;a&quot;: &quot;&lt;b&gt;**x**&lt;/b&gt;&quot;\n}</code></pre><p>Fine.</p>", html
+  end
+
+  test "un grassetto che va a capo resta un grassetto, nei paragrafi e negli elenchi" do
+    assert_equal "<p>Prima <strong>molto importante</strong> dopo.</p>", SimpleMarkdown.to_html("Prima **molto\nimportante** dopo.")
+    assert_equal "<ul><li>Voce <strong>che va a capo</strong>.</li></ul>", SimpleMarkdown.to_html("- Voce **che va\n  a capo**.")
+  end
 end

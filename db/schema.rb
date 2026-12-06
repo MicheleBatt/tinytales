@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -110,6 +110,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
     t.string "phone"
     t.datetime "profile_analyzed_at"
     t.text "report_preface"
+    t.date "social_sync_since"
     t.datetime "updated_at", null: false
     t.index "lower((name)::text)", name: "index_organizations_on_lower_name", unique: true
   end
@@ -120,16 +121,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
     t.bigint "media_order", default: [], null: false, array: true
     t.text "notes"
     t.bigint "organization_id", null: false
+    t.string "origin", default: "tinytales", null: false
     t.datetime "publish_at"
+    t.datetime "removed_from_social_at"
     t.string "status", default: "draft", null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.index ["organization_id"], name: "index_posts_on_organization_id"
     t.index ["publish_at"], name: "index_posts_on_publish_at"
     t.index ["status"], name: "index_posts_on_status"
     t.index ["user_id"], name: "index_posts_on_user_id"
+    t.check_constraint "origin::text = ANY (ARRAY['tinytales'::character varying, 'facebook'::character varying]::text[])", name: "posts_origin_valid"
     t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'scheduled'::character varying, 'published'::character varying]::text[])", name: "posts_status_valid"
+    t.check_constraint "user_id IS NOT NULL OR origin::text <> 'tinytales'::text", name: "posts_user_unless_imported"
   end
 
   create_table "publication_metrics", force: :cascade do |t|
@@ -189,6 +194,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
     t.bigint "organization_id", null: false
     t.datetime "page_metrics_read_at"
     t.string "platform", null: false
+    t.datetime "posts_synced_at"
     t.datetime "updated_at", null: false
     t.string "url", null: false
     t.index ["organization_id", "platform"], name: "index_social_pages_on_organization_id_and_platform", unique: true

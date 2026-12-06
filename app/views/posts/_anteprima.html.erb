@@ -5,7 +5,7 @@
     <div class="scheda-meta">
       <span class="scheda-data"><%= publish_time(post) %></span>
       <% if post.publish_at %><span class="scheda-quando"><%= days_label(post.publish_at) %></span><% end %>
-      <span class="scheda-autore">creato da <%= post.user.full_name %></span>
+      <span class="scheda-autore"><%= post_author(post) %></span>
     </div>
     <h2 id="anteprima-titolo-<%= post.id %>"><%= post.title %></h2>
     <div class="scheda-stato">

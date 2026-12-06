@@ -1,7 +1,8 @@
 <%# Il profilo comunicativo nella scheda dell'organizzazione, con «✦ Analizza il contesto con Claude»
     e la sua finestra (controller context-analysis). %>
 <section class="riquadro profilo-comunicativo" data-controller="context-analysis"
-         data-context-analysis-url-value="<%= organization_analysis_path(organization) %>">
+         data-context-analysis-url-value="<%= organization_analysis_path(organization) %>"
+         data-context-analysis-running-value="<%= ClaudeTask.live?(OrganizationAnalysesController.task_key(organization)) %>">
   <div class="riquadro-testa">
     <h2>Profilo comunicativo</h2>
     <% if ContextAnalysis.possible?(organization) && can?(:update, organization) %>
@@ -46,7 +47,8 @@
         </ul>
         <p>Poi scrive il <strong>profilo comunicativo</strong>, che <%= organization.communication_profile ? "sostituisce quello attuale e " : "" %>vale
           per tutte le chat e le proposte di post. Lo trovi in questa pagina, e puoi correggerlo con «Modifica».</p>
-        <p class="proposte-avviso">Ci vogliono diversi minuti. Tieni aperta questa pagina finché Claude non ha finito.</p>
+        <p class="proposte-avviso">Ci vogliono diversi minuti. Intanto puoi chiudere questa finestra e usare l'app:
+          l'analisi continua, il profilo si salva da solo e riaprendo questa scheda ritrovi il punto a cui è arrivata.</p>
       </section>
       <section data-context-analysis-target="work" class="proposte-lavoro" hidden>
         <div class="proposte-stato" aria-live="polite">

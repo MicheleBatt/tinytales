@@ -39,6 +39,11 @@ namespace :assistant do
     puts assistant_organization.music_tracks.assistant_listing
   end
 
+  desc "Che cosa è cambiato nel contesto dell'organizzazione dall'ultimo giro di proposte (per l'assistente)"
+  task novita: :environment do
+    puts ContextChanges.new(assistant_organization).report
+  end
+
   desc "Le immagini e 4 fotogrammi dei video degli ultimi post in un foglio (per l'assistente): CARTELLA=/percorso"
   task galleria: :environment do
     puts VisualGallery.new(assistant_organization).sheet!(ENV.fetch("CARTELLA"))
@@ -123,14 +128,11 @@ namespace :assistant do
     end
   end
 
-  desc "Cancella le chat di post nuovi mai salvati, più vecchie di GIORNI (predefinito 14), con i loro file"
+  desc "Cancella le chat di post nuovi mai salvati, ferme da più di GIORNI (predefinito 30, come all'avvio dell'app), con i loro file"
   task cleanup: :environment do
-    days = Integer(ENV.fetch("GIORNI", "14"))
-    old = AssistantConversation.where(post_id: nil).where(updated_at: ...days.days.ago)
-    puts "Chat senza post più vecchie di #{days} giorni: #{old.count}"
-    old.find_each do |conversation|
-      puts "- #{conversation.token}, ultima attività #{I18n.l(conversation.updated_at, format: :short)}"
-      conversation.destroy!
-    end
+    days = Integer(ENV.fetch("GIORNI", AssistantConversation::ORPHAN_RETENTION.in_days.to_i.to_s))
+    tokens = AssistantConversation.cleanup_orphans!(older_than: days.days)
+    puts "Chat senza post ferme da più di #{days} giorni eliminate: #{tokens.size}"
+    tokens.each { |token| puts "- #{token}" }
   end
 end

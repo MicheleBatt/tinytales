@@ -42,6 +42,17 @@ class Assistant::GraphicTest < ActiveSupport::TestCase
     assert_equal "1080x1920 0", `convert #{graphic.output} -format "%wx%h %[fx:minima.a]" info:`
   end
 
+  test "ogni carattere del foglio di stile esiste, e i nuovi si usano con il loro nome" do
+    css = RESOURCES.join("grafica.css").read
+    css.scan(/url\("([^"]+)"\)/).flatten.each { |file| assert RESOURCES.join(file).file?, "manca #{file}" }
+    [ "Bodoni Moda", "Cormorant Garamond", "DM Serif Display", "Manrope", "Libre Franklin" ].each do |family|
+      assert_includes css, %(font-family: "#{family}")
+    end
+    graphic = Assistant::Graphic.new(page(%(<h1 style="font: 600 160px 'Bodoni Moda'; color: #fff">Bodoni</h1>
+                                           <p style="font: 400 60px 'Libre Franklin'; color: #fff">Franklin</p>)), "caratteri.png").render!
+    assert_empty graphic.refused, "i caratteri variabili si caricano dalle risorse"
+  end
+
   test "funziona anche con le regole di ImageMagick delle chat, che vietano /tmp" do
     graphic = with_chat_imagemagick_rules(@outbox) do
       Assistant::Graphic.new(page(%(<h1 style="color: #fff">Chat</h1>)), "chat.jpg").render!

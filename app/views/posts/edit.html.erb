@@ -1,4 +1,13 @@
 <% content_for :title, "Modifica: #{@post.title_was || @post.title} · TinyTales" %>
+<% if @post.imported? %>
+  <%# Un post pubblicato direttamente sul social: qui solo titolo e note (testo, data e file arrivano dal social). %>
+  <nav class="briciole">
+    <%= link_to "Tutti i post", organization_posts_path(@organization) %> ›
+    <%= link_to @post.title_was || @post.title, organization_post_path(@organization, @post) %> › Modifica
+  </nav>
+  <h1 class="pagina-titolo">Modifica titolo e note</h1>
+  <%= render "form_importato", post: @post %>
+<% else %>
 <% content_for :wide, true %>
 
 <div class="con-assistente">
@@ -15,3 +24,4 @@
 
   <%= render "assistant", post: @post %>
 </div>
+<% end %>

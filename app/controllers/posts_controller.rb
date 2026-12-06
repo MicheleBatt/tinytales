@@ -1,9 +1,12 @@
 class PostsController < ApplicationController
   include OrganizationScoped
-  self.read_only_actions = %i[index show preview report stats]
+  self.read_only_actions = %i[index show preview report stats import_social]
 
-  SEARCH_FIELDS = %i[title_or_body_or_notes_cont status_eq social_pages_id_eq
+  SEARCH_FIELDS = %i[title_or_body_or_notes_cont status_eq social_pages_id_eq origin_kind with_media
                      publish_at_gteq publish_at_lteq notes_present s].freeze
+  ORIGIN_FILTERS = { "app" => "creati nell'app", "social" => "pubblicati direttamente sui social" }.freeze
+  MEDIA_FILTER_LABELS = { "any" => "con immagini o video", "image" => "con almeno un'immagine",
+                          "video" => "con almeno un video", "none" => "senza immagini né video" }.freeze
 
   before_action :promote_due_scheduled, only: %i[index show preview report stats]
   before_action :set_post, only: %i[show preview edit update destroy publish schedule unpublish resync]
@@ -18,6 +21,7 @@ class PostsController < ApplicationController
     prepare_stats unless @view == "calendario"
     @counts = @organization.posts.group(:status).count
     @next_post = @organization.posts.scheduled.where(publish_at: Time.current..).order(:publish_at).first
+    @suggestions_resume = suggestions_to_resume
   end
 
   def show
@@ -47,9 +51,20 @@ class PostsController < ApplicationController
     end
   end
 
+  # I post pubblicati o programmati direttamente sulle pagine social, portati nell'app (SocialImport), chiesti dal
+  # browser dopo aver aperto l'elenco (stats-refresh): se qualcosa è cambiato, la pagina si ricarica e lo dice.
+  def import_social
+    summary = SocialImport.refresh(@organization)
+    return head(:no_content) unless summary.changed?
+
+    flash[:notice] = sync_notice(summary)
+    render turbo_stream: turbo_stream.refresh(request_id: nil)
+  end
+
   # Il report in PDF dei post, con gli stessi filtri dell'elenco. Lo prepara Chrome: qualche secondo.
-  # Prima aggiorna le statistiche dei post, aspettando le risposte dei social.
+  # Prima porta nell'app i post pubblicati direttamente sui social e aggiorna le statistiche, aspettando i social.
   def report
+    SocialImport.refresh(@organization)
     posts = filtered_posts.includes(publications: :social_page)
     PostMetrics.refresh(posts.flat_map(&:publications))
     pdf = PostsReport.new(posts, organization: @organization, filters: filters_summary).to_pdf
@@ -90,6 +105,8 @@ class PostsController < ApplicationController
   # seguiti dai nuovi caricamenti. Quelli non più elencati vengono tolti.
   # Se il post è già sui social, la modifica viene riportata anche lì.
   def update
+    return update_imported if @post.imported?
+
     if @post.update(post_params)
       warnings = PostSync.new(@post).update!
       notice = @post.draft? ? "Modifiche salvate." : "Modifiche salvate anche sui social."
@@ -102,6 +119,8 @@ class PostsController < ApplicationController
   end
 
   def destroy
+    return refuse_imported if @post.imported?
+
     warnings = PostSync.new(@post).destroy!
     redirect_to back_path || organization_posts_path(@organization), notice: "Post «#{@post.title}» eliminato, anche dai social.", flash: { warnings: }, status: :see_other
   rescue PostSync::Error => error
@@ -125,6 +144,8 @@ class PostsController < ApplicationController
   end
 
   def unpublish
+    return refuse_imported if @post.imported?
+
     if @post.scheduled?
       sync(notice: "Programmazione annullata: nell'app il post è di nuovo una bozza.", failure: "Annullamento della programmazione non riuscito") { |s| s.unpublish! }
     else
@@ -134,6 +155,8 @@ class PostsController < ApplicationController
 
   # Riprova a riportare sui social l'ultima versione del post, dopo un errore.
   def resync
+    return refuse_imported if @post.imported?
+
     warnings = PostSync.new(@post).update!
     if warnings.empty?
       redirect_to [ @organization, @post ], notice: "Post sincronizzato con i social.", status: :see_other
@@ -143,6 +166,18 @@ class PostsController < ApplicationController
   end
 
   private
+
+  # Il giro di «Proponi post con Claude» da riprendere nella finestra: in corso, o finito ma con le proposte
+  # ancora da approvare o annullare (chi ha lasciato la pagina le ritrova).
+  def suggestions_to_resume
+    return unless can?(:edit_content, @organization)
+
+    task = ClaudeTask.latest("proposte", @organization.id) do |t|
+      token = t.key.delete_prefix("proposte-")
+      token.match?(PostSuggestionBatch::TOKEN_FORMAT) && PostSuggestionBatch.new(token, @organization).exists?
+    end
+    task&.key&.delete_prefix("proposte-")
+  end
 
   VIEWS = %w[lista griglia calendario].freeze
 
@@ -161,6 +196,8 @@ class PostsController < ApplicationController
     [ ("testo che contiene «#{q[:title_or_body_or_notes_cont].strip}»" if q[:title_or_body_or_notes_cont].present?),
       ("stato: #{helpers.status_label(q[:status_eq]).downcase}" if PostsHelper::STATUS_LABELS.key?(q[:status_eq])),
       ("pagina: #{page.platform_label} (#{page.name})" if page),
+      ("solo post #{ORIGIN_FILTERS[q[:origin_kind]]}" if ORIGIN_FILTERS.key?(q[:origin_kind])),
+      ("solo post #{MEDIA_FILTER_LABELS[q[:with_media]]}" if MEDIA_FILTER_LABELS.key?(q[:with_media])),
       ("dal #{day.(q[:publish_at_gteq])}" if day.(q[:publish_at_gteq])),
       ("al #{day.(q[:publish_at_lteq])}" if day.(q[:publish_at_lteq])),
       ("solo post con note" if q[:notes_present] == "1") ].compact
@@ -253,6 +290,32 @@ class PostsController < ApplicationController
     @assistant_messages = conversation ? conversation.messages.to_a : []
   end
 
+  # Un post pubblicato direttamente sul social: nell'app si cambiano solo titolo e note, e il social non si tocca.
+  def update_imported
+    if @post.update(params.expect(post: %i[title notes]))
+      redirect_to [ @organization, @post ], notice: "Titolo e note salvati.", status: :see_other
+    else
+      render :edit, status: :unprocessable_content
+    end
+  end
+
+  def refuse_imported
+    redirect_to [ @organization, @post ], status: :see_other,
+                alert: "Questo post è stato pubblicato direttamente su #{@post.origin_label}: si modifica o si elimina da lì, " \
+                       "e l'app si aggiorna da sola."
+  end
+
+  def sync_notice(summary)
+    parts = []
+    parts << (summary.created == 1 ? "1 post nuovo" : "#{summary.created} post nuovi") if summary.created.positive?
+    parts << (summary.updated == 1 ? "1 post aggiornato" : "#{summary.updated} post aggiornati") if summary.updated.positive?
+    parts << (summary.removed == 1 ? "1 post eliminato" : "#{summary.removed} post eliminati") if summary.removed.positive?
+    if summary.reverted.positive?
+      parts << (summary.reverted == 1 ? "1 post tornato bozza perché eliminato" : "#{summary.reverted} post tornati bozza perché eliminati")
+    end
+    "Sincronizzazione con le pagine social: #{parts.to_sentence}."
+  end
+
   # Le pagine social di un post già uscito o programmato non si cambiano dal form:
   # toglierne una vorrebbe dire cancellare prima il post da lì.
   # Si scelgono solo fra quelle abilitate dell'organizzazione; l'organizzazione del post non arriva mai dal form.
@@ -287,6 +350,8 @@ class PostsController < ApplicationController
       day ? query["publish_at_lteq"] = day.in_time_zone.end_of_day : query.delete("publish_at_lteq")
     end
     query.delete("notes_present") unless query["notes_present"] == "1"
+    query.delete("origin_kind") unless ORIGIN_FILTERS.key?(query["origin_kind"])
+    query.delete("with_media") unless MEDIA_FILTER_LABELS.key?(query["with_media"])
     query
   end
 end

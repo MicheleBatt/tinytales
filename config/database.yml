@@ -2,7 +2,8 @@
 default: &default
   adapter: postgresql
   encoding: unicode
-  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # Una connessione per thread del server (config/puma.rb), più quelle dei lavori di Claude in background (ClaudeTask).
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 10 }.to_i + 10 %>
 
 development:
   <<: *default

@@ -13,7 +13,8 @@ class ProfileRunner < AssistantRunner
 
   def include_profile? = false
 
-  def prompt(_message = nil, _attachments = [])
+  # Stessa firma di AssistantRunner#prompt, che run chiama con la storia della chat: qui si parte sempre da zero.
+  def prompt(_message = nil, _attachments = [], history: nil)
     <<~TXT
       [Richiesta]
       Analizza il contesto di «#{organization.name}» e scrivi il suo profilo comunicativo in
