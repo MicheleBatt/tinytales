@@ -1,11 +1,14 @@
-<%# Salvare un post già programmato o pubblicato aggiorna anche i social: intanto un velo con lo spinner. %>
+<%# Salvare un post già programmato o pubblicato aggiorna anche i social: intanto un velo con lo spinner.
+    Lo stesso form serve per post e storie: una storia non ha il testo (data-post-kind lo dice anche alla chat con Claude). %>
 <%= form_with model: [ @organization, post ], class: "modulo", multipart: true,
-              data: { controller: "media-editor",
-                      busy_message: (post.persisted? && !post.draft? ? "Salvataggio e aggiornamento #{social_pages_phrase(post)} in corso…" : nil) } do |f| %>
+              data: { controller: "media-editor", post_kind: post.kind,
+                      busy_message: (post.persisted? && !post.draft? && !post.story? ? "Salvataggio e aggiornamento #{social_pages_phrase(post)} in corso…" : nil) } do |f| %>
   <%= hidden_field_tag :assistant_token, @assistant_token, id: nil %>
+  <%# Post o storia si sceglie alla creazione e poi non cambia: il campo c'è solo nel form di un record nuovo. %>
+  <%= f.hidden_field :kind unless post.persisted? %>
   <% if post.errors.any? %>
     <div class="avviso avviso-ritardo" role="alert">
-      <strong>Il post non è stato salvato.</strong> Correggi questi punti:
+      <strong><%= post.story? ? "La storia non è stata salvata." : "Il post non è stato salvato." %></strong> Correggi questi punti:
       <ul><% post.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
     </div>
   <% end %>
@@ -16,7 +19,7 @@
   <header class="dettaglio-testa">
     <div class="campo">
       <%= f.label :title, "Titolo" %>
-      <%= f.text_field :title, class: "campo-titolo", placeholder: "es. Vi presentiamo Elmer", required: true,
+      <%= f.text_field :title, class: "campo-titolo", placeholder: post.story? ? "es. Ricordiamo la festa di Natale" : "es. Vi presentiamo Elmer", required: true,
                        "aria-invalid": post.errors.include?(:title) %>
       <%= field_error(post, :title) %>
     </div>
@@ -26,13 +29,17 @@
         <%= f.label :publish_at, "Data e ora di pubblicazione" %>
         <%= f.datetime_local_field :publish_at, "aria-invalid": post.errors.include?(:publish_at) %>
         <%= field_error(post, :publish_at) %>
-        <span class="aiuto">Facoltativa: è la data prevista, e si può cambiare anche al momento di programmare.</span>
+        <% if post.story? %>
+          <span class="aiuto">Facoltativa: è il giorno in cui pensi di pubblicarla. Le storie non si programmano: si pubblicano con «Pubblica Ora».</span>
+        <% else %>
+          <span class="aiuto">Facoltativa: è la data prevista, e si può cambiare anche al momento di programmare.</span>
+        <% end %>
       </div>
 
       <div class="campo">
         <span class="etichetta">Stato</span>
         <div class="stato-fisso">
-          <%= tag.span(status_label(post.status), class: "pill pill-#{post.status}") %>
+          <%= tag.span(status_label(post.status, story: post.story?), class: "pill pill-#{post.status}") %>
         </div>
       </div>
 
@@ -47,13 +54,22 @@
           <% end %>
         </div>
         <% unless post.draft? %>
-          <span class="aiuto">Il post è già sui social: per cambiare le pagine, spubblicalo prima.</span>
+          <span class="aiuto"><%= post.story? ? "La storia è già sui social: per cambiare le pagine, spubblicala prima." : "Il post è già sui social: per cambiare le pagine, spubblicalo prima." %></span>
         <% end %>
       </fieldset>
     </div>
   </header>
 
   <div class="dettaglio">
+    <% if post.story? %>
+    <section class="riquadro riquadro-testo riquadro-storia">
+      <h2 class="riquadro-titolo">Una storia, senza testo</h2>
+      <p>Sui social escono le immagini e i video qui sotto, uno dopo l'altro, nell'ordine che scegli, e restano visibili
+        per 24 ore. Le scritte da leggere vanno dentro le immagini.</p>
+      <p class="aiuto">Formato consigliato: verticale 9:16 (1080×1920). Su Facebook un video di una storia dura al massimo
+        <%= Post::STORY_VIDEO_MAX %> secondi. Una storia resta una storia: non si trasforma in post.</p>
+    </section>
+    <% else %>
     <section class="riquadro riquadro-testo">
       <div class="riquadro-testa">
         <%= f.label :body, "Testo del post", class: "riquadro-titolo" %>
@@ -61,6 +77,7 @@
       <%= f.text_area :body, rows: 20, class: "testo-post testo-modificabile",
                       placeholder: "Il testo da pubblicare, con emoji, link e hashtag." %>
     </section>
+    <% end %>
 
     <aside class="colonna">
       <section class="riquadro">
@@ -72,7 +89,7 @@
   </div>
 
   <section class="riquadro">
-    <h2>Immagini e video, nell'ordine di caricamento</h2>
+    <h2><%= post.story? ? "Le parti della storia, nell'ordine in cui escono" : "Immagini e video, nell'ordine di caricamento" %></h2>
     <p class="aiuto" data-media-editor-target="hint" <%= "hidden" unless post.media.any?(&:persisted?) %>>
       Trascina le miniature per cambiare l'ordine, oppure usa le frecce ← →.</p>
     <%= field_error(post, :media) %>
@@ -120,7 +137,7 @@
   </section>
 
   <div class="barra-azioni">
-    <%= f.submit class: "bottone" %>
+    <%= f.submit post.persisted? ? (post.story? ? "Salva la storia" : "Salva il post") : (post.story? ? "Crea la storia" : "Crea il post"), class: "bottone" %>
     <%= link_to "Annulla", post.persisted? ? organization_post_path(@organization, post) : organization_posts_path(@organization), class: "bottone bottone-secondario" %>
   </div>
 <% end %>

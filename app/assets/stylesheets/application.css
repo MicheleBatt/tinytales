@@ -241,7 +241,7 @@ h1, h2, h3 { font-family: var(--titoli); font-weight: 600; line-height: 1.25; te
 .vista-griglia .metrica-numero { font-size: 11px; color: var(--tenue); }
 .vista-griglia .icona-statistica { width: 12px; height: 12px; opacity: 0.8; }
 
-/* ---------- «Proponi post con Claude» ---------- */
+/* ---------- «Proponi con Claude» ---------- */
 
 .azioni-testa { display: flex; flex-wrap: wrap; gap: 8px; }
 .bottone.bottone-claude { display: inline-flex; align-items: center; gap: 6px; color: var(--arancio); border-color: #EBC3B3; }
@@ -1033,6 +1033,28 @@ span.scaricabile { display: block; }
 
 .link-pagina-attiva { color: var(--blu); background: var(--blu-chiaro); }
 .pill-neutra { background: var(--superficie-2); color: var(--tenue); border: 1px solid var(--linea); }
+
+/* Post o storia: un'etichetta con la sua icona. La storia ha l'anello colorato delle storie dei social. */
+.tipo { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 1px 8px 1px 5px;
+        border-radius: 999px; white-space: nowrap; vertical-align: middle; border: 1px solid var(--linea); background: var(--superficie); color: var(--tenue); }
+.tipo-icona { width: 11px; height: 11px; flex: none; border-radius: 2px; border: 1.5px solid currentColor; }
+/* Il post: blu dell'app, con l'icona di un riquadro del feed (immagine e righe di testo). */
+.tipo-post { color: var(--blu-scuro); border-color: #c3d4ef; background: var(--blu-chiaro); }
+.tipo-post .tipo-icona { border: none; border-radius: 2.5px; background: linear-gradient(135deg, #4f86d9, var(--blu));
+                         -webkit-mask: linear-gradient(#000 0 0) top / 100% 55% no-repeat, linear-gradient(#000 0 0) bottom / 100% 2px no-repeat, linear-gradient(#000 0 0) 0 72% / 70% 2px no-repeat;
+                         mask: linear-gradient(#000 0 0) top / 100% 55% no-repeat, linear-gradient(#000 0 0) bottom / 100% 2px no-repeat, linear-gradient(#000 0 0) 0 72% / 70% 2px no-repeat; }
+.tipo-story { color: #8a2f7a; border-color: #e4bfdc; background: #fbf1f8; }
+.tipo-story .tipo-icona, .tipo-icona-storia { border: none; border-radius: 50%; background: conic-gradient(#f5a623, #e1306c, #8a3ab9, #f5a623);
+                          -webkit-mask: radial-gradient(circle, transparent 2.5px, #000 3px); mask: radial-gradient(circle, transparent 2.5px, #000 3px); }
+.riga-titolo { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.riga-titolo h3 { min-width: 0; }
+.evento-story .evento-titolo::before { content: "◉ "; color: #c13584; font-size: 10px; }
+.bottone-storia { display: inline-flex; align-items: center; gap: 6px; }
+.bottone-storia .tipo-icona-storia { display: inline-block; width: 13px; height: 13px; }
+.calendario-legenda .legenda-storia::before { border: none; border-radius: 50%; background: conic-gradient(#f5a623, #e1306c, #8a3ab9, #f5a623);
+                                              -webkit-mask: radial-gradient(circle, transparent 2.5px, #000 3px); mask: radial-gradient(circle, transparent 2.5px, #000 3px); }
+.riquadro-storia { display: grid; gap: 6px; align-content: start; }
+.riquadro-storia p { margin: 0; }
 
 .guida-musica { margin: 14px 0; }
 .guida-musica summary { cursor: pointer; font-size: 13px; font-weight: 600; }

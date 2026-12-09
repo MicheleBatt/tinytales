@@ -17,7 +17,7 @@
       <%= link_to @post.title_was || @post.title, organization_post_path(@organization, @post) %> › Modifica
     </nav>
 
-    <h1 class="pagina-titolo">Modifica il post</h1>
+    <h1 class="pagina-titolo"><%= @post.story? ? "Modifica la storia" : "Modifica il post" %></h1>
 
     <%= render "form", post: @post %>
   </div>

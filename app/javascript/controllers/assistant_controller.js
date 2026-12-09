@@ -431,6 +431,7 @@ export default class extends Controller {
     const name = (figure) => figure.querySelector("figcaption > span:first-child").textContent.trim()
     const figures = [...form.querySelectorAll(".galleria-ordinabile figure:not(.da-rimuovere)")]
     return {
+      kind: form.dataset.postKind,
       title: value(FIELDS.titolo.selector),
       body: value(FIELDS.testo.selector),
       notes: value(FIELDS.note.selector),
@@ -515,7 +516,9 @@ export default class extends Controller {
       const content = newline >= 0 ? part.slice(newline + 1).replace(/\n$/, "") : ""
       const closed = index < parts.length - 1
       const kind = info.match(/^proposta:(\w+)/)?.[1]
-      if (withProposals && kind && FIELDS[kind] && closed) container.append(this.proposal(kind, content))
+      // Una storia non ha il campo del testo: una proposta di testo resta un semplice blocco, senza «Applica».
+      const applicable = kind && FIELDS[kind] && (kind !== "testo" || this.postForm()?.querySelector(FIELDS.testo.selector))
+      if (withProposals && applicable && closed) container.append(this.proposal(kind, content))
       else {
         const pre = document.createElement("pre")
         pre.textContent = content || info

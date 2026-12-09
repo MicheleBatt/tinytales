@@ -12,11 +12,15 @@ class Publication < ApplicationRecord
 
   def video? = remote_kind == "video"
 
+  # Una storia: remote_media_ids sono le sue parti, una per immagine o video.
+  def story? = remote_kind == "story"
+
   # L'ultima lettura delle statistiche (quella del giorno più recente).
   def latest_metric = metrics.order(measured_on: :desc).first
 
+  # Di una storia Facebook non dà un indirizzo stabile da aprire: si apre la pagina (social_page.url).
   def remote_url
-    return unless on_social?
+    return unless on_social? && !story?
 
     case social_page.platform
     when "facebook" then "https://www.facebook.com/#{remote_id}"

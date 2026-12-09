@@ -22,6 +22,10 @@ gem "ransack", "~> 4.4"
 gem "devise", "~> 5.0"
 # Permessi: chi può vedere e fare cosa [https://github.com/CanCanCommunity/cancancan]
 gem "cancancan", "~> 3.6"
+
+# Esportazione e importazione dei post in un archivio zip [https://github.com/rubyzip/rubyzip]
+gem "rubyzip", "~> 3.4", require: "zip"
+
 # Miniature delle immagini allegate (Active Storage, con ImageMagick)
 gem "image_processing", "~> 1.14"
 

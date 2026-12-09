@@ -76,7 +76,8 @@ class AssistantMessagesController < ApplicationController
     post = conversation.post
     task = ClaudeTask.start(self.class.task_key(conversation.token),
                             kind: "chat", organization_id: @organization.id,
-                            label: post ? "Claude sta rispondendo nella chat di «#{post.title}»" : "Claude sta rispondendo nella chat di un nuovo post",
+                            label: post ? "Claude sta rispondendo nella chat di «#{post.title}»" :
+                                          "Claude sta rispondendo nella chat di #{form_state['kind'] == 'story' ? 'una nuova storia' : 'un nuovo post'}",
                             url: post && edit_organization_post_path(@organization, post)) do |job|
       reply_work(job, conversation, runner, message, attachments, known)
     end

@@ -17,7 +17,21 @@
   <% else %>
   <% on_pages = social_pages_phrase(post) %>
   <% from_pages = social_pages_phrase(post, from: true) %>
-  <% if post.draft? %>
+  <% if post.draft? && post.story? %>
+    <%# Una storia si pubblica solo subito: Facebook non programma le storie (e l'app non è sempre accesa per farlo lei). %>
+    <%= button_to "Pubblica Ora", publish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone bottone-principale",
+                  form: { data: { turbo_confirm: "La storia «#{post.title}» (#{story_parts(post)}) viene pubblicata subito #{on_pages}, e resterà visibile per 24 ore.",
+                                  turbo_submits_with: "Pubblicazione in corso…",
+                                  confirm_title: "Pubblicare adesso la storia?", confirm_button: "Pubblica Ora",
+                                  busy_message: "Pubblicazione della storia #{on_pages} in corso…" } } %>
+    <% if post.publish_at && !post.date_expired? %>
+      <span class="aiuto">Giorno previsto: <%= publish_time(post) %>. Le storie non si programmano: quel giorno usa «Pubblica Ora».</span>
+    <% elsif post.date_expired? %>
+      <span class="aiuto aiuto-attenzione">Il giorno previsto (<%= publish_time(post) %>) è passato: puoi pubblicarla adesso.</span>
+    <% else %>
+      <span class="aiuto">Le storie non si programmano: si pubblicano con «Pubblica Ora».</span>
+    <% end %>
+  <% elsif post.draft? %>
     <%# Il bottone blu è quello più probabile: Programma se c'è già una data futura, altrimenti Pubblica Ora. %>
     <% future = post.schedulable? %>
     <% replaced = post.publish_at ? " La data impostata (#{publish_time(post)}) verrà sostituita con quella di uscita." : "" %>
@@ -43,6 +57,15 @@
     <% else %>
       <span class="aiuto">Nessuna data prevista: con «Programma» la scegli tu.</span>
     <% end %>
+  <% elsif post.published? && post.story? %>
+    <% gone = post.story_expired? %>
+    <%= button_to "Spubblica", unpublish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone bottone-secondario",
+                  form: { data: { turbo_confirm: gone ? "La storia «#{post.title}» è già scaduta sui social: nell'app tornerà bozza, e potrai pubblicarla di nuovo." :
+                                                        "La storia «#{post.title}» sparisce #{from_pages}. Nell'app resterà come bozza.",
+                                  confirm_title: "Togliere la storia?", confirm_button: "Spubblica", confirm_tone: "pericolo",
+                                  busy_message: (gone ? nil : "Rimozione della storia #{from_pages} in corso…") } } %>
+    <span class="aiuto"><%= gone ? "Scaduta: dopo 24 ore sui social non si vede più. Con «Spubblica» torna bozza, da ripubblicare." :
+                                   "Visibile sui social fino a #{l(post.publish_at + Post::STORY_LIFETIME, format: :short)}." %></span>
   <% elsif post.published? %>
     <%= button_to "Spubblica", unpublish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone bottone-secondario",
                   form: { data: { turbo_confirm: "Il post «#{post.title}» sparisce #{from_pages}. Nell'app resterà come bozza.",
@@ -60,11 +83,12 @@
 
   <span class="azioni-separatore" aria-hidden="true"></span>
   <%= link_to "Modifica", edit_organization_post_path(@organization, post), class: "bottone bottone-secondario" %>
-  <% confirm = post.draft? ? "Il post «#{post.title}» verrà cancellato definitivamente, con le sue immagini e i suoi video. L'azione è irreversibile." :
-                              "Il post «#{post.title}» verrà cancellato definitivamente, e sparirà anche #{from_pages}. L'azione è irreversibile." %>
+  <% noun = the_kind(post, capitalize: true) %>
+  <% confirm = post.draft? || post.story_expired? ? "#{noun} «#{post.title}» verrà cancellat#{post.story? ? 'a' : 'o'} definitivamente, con le sue immagini e i suoi video. L'azione è irreversibile." :
+                              "#{noun} «#{post.title}» verrà cancellat#{post.story? ? 'a' : 'o'} definitivamente, e sparirà anche #{from_pages}. L'azione è irreversibile." %>
   <%= button_to "Elimina", organization_post_path(@organization, post), method: :delete, params: back, class: "bottone bottone-pericolo",
-                form: { data: { turbo_confirm: confirm, confirm_title: "Eliminare il post?", confirm_button: "Elimina", confirm_tone: "pericolo",
-                                busy_message: (post.draft? ? nil : "Eliminazione del post e rimozione #{from_pages} in corso…") } } %>
+                form: { data: { turbo_confirm: confirm, confirm_title: "Eliminare #{the_kind(post)}?", confirm_button: "Elimina", confirm_tone: "pericolo",
+                                busy_message: (post.draft? || post.story_expired? ? nil : "Eliminazione #{post.story? ? 'della storia' : 'del post'} e rimozione #{from_pages} in corso…") } } %>
   <% end %>
 </div>
 <% if inline %></div><% end %>

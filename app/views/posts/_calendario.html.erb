@@ -25,6 +25,7 @@
       <li class="evento-scheduled">Programmato</li>
       <li class="evento-draft">Bozza</li>
       <li class="evento-published">Pubblicato</li>
+      <li class="legenda-storia">Storia</li>
     </ul>
   </div>
 
@@ -40,8 +41,8 @@
            aria-label="<%= l(day, format: :long) %>: <%= pluralize(posts.size, "post", plural: "post") %>">
         <div class="giorno-numero"><%= day.day == 1 ? l(day, format: "%-d %b") : day.day %></div>
         <% posts.each do |post| %>
-          <%= link_to [ @organization, post ], class: "evento evento-#{post.overdue? && post.scheduled? ? 'late' : post.status}",
-                      title: "#{post.title} · #{status_label(post.status)} · #{l(post.publish_at, format: :short)}",
+          <%= link_to [ @organization, post ], class: "evento evento-#{post.overdue? && post.scheduled? ? 'late' : post.status} evento-#{post.kind}",
+                      title: "#{post.kind_label}: #{post.title} · #{status_label(post.status, story: post.story?)} · #{l(post.publish_at, format: :short)}",
                       data: { action: "post-preview#open", preview_url: preview_organization_post_path(@organization, post) }, "aria-haspopup": "dialog" do %>
             <span class="evento-ora"><%= post.publish_at.strftime("%H.%M") %></span>
             <span class="evento-titolo"><%= post.title %></span>
@@ -55,7 +56,7 @@
     <div class="calendario-senza-data">
       <span class="calendario-senza-data-titolo">Senza data</span>
       <% @undated_posts.each do |post| %>
-        <%= link_to [ @organization, post ], class: "evento evento-#{post.status}", title: post.title,
+        <%= link_to [ @organization, post ], class: "evento evento-#{post.status} evento-#{post.kind}", title: "#{post.kind_label}: #{post.title}",
                     data: { action: "post-preview#open", preview_url: preview_organization_post_path(@organization, post) }, "aria-haspopup": "dialog" do %>
           <span class="evento-titolo"><%= post.title %></span>
         <% end %>

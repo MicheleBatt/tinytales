@@ -6,6 +6,13 @@ module SocialPublishers
   # - un post può avere più foto oppure un solo video;
   # - di un post già pubblicato si può cambiare il testo, non le foto;
   # - un'app può modificare solo i post che ha creato lei.
+  #
+  # E per le storie (verificato il 9/12/2026 con tre foto sulla pagina di Creola):
+  # - ogni immagine o video è una storia a sé: pubblicate una dopo l'altra, sul social si vedono in sequenza;
+  # - una foto si carica non pubblicata (/photos) e poi diventa storia (/photo_stories); un video si apre
+  #   (/video_stories, start), si carica su rupload.facebook.com e si pubblica (/video_stories, finish), al massimo 60 secondi;
+  # - niente testo, e niente programmazione: una storia si pubblica subito;
+  # - una storia pubblicata non si modifica; dopo 24 ore scade da sola.
   class Facebook
     MIN_LEAD = 10.minutes
     MAX_LEAD = 30.days
@@ -24,10 +31,12 @@ module SocialPublishers
     end
 
     def publish(post, now: Time.current)
-      create(post, scheduled_at: nil, now:)
+      post.story? ? create_story(post) : create(post, scheduled_at: nil, now:)
     end
 
     def schedule(post, now: Time.current)
+      raise PublishError, "Facebook non programma le storie: pubblicala con «Pubblica Ora»." if post.story?
+
       check_schedule_window!(post.publish_at, now)
       create(post, scheduled_at: post.publish_at, now:)
     end
@@ -35,6 +44,8 @@ module SocialPublishers
     # Un post programmato non ha ancora reazioni: lo ricreiamo con testo, file e ora nuovi.
     # Di un post pubblicato aggiorniamo il testo; le foto Facebook non le lascia cambiare.
     def update(publication, post, now: Time.current)
+      return story_unchanged(publication, post) if post.story?
+
       if post.scheduled?
         # Prima il nuovo, poi via il vecchio: se qualcosa va storto, su Facebook resta almeno una versione.
         check_schedule_window!(post.publish_at, now)
@@ -61,9 +72,16 @@ module SocialPublishers
     end
 
     # Toglie il post dalla pagina. Se su Facebook non c'è più, va bene lo stesso.
-    def remove(publication)
-      delete_quietly(publication.remote_id, ignore_errors: false)
-      publication.remote_media_ids.each { |id| delete_quietly(id) }
+    # Di una storia si tolgono tutte le sue parti; se è già scaduta, sul social non c'è più niente da togliere.
+    def remove(publication, now: Time.current)
+      if publication.story?
+        return if publication.post&.story_expired?(now)
+
+        publication.remote_media_ids.each { |id| delete_quietly(id, ignore_errors: false) }
+      else
+        delete_quietly(publication.remote_id, ignore_errors: false)
+        publication.remote_media_ids.each { |id| delete_quietly(id) }
+      end
     end
 
     private
@@ -98,6 +116,56 @@ module SocialPublishers
         end
         Result.new(remote_id: response.fetch("id"), remote_kind: "feed", remote_media_ids: photo_ids)
       end
+    end
+
+    # Una storia: ogni file, nell'ordine, diventa una storia della pagina. Se una parte non riesce, quelle già
+    # uscite si tolgono: meglio nessuna storia che una storia a metà.
+    # remote_id è la prima parte, remote_media_ids sono tutte le parti (per toglierle e per le statistiche).
+    def create_story(post)
+      media = post.ordered_media
+      raise PublishError, "La storia non ha immagini né video: aggiungine almeno uno." if media.empty?
+
+      too_long = media.find { |file| file.video? && file.blob.metadata["duration"].to_f > Post::STORY_VIDEO_MAX + 0.5 }
+      if too_long
+        raise PublishError, "«#{too_long.filename}» dura #{too_long.blob.metadata["duration"].to_f.round} secondi: " \
+                            "su Facebook il video di una storia dura al massimo #{Post::STORY_VIDEO_MAX} secondi."
+      end
+
+      parts = []
+      begin
+        media.each { |file| parts << (file.video? ? video_story(file) : photo_story(file)) }
+      rescue PublishError
+        parts.each { |id| delete_quietly(id) }
+        raise
+      end
+      Result.new(remote_id: parts.first, remote_kind: "story", remote_media_ids: parts)
+    end
+
+    def photo_story(image)
+      photo_id = upload(image, "#{@page.external_id}/photos", { published: false }).fetch("id")
+      response = call { @client.post("#{@page.external_id}/photo_stories", { photo_id: }) }
+      response.fetch("post_id") { raise PublishError, "Facebook non ha pubblicato la storia con «#{image.filename}»." }
+    end
+
+    def video_story(video)
+      start = call { @client.post("#{@page.external_id}/video_stories", { upload_phase: "start" }) }
+      video_id, url = start.values_at("video_id", "upload_url")
+      raise PublishError, "Facebook non ha preparato il caricamento di «#{video.filename}»." if video_id.blank? || url.blank?
+
+      video.blob.open { |file| call { @client.upload_video(url, file, video.blob.byte_size) } }
+      response = call { @client.post("#{@page.external_id}/video_stories", { video_id:, upload_phase: "finish" }) }
+      response.fetch("post_id") { raise PublishError, "Facebook non ha pubblicato la storia con «#{video.filename}»." }
+    end
+
+    # Una storia già pubblicata su Facebook non si modifica: titolo e note restano dell'app, e i file nuovi valgono solo qui.
+    def story_unchanged(publication, post)
+      warnings = []
+      if publication.synced_media_order != post.ordered_media.map(&:blob_id)
+        warnings << "Una storia già pubblicata non si può modificare: le immagini e i video cambiati valgono solo nell'app. " \
+                    "Per pubblicarli, spubblica la storia e pubblicala di nuovo."
+      end
+      Result.new(remote_id: publication.remote_id, remote_kind: publication.remote_kind,
+                 remote_media_ids: publication.remote_media_ids, warnings:)
     end
 
     def upload(attachment, path, params, video: false)

@@ -20,6 +20,9 @@ Rails.application.routes.draw do
     resources :posts do
       # «Esporta PDF» dall'elenco: il report dei post filtrati, da scaricare.
       get :report, path: "report", on: :collection
+      # «⤓ Esporta ZIP» e «⤒ Importa»: l'archivio completo dei post filtrati, e la sua reimportazione.
+      get :export, path: "archivio", on: :collection
+      post :import, path: "archivio", on: :collection
       # Visualizzazioni e persone raggiunte aggiornate dai social, chieste dal browser dopo il caricamento (Turbo Stream).
       get :stats, path: "statistiche", on: :collection, as: :statistiche
       # I post pubblicati direttamente sulle pagine social, portati nell'app (SocialImport), chiesti dal browser dopo il caricamento.

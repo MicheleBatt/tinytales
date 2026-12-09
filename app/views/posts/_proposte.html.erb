@@ -1,9 +1,9 @@
-<%# La finestra di «Proponi post con Claude». Tre momenti: spiegazione e conferma, lavoro in corso
+<%# La finestra di «Proponi con Claude» (post e storie). Tre momenti: spiegazione e conferma, lavoro in corso
     (stato e anteprime delle proposte), approvazione o annullamento. Gestita dal controller post-suggestions. %>
 <dialog class="proposte" data-post-suggestions-target="dialog" aria-labelledby="proposte-titolo"
         data-action="cancel->post-suggestions#close">
   <header class="proposte-testa">
-    <h2 id="proposte-titolo"><span aria-hidden="true">✦</span> Proponi post con Claude</h2>
+    <h2 id="proposte-titolo"><span aria-hidden="true">✦</span> Proponi post e storie con Claude</h2>
     <button type="button" class="proposte-chiudi" data-post-suggestions-target="close"
             data-action="post-suggestions#close" aria-label="Chiudi">×</button>
   </header>
@@ -11,10 +11,11 @@
   <div class="proposte-corpo">
     <section data-post-suggestions-target="intro" class="proposte-intro">
       <p>Claude esamina i post già previsti <strong>da oggi a <%= l(Date.current + PostSuggestionBatch::HORIZON, format: :long) %></strong>
-        e, se lo ritiene opportuno, propone nuovi post:</p>
+        e, se lo ritiene opportuno, propone nuovi post e nuove storie:</p>
       <ul>
         <li>per coprire i periodi in cui non è prevista nessuna pubblicazione;</li>
-        <li>su argomenti mai trattati, o già trattati ma da rinforzare.</li>
+        <li>su argomenti mai trattati, o già trattati ma da rinforzare;</li>
+        <li>con storie che rinforzano i post vicini, anche nello stesso giorno (le storie si pubblicano con «Pubblica Ora»).</li>
       </ul>
       <p>Conosce il sito, i post dell'app, la memoria del progetto e il lavoro previsto. Può preparare grafiche
         nuove o usare le foto del sito. Se gli manca qualcosa (un dato, una foto) lascia il campo vuoto e lo

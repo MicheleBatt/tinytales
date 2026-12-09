@@ -1,5 +1,14 @@
-# Un post da pubblicare su una o più pagine social della sua organizzazione.
+# Un post o una storia da pubblicare su una o più pagine social della sua organizzazione.
+# Post e storie stanno nella stessa tabella e si gestiscono allo stesso modo (chat con Claude, statistiche, calendario);
+# kind dice che cosa è il record, si sceglie alla creazione e non cambia più. Una storia non ha testo: solo immagini
+# e video, che sul social escono uno dopo l'altro nella stessa storia, nell'ordine degli allegati.
 class Post < ApplicationRecord
+  KINDS = { "post" => "Post", "story" => "Storia" }.freeze
+  # Una storia resta visibile sul social per 24 ore, poi scade da sola.
+  STORY_LIFETIME = 24.hours
+  # Su Facebook un video di una storia dura al massimo 60 secondi.
+  STORY_VIDEO_MAX = 60
+
   enum :status, { draft: "draft", scheduled: "scheduled", published: "published" },
        default: :draft, validate: true
 
@@ -28,6 +37,22 @@ class Post < ApplicationRecord
   def imported? = origin != "tinytales"
 
   def origin_label = { "facebook" => "Facebook" }.fetch(origin, "TinyTales")
+
+  attribute :kind, :string, default: "post"
+  validates :kind, inclusion: { in: KINDS.keys }
+  validate :kind_unchanged, on: :update
+
+  def story? = kind == "story"
+  def kind_label = KINDS.fetch(kind, kind.to_s)
+
+  scope :stories, -> { where(kind: "story") }
+  scope :feed_posts, -> { where(kind: "post") }
+
+  # Una storia pubblicata da più di 24 ore: sul social non si vede più.
+  def story_expired?(now = Time.current) = story? && published? && publish_at.present? && publish_at <= now - STORY_LIFETIME
+
+  # Una storia non ha testo da pubblicare: se ne arriva uno (da un form o da un archivio), si scarta.
+  before_validation { self.body = "" if story? }
 
   validates :title, presence: true
   # La data può mancare solo nelle bozze: chi è programmato o pubblicato ce l'ha sempre.
@@ -66,7 +91,7 @@ class Post < ApplicationRecord
   end
 
   def self.ransackable_attributes(_auth_object = nil)
-    %w[title body notes status publish_at created_at updated_at]
+    %w[title body notes status kind publish_at created_at updated_at]
   end
 
   def self.ransackable_associations(_auth_object = nil)
@@ -129,8 +154,10 @@ class Post < ApplicationRecord
   # - programmare, a una data futura (scelta nella finestra di Programma, o quella già impostata).
   # Un post pubblicato si può sempre spubblicare: torna bozza.
   # Un post importato si pubblica, programma e modifica solo dal social da cui viene.
+  # Una storia, per ora, si pubblica solo subito: Facebook non programma le storie, e l'app non è sempre accesa
+  # per pubblicarle lei all'ora giusta.
   def publishable?(_now = Time.current) = draft? && !imported?
-  def schedulable?(now = Time.current) = draft? && !imported? && publish_at.present? && publish_at > now
+  def schedulable?(now = Time.current) = draft? && !imported? && !story? && publish_at.present? && publish_at > now
   # Una bozza con la data passata: per programmarla bisogna sceglierne una nuova.
   def date_expired?(now = Time.current) = draft? && publish_at.present? && publish_at <= now
 
@@ -169,6 +196,10 @@ class Post < ApplicationRecord
     assigned = changes.respond_to?(:blobs) ? changes.blobs.filter_map(&:id) : []
     current = media_attachments.reload.sort_by(&:id).map(&:blob_id)
     update_column(:media_order, (assigned & current) + (current - assigned))
+  end
+
+  def kind_unchanged
+    errors.add(:kind, "non si può cambiare: un post resta un post e una storia resta una storia") if kind_changed?
   end
 
   def scheduled_time_in_future

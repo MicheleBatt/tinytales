@@ -20,8 +20,12 @@
   <% end %>
 
   <span class="riga-principale" role="cell">
-    <h3><%= post.title %></h3>
-    <span class="riga-estratto"><%= post.body.to_s.lines.first.to_s.strip.presence || "Testo da scrivere" %></span>
+    <span class="riga-titolo"><%= kind_badge(post) %><h3><%= post.title %></h3></span>
+    <% if post.story? %>
+      <span class="riga-estratto">Storia di <%= story_parts(post) %>, in sequenza</span>
+    <% else %>
+      <span class="riga-estratto"><%= post.body.to_s.lines.first.to_s.strip.presence || "Testo da scrivere" %></span>
+    <% end %>
     <span class="riga-segni">
       <% if post.notes.present? %><span class="segno">note</span><% end %>
       <% if post.media.any? { |file| placeholder?(file) } %><span class="segno segno-avviso">immagine provvisoria</span><% end %>

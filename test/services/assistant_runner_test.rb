@@ -514,4 +514,38 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_nil @conversation.outbox_file("../../../config/master.key")
     assert_nil @conversation.outbox_file("manca.png")
   end
+
+  test "nella chat di un post Claude sa che prepara un post, e non può fare storie" do
+    prompt = AssistantRunner.new(@conversation).system_prompt
+    assert_includes prompt, "## Stai lavorando su un post"
+    assert_includes prompt, "«Nuova storia»"
+    assert_not_includes prompt, "## Stai lavorando su una storia"
+    assert_includes AssistantRunner.new(@conversation).prompt("ciao"), "Testo del post:"
+  end
+
+  test "nella chat di una storia Claude prepara solo la storia: niente testo, immagini verticali in sequenza" do
+    story = organizations(:creola).posts.create!(kind: "story", title: "Ricordiamo la festa", user: users(:michele))
+    conversation = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, post: story)
+    runner = AssistantRunner.new(conversation, form_state: { kind: "post", body: "un testo" })
+    prompt = runner.system_prompt
+    assert_includes prompt, "## Stai lavorando su una storia"
+    assert_includes prompt, "non usare mai `proposta:testo`"
+    assert_includes prompt, "9:16 (1080×1920)"
+    assert_not_includes prompt, "## Stai lavorando su un post"
+    message = runner.prompt("ciao")
+    assert_includes message, "Storia: id #{story.id}"
+    assert_includes message, "Testo: nessuno (una storia non ha testo)"
+    assert_not_includes message, "un testo"
+  ensure
+    FileUtils.rm_rf(conversation.outbox) if conversation
+  end
+
+  test "una storia nuova, non ancora salvata, si riconosce dallo stato del form" do
+    conversation = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid)
+    assert AssistantRunner.new(conversation, form_state: { "kind" => "story" }).story?
+    assert_not AssistantRunner.new(conversation, form_state: { "kind" => "altro" }).story?
+    assert_includes AssistantRunner.new(conversation, form_state: { "kind" => "story" }).prompt("ciao"), "Storia: nuova, non ancora salvata"
+  ensure
+    FileUtils.rm_rf(conversation.outbox) if conversation
+  end
 end

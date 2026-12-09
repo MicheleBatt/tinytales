@@ -28,6 +28,7 @@ class PostSync
   end
 
   def schedule!
+    ensure_transition!(!post.story?, "Le storie non si programmano: si pubblicano subito con «Pubblica Ora».")
     ensure_transition!(post.schedulable?(@now), "Per programmare il post scegli una data di pubblicazione nel futuro.")
     post.validate!
     create_everywhere(:schedule)
@@ -80,7 +81,7 @@ class PostSync
 
   def create_everywhere(action)
     list = publications.to_a
-    raise Error, "Il post non ha nessuna pagina social: sceglila con «Modifica»." if list.empty?
+    raise Error, "#{post.story? ? 'La storia' : 'Il post'} non ha nessuna pagina social: sceglila con «Modifica»." if list.empty?
 
     done = []
     list.each do |publication|
@@ -96,7 +97,7 @@ class PostSync
 
   def undo(publications)
     publications.each do |publication|
-      publisher_for(publication).remove(publication)
+      publisher_for(publication).remove(publication, now: @now)
       publication.clear_remote!
     rescue SocialPublishers::PublishError
       # Resta segnato con il suo id: si potrà togliere a mano.
@@ -111,7 +112,7 @@ class PostSync
         next "#{publication.social_page.name}: #{NOT_LINKED}. Se è ancora online, toglilo da Facebook a mano."
       end
 
-      publisher_for(publication).remove(publication)
+      publisher_for(publication).remove(publication, now: @now)
       publication.clear_remote!
       nil
     rescue SocialPublishers::PublishError => error

@@ -12,7 +12,9 @@ class AssistantGuideTest < ActionDispatch::IntegrationTest
       assert response.body.index("regole-doro-titolo") < response.body.index("come-crea-titolo")
       assert_select "section.come-crea" do
         assert_select "h2", "Come Claude crea immagini e video"
-        assert_select "h3.come-crea-titoletto", 3
+        assert_select "h3.come-crea-titoletto", 4
+        assert_select "h3.come-crea-titoletto", "Ogni scelta è voluta: niente inerzia"
+        assert_select ".regola-doro h3", "Un'invenzione per ogni grafica"
         assert_select "ol li.regola-doro", 6, "i sei passi di una grafica"
         assert_select "ul.linguaggi-video li.regola-doro", VideoLanguages.languages.size
         assert_select "ul.linguaggi-video h3", VideoLanguages.names.first

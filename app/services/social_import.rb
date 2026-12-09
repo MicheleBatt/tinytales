@@ -46,7 +46,9 @@ module SocialImport
       PostMetrics.brake(@page, result, now: @now)
       result.errors.each { |error| log(:warn, error) }
 
-      publications = @page.publications.includes(:post).where.not(remote_id: nil).to_a
+      # Le storie non stanno nel feed della pagina: non vanno confrontate con i post letti, altrimenti sembrerebbero
+      # eliminate da Facebook (e scadono comunque da sole dopo 24 ore).
+      publications = @page.publications.includes(:post).joins(:post).merge(Post.feed_posts).where.not(remote_id: nil).to_a
       by_remote = publications.each_with_object({}) { |p, map| [ p.remote_id, p.remote_post_id ].compact.each { |id| map[id] = p } }
       seen = Set.new
       result.posts.each do |remote|

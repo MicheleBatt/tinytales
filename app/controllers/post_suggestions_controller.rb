@@ -1,4 +1,4 @@
-# «Proponi post con Claude» dall'elenco dei post di un'organizzazione (indirizzi sotto /organizzazioni/:id).
+# «Proponi con Claude» dall'elenco dei post di un'organizzazione (indirizzi sotto /organizzazioni/:id).
 #   POST   /proposte                   avvia Claude in background (ClaudeTask) e risponde subito
 #   GET    /proposte/:token/eventi?da= gli eventi dal numero da in poi:
 #                                      { type: "activity" | "status", text: }, { type: "proposal", proposal: },
@@ -146,6 +146,7 @@ class PostSuggestionsController < ApplicationController
   def preview(batch, proposal)
     time = Time.zone.parse(proposal["publish_at"])
     proposal.slice("id", "title", "body", "notes", "reason").merge(
+      "kind" => proposal["kind"] || "post",
       "date" => helpers.l(time, format: :short),
       "when" => helpers.days_label(time),
       "files" => proposal["files"].map do |name|

@@ -1,4 +1,4 @@
-# Claude Code in background per «Proponi post con Claude»: stesso motore e stessi permessi della chat
+# Claude Code in background per «Proponi con Claude»: stesso motore e stessi permessi della chat
 # (legge contesto dell'organizzazione, app e memoria; scrive solo nella cartella di lavoro; post in sola lettura con bin/assistant),
 # ma con istruzioni proprie, più tempo a disposizione e senza riprendere conversazioni precedenti.
 class SuggestionRunner < AssistantRunner
@@ -32,9 +32,9 @@ class SuggestionRunner < AssistantRunner
     <<~TXT
       [Richiesta]
       Oggi è #{I18n.l(@today, format: :long)}. Esamina il periodo da oggi a #{I18n.l(last, format: :long)}
-      e proponi i nuovi post che ritieni opportuni, come descritto nelle istruzioni.
+      e proponi i nuovi post e le nuove storie che ritieni opportuni, come descritto nelle istruzioni.
 
-      [Post già presenti nell'app, per data]
+      [Post e storie già presenti nell'app, per data]
       #{existing_posts}
     TXT
   end
@@ -44,7 +44,7 @@ class SuggestionRunner < AssistantRunner
   def existing_posts
     organization.posts.order(Arel.sql("publish_at NULLS FIRST"), :id).map do |post|
       date = post.publish_at ? I18n.l(post.publish_at, format: :long) : "senza data"
-      "- id #{post.id} · #{PostsController.helpers.status_label(post.status)} · #{date} · #{post.title}"
+      "- id #{post.id} · #{post.story? ? 'storia' : 'post'} · #{PostsController.helpers.status_label(post.status, story: post.story?)} · #{date} · #{post.title}"
     end.join("\n").presence || "(nessuno)"
   end
 

@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { followEvents } from "claude_events"
 
-// «Proponi post con Claude»: la finestra che avvia Claude in background, ne mostra l'avanzamento
+// «Proponi con Claude» (post e storie): la finestra che avvia Claude in background, ne mostra l'avanzamento
 // e le proposte una alla volta. Ogni proposta si può creare subito come bozza o scartare (con i suoi file);
 // alla fine quelle rimaste si creano o si scartano tutte insieme.
 // Claude lavora sul server: chiudendo la finestra o lasciando la pagina il lavoro continua, e riaprendo
@@ -143,10 +143,22 @@ export default class extends Controller {
       photo.textContent = "senza immagine"
     }
     card.querySelector(".proposta-post-data").textContent = [proposal.date, proposal.when].filter(Boolean).join(" · ")
-    card.querySelector(".proposta-post-titolo").textContent = proposal.title
+    const story = proposal.kind === "story"
+    const title = card.querySelector(".proposta-post-titolo")
+    title.textContent = proposal.title
+    // Post o storia, come nell'elenco dei post.
+    const badge = document.createElement("span")
+    badge.className = `tipo tipo-${story ? "story" : "post"}`
+    badge.innerHTML = `<span class="tipo-icona" aria-hidden="true"></span>`
+    badge.append(story ? "Storia" : "Post")
+    title.prepend(badge)
     const firstLine = (proposal.body || "").split("\n").find((line) => line.trim())
-    card.querySelector(".proposta-post-estratto").textContent = firstLine || "Testo da scrivere"
+    const parts = proposal.files.length
+    card.querySelector(".proposta-post-estratto").textContent = story
+      ? `Storia di ${parts} ${parts === 1 ? "parte" : "parti"}, in sequenza, senza testo`
+      : firstLine || "Testo da scrivere"
     card.querySelector(".proposta-post-motivo").textContent = proposal.reason
+    if (story) card.querySelector(".proposta-post-dettagli").hidden = true
     card.querySelector(".proposta-post-corpo").textContent = proposal.body || "(nessun testo)"
     card.querySelector(".proposta-post-note").textContent = proposal.notes || ""
     if (proposal.notes) card.classList.add("con-note")
@@ -293,7 +305,7 @@ export default class extends Controller {
     this.openerTargets.forEach((button) => {
       button.classList.toggle("al-lavoro", phase === "running")
       button.querySelector(".etichetta").textContent =
-        phase === "running" ? "Claude al lavoro…" : phase === "final" ? "Proposte di Claude pronte" : "Proponi post con Claude"
+        phase === "running" ? "Claude al lavoro…" : phase === "final" ? "Proposte di Claude pronte" : "Proponi con Claude"
     })
   }
 

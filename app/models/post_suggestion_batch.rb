@@ -1,4 +1,4 @@
-# Una sessione di «Proponi post con Claude»: le proposte di post che Claude prepara in background.
+# Una sessione di «Proponi con Claude»: le proposte di post e storie che Claude prepara in background.
 # Finché la persona non le approva restano fuori dal database, in tmp/proposte/<token>:
 # un file proposte.json e i file (grafiche, foto) da allegare.
 # Approvando, quelle tenute diventano bozze vere; annullando, la cartella viene cancellata.
@@ -82,14 +82,23 @@ class PostSuggestionBatch
       raise InvalidProposal, "«#{title}»: la data #{I18n.l(publish_at, format: :short)} è fuori dai prossimi tre mesi"
     end
 
+    kind = { "post" => "post", "storia" => "story", "story" => "story" }[raw["tipo"].to_s.strip.downcase]
+    raise InvalidProposal, "«#{title}»: tipo mancante o non valido (\"post\" o \"storia\")" if raw["tipo"].present? && kind.nil?
+
+    kind ||= "post"
+    files = Array(raw["file"]).filter_map { |path| import_file(path) }.uniq.first(10)
+    raise InvalidProposal, "«#{title}»: una storia senza immagini né video" if kind == "story" && files.empty?
+
     proposal = {
       "id" => (list.map { |p| p["id"] }.max || 0) + 1,
+      "kind" => kind,
       "title" => title.truncate(200),
-      "body" => raw["testo"].to_s.strip,
+      # Una storia non ha testo.
+      "body" => kind == "story" ? "" : raw["testo"].to_s.strip,
       "notes" => raw["note"].to_s.strip,
       "reason" => raw["motivo"].to_s.strip,
       "publish_at" => publish_at.iso8601,
-      "files" => Array(raw["file"]).filter_map { |path| import_file(path) }.uniq.first(10)
+      "files" => files
     }
     list << proposal
     proposal
@@ -158,7 +167,7 @@ class PostSuggestionBatch
   # Le bozze sono sulla pagina Facebook dell'organizzazione (se è abilitata), con i file della proposta.
   def create_post(proposal, user:)
     pages = organization.publishing_pages.select { |page| page.platform == "facebook" }
-    post = organization.posts.new(user:, title: proposal["title"], body: proposal["body"].to_s,
+    post = organization.posts.new(user:, kind: proposal["kind"] == "story" ? "story" : "post", title: proposal["title"], body: proposal["body"].to_s,
                                   notes: proposal["notes"].presence, publish_at: Time.zone.parse(proposal["publish_at"]),
                                   status: :draft, social_pages: pages)
     post.media = proposal["files"].filter_map { |name| file(name) }.map do |path|

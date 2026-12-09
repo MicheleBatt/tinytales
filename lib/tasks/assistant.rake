@@ -8,11 +8,11 @@ namespace :assistant do
     abort "Organizzazione non trovata. #{e.message}"
   end
 
-  desc "Elenco dei post (per l'assistente): id, stato, data, titolo"
+  desc "Elenco dei post e delle storie (per l'assistente): id, tipo, stato, data, titolo"
   task posts: :environment do
     assistant_organization.posts.newest_first.each do |post|
       date = post.publish_at ? I18n.l(post.publish_at, format: :short) : "senza data"
-      puts [ post.id, post.status, date, post.title ].join(" | ")
+      puts [ post.id, post.story? ? "storia" : "post", post.status, date, post.title ].join(" | ")
     end
   end
 
@@ -20,7 +20,7 @@ namespace :assistant do
   task post: :environment do
     post = assistant_organization.posts.includes(publications: :social_page).find(ENV.fetch("ID"))
     data = {
-      id: post.id, title: post.title, status: post.status,
+      id: post.id, kind: post.story? ? "storia" : "post", title: post.title, status: post.status,
       publish_at: post.publish_at&.iso8601, body: post.body, notes: post.notes,
       social_pages: post.publications.map { |p| { name: p.social_page.name, platform: p.social_page.platform,
                                                    online: p.on_social?, url: p.remote_url, error: p.sync_error } },

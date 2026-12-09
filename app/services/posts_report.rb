@@ -70,7 +70,7 @@ class PostsReport
     list = []
     list << "Data di pubblicazione da definire." if post.publish_at.nil?
     list << "La data prevista (#{I18n.l(post.publish_at, format: :long)}) è passata: va scelta una nuova data." if post.date_expired?(@generated_at)
-    list << "Manca il testo del post." if post.body.blank?
+    list << "Manca il testo del post." if post.body.blank? && !post.story?
     post.body.to_s.scan(PLACEHOLDER).uniq.each { |text| list << "Da completare nel testo: «#{text}»." }
     list << "Mancano immagini o video." if post.media.empty?
     post.ordered_media.select { |file| file.filename.to_s.start_with?("PROVVISORIA_") }

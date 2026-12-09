@@ -12,15 +12,15 @@
 <div class="titolo-con-azione pagina-testa">
   <div>
     <h1 class="pagina-titolo">Post</h1>
-    <p class="pagina-sotto">I post delle pagine social della scuola</p>
+    <p class="pagina-sotto">I post e le storie delle pagine social della scuola</p>
   </div>
   <div class="azioni-testa">
     <% editor = can?(:edit_content, @organization) %>
     <% if editor %>
     <button type="button" class="bottone bottone-claude" data-action="post-suggestions#open"
             data-post-suggestions-target="opener" aria-haspopup="dialog"
-            title="Claude esamina i prossimi tre mesi e propone dei post">
-      <span class="stellina" aria-hidden="true">✦</span> <span class="etichetta">Proponi post con Claude</span>
+            title="Claude esamina i prossimi tre mesi e propone post e storie">
+      <span class="stellina" aria-hidden="true">✦</span> <span class="etichetta">Proponi con Claude</span>
     </button>
     <% end %>
     <%= link_to "♪ Musicoteca", organization_music_tracks_path(@organization), class: "bottone bottone-secondario",
@@ -30,7 +30,33 @@
             title="Il report in PDF dei post, con i filtri impostati qui sotto"
             data-controller="report-export" data-action="report-export#download"
             data-report-export-url-value="<%= report_organization_posts_path(@organization) %>">⤓ Esporta PDF</button>
-    <% if editor %><%= link_to "Nuovo post", new_organization_post_path(@organization), class: "bottone bottone-principale" %><% end %>
+    <button type="button" form="filtri-post" class="bottone bottone-secondario bottone-esporta"
+            title="L'archivio completo dei post filtrati (file, statistiche e chat con Claude), da reimportare con «Importa»"
+            data-controller="report-export" data-action="report-export#download"
+            data-report-export-url-value="<%= export_organization_posts_path(@organization) %>"
+            data-report-export-message-value="Esportazione dei post in un archivio ZIP…"
+            data-report-export-wait-value="Sto raccogliendo testi, immagini, video, statistiche e chat con Claude dei post scelti con i filtri. Il file si scaricherà da solo."
+            data-report-export-slow-value="Ci sta mettendo più del solito: con tanti video l'archivio è grande e serve qualche secondo in più."
+            data-report-export-error-value="L'archivio non è stato creato"
+            data-report-export-fallback-name-value="archivio-post.zip">⤓ Esporta ZIP</button>
+    <% if editor %>
+    <%= form_with url: import_organization_posts_path(@organization), multipart: true, class: "form-importa",
+                  data: { controller: "archive-import", turbo_confirm: "I post dell'archivio verranno aggiunti a quelli di questa organizzazione, con file, statistiche e chat con Claude. Quelli già presenti (stesso titolo, testo e data) si saltano.",
+                          confirm_title: "Importare l'archivio?", confirm_button: "Importa",
+                          busy_message: "Importazione dei post dall'archivio…" } do %>
+      <input type="file" name="archivio" accept=".zip,application/zip" hidden
+             data-archive-import-target="input" data-action="archive-import#submit">
+      <button type="button" class="bottone bottone-secondario" data-action="archive-import#choose"
+              title="Ricrea i post da un archivio ZIP fatto con «Esporta ZIP»">⤒ Importa</button>
+    <% end %>
+    <% end %>
+    <% if editor %>
+      <%= link_to new_organization_post_path(@organization, tipo: "storia"), class: "bottone bottone-secondario bottone-storia",
+                  title: "Una storia: immagini e video verticali in sequenza, senza testo, visibili sui social per 24 ore" do %>
+        <span class="tipo-icona tipo-icona-storia" aria-hidden="true"></span> Nuova storia
+      <% end %>
+      <%= link_to "Nuovo post", new_organization_post_path(@organization), class: "bottone bottone-principale" %>
+    <% end %>
   </div>
 </div>
 <%= render "proposte" if editor %>
@@ -68,6 +94,10 @@
   <div class="filtro">
     <%= f.label :status_eq, "Stato" %>
     <%= f.select :status_eq, status_options, include_blank: "Tutti" %>
+  </div>
+  <div class="filtro">
+    <%= f.label :kind_eq, "Tipo" %>
+    <%= f.select :kind_eq, [ [ "Solo post", "post" ], [ "Solo storie", "story" ] ], include_blank: "Post e storie" %>
   </div>
   <div class="filtro">
     <%= f.label :social_pages_id_eq, "Pagina social" %>

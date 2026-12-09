@@ -60,7 +60,7 @@ class PostSuggestionsTest < ActionDispatch::IntegrationTest
 
   test "l'elenco ha il bottone e la finestra con la spiegazione" do
     get organization_posts_path(organizations(:creola))
-    assert_select ".azioni-testa button.bottone-claude[data-action='post-suggestions#open']", /Proponi post con Claude/
+    assert_select ".azioni-testa button.bottone-claude[data-action='post-suggestions#open']", /Proponi con Claude/
     assert_select "dialog.proposte .proposte-intro", /Nel database\s+non viene salvato niente/
   end
 

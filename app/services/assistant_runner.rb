@@ -72,7 +72,20 @@ class AssistantRunner
   def working_dir = context_folders.first || @conversation.outbox
 
   # Memoria e trascrizioni di Claude Code per la cartella da cui parte: ~/.claude/projects/<percorso con i trattini>.
-  def claude_project_dir = CLAUDE_PROJECTS.join(working_dir.to_s.gsub(/[^A-Za-z0-9]/, "-"))
+  def claude_project_dir = self.class.project_dir_for(working_dir)
+
+  # Dove Claude Code tiene le trascrizioni (nei test si cambia, per non toccare quelle vere).
+  cattr_accessor :claude_projects, default: CLAUDE_PROJECTS
+
+  def self.project_dir_for(working_dir) = claude_projects.join(working_dir.to_s.gsub(/[^A-Za-z0-9]/, "-"))
+
+  # La trascrizione di Claude Code di una chat (anche se non c'è più), senza creare cartelle: per l'archivio dei post.
+  def self.transcript_path(conversation, session_id = conversation.claude_session_id)
+    return unless session_id.to_s.match?(/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/)
+
+    folder = conversation.organization.context_folders.first || AssistantConversation::OUTBOX_ROOT.join(conversation.token)
+    project_dir_for(folder).join("#{session_id}.jsonl")
+  end
 
   # La memoria del progetto della cartella di contesto, se c'è.
   def memory_dir
@@ -200,8 +213,49 @@ class AssistantRunner
     { app_root: Rails.root, outbox: @conversation.outbox, resources: RESOURCES, assistant_bin: ASSISTANT_BIN,
       organization: organization.name, context: context_description, organization_section:,
       context_site_summary:, context_site_section:, golden_rules: GoldenRules.text, # le regole d'oro, uguali per chat, proposte e analisi
-      video_languages: } # i linguaggi video, mescolati una volta per avvio
+      video_languages:, # i linguaggi video, mescolati una volta per avvio
+      kind_section: } # post o storia: che cosa si sta preparando in questa chat
   end
+
+  # Post o storia: quello del post della chat, oppure (per un record nuovo) quello del form, che arriva con lo stato.
+  # Non cambia mai: in una chat di un post Claude prepara solo il post, in quella di una storia solo la storia.
+  def kind
+    @conversation.try(:post)&.kind || (@form_state[:kind].to_s == "story" ? "story" : "post")
+  end
+
+  def story? = kind == "story"
+
+  KIND_SECTIONS = {
+    "post" => <<~TXT,
+      ## Stai lavorando su un post
+
+      Questa pagina crea o modifica un **post**: un testo con, se servono, immagini o video. Qui prepari solo il post:
+      non puoi trasformarlo in una storia, né creare storie. Se la persona ti chiede una storia, spiegale che le storie
+      si creano dall'elenco dei post con «Nuova storia» (e lì potrai aiutarla).
+    TXT
+    "story" => <<~TXT
+      ## Stai lavorando su una storia
+
+      Questa pagina crea o modifica una **storia**, non un post. Una storia:
+      - **non ha testo**: non usare mai `proposta:testo`. Tutto ciò che va letto sta dentro le immagini e i video;
+      - è fatta di una o più **immagini o video verticali 9:16 (1080×1920)**, che sui social escono uno dopo l'altro,
+        nell'ordine degli allegati: le immagini restano per qualche secondo (circa 5), un video dura **al massimo 60 secondi**.
+        Di solito bastano 1–4 parti, e ogni parte porta una sola idea;
+      - resta visibile **24 ore** e **non si programma**: la persona la pubblica con «Pubblica Ora» il giorno previsto
+        (con `proposta:data` indichi quel giorno e l'ora migliore);
+      - di norma **rinforza** un post recente o imminente (un evento, una scadenza, un invito, un ringraziamento), oppure
+        racconta un momento in modo rapido e diretto: poche parole grandi, leggibili in un attimo, e un invito chiaro.
+      Le grafiche si fanno con il comando `grafica` in formato `verticale`, i video con `"formato": "verticale"`. Per una
+      storia scegli tu fra una sequenza di immagini e un video breve: qui la regola «di norma un video» non vale, conta la
+      lettura immediata. Tieni libere le fasce in alto e in basso (circa 250 px), dove il social mette il nome della pagina
+      e il campo per rispondere. Il logo c'è sempre, come in ogni grafica. Una locandina 4:5 già pronta si può usare così
+      com'è (il social la completa ai bordi), ma una versione verticale fatta da te rende di più.
+      Qui prepari solo la storia: non puoi trasformarla in un post, né creare post. Se la persona ti chiede un post,
+      spiegale che i post si creano dall'elenco con «Nuovo post».
+    TXT
+  }.freeze
+
+  def kind_section = KIND_SECTIONS.fetch(kind)
 
   # Una volta sola per runner: chat e proposte (che rileggono la sezione Video) vedono lo stesso ordine.
   def video_languages
@@ -373,17 +427,14 @@ class AssistantRunner
     new_files = Array(s[:new_files]).presence&.join(", ")
     <<~TXT
       [Stato attuale del form, anche se non ancora salvato]
-      Post: #{@conversation.post_id ? "id #{@conversation.post_id}" : "nuovo, non ancora salvato"} · stato: #{s[:status].presence || "bozza"}
+      #{story? ? "Storia" : "Post"}: #{@conversation.post_id ? "id #{@conversation.post_id}" : "nuov#{story? ? 'a' : 'o'}, non ancora salvat#{story? ? 'a' : 'o'}"} · stato: #{s[:status].presence || "bozza"}
       Titolo: #{s[:title]}
       Data e ora di pubblicazione: #{s[:publish_at].presence || "non impostata"}
       Pagine social: #{Array(s[:pages]).join(", ").presence || "nessuna"}
       File già allegati, in ordine: #{media}#{"\nNuovi file scelti, da caricare: #{new_files}" if new_files}
       Note:
       #{s[:notes].presence || "(nessuna)"}
-      Testo del post:
-      <<<
-      #{s[:body]}
-      >>>
+      #{story? ? "Testo: nessuno (una storia non ha testo)" : "Testo del post:\n<<<\n#{s[:body]}\n>>>"}
       #{attachments_section(attachments)}
       #{internet_section}
       #{history}

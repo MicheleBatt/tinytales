@@ -1,8 +1,8 @@
 class PostsController < ApplicationController
   include OrganizationScoped
-  self.read_only_actions = %i[index show preview report stats import_social]
+  self.read_only_actions = %i[index show preview report export stats import_social]
 
-  SEARCH_FIELDS = %i[title_or_body_or_notes_cont status_eq social_pages_id_eq origin_kind with_media
+  SEARCH_FIELDS = %i[title_or_body_or_notes_cont status_eq kind_eq social_pages_id_eq origin_kind with_media
                      publish_at_gteq publish_at_lteq notes_present s].freeze
   ORIGIN_FILTERS = { "app" => "creati nell'app", "social" => "pubblicati direttamente sui social" }.freeze
   MEDIA_FILTER_LABELS = { "any" => "con immagini o video", "image" => "con almeno un'immagine",
@@ -74,24 +74,61 @@ class PostsController < ApplicationController
     render json: { error: error.message }, status: :internal_server_error
   end
 
+  # «⤓ Esporta ZIP» dall'elenco: l'archivio completo dei post filtrati, nell'ordine dell'elenco, da reimportare con «⤒ Importa».
+  # Contiene file, pagine social con le statistiche e le chat con Claude con i loro file (PostsArchive).
+  def export
+    posts = filtered_posts.includes(:user, assistant_conversation: :messages)
+    sort = @q.sorts.map { |sort| "#{sort.name} #{sort.dir}" }.join(", ")
+    # Con i video l'archivio pesa anche più di un GB: si scrive su disco e si manda a pezzi (send_file), senza tenerlo
+    # in memoria. Non si può cancellare prima che sia partito: lo fa l'esportazione successiva, passata un'ora.
+    folder = Rails.root.join("tmp", "archivi").tap(&:mkpath)
+    folder.glob("*.zip").each { |old| old.delete if old.mtime < 1.hour.ago }
+    path = folder.join("#{SecureRandom.uuid}.zip")
+    PostsArchive::Exporter.new(posts, organization: @organization, filters: filters_summary, sort:).write(path)
+    send_file path, type: "application/zip", disposition: "attachment",
+                    filename: "archivio-post-#{@organization.name.parameterize}-#{Date.current.iso8601}.zip"
+  rescue StandardError
+    FileUtils.rm_f(path) if path
+    raise
+  end
+
+  # «⤒ Importa» dall'elenco: ricrea i post di un archivio fatto da «Esporta ZIP», con file, statistiche e chat.
+  def import
+    upload = params[:archivio]
+    unless upload.respond_to?(:path) && File.extname(upload.original_filename.to_s).casecmp?(".zip")
+      return redirect_to(organization_posts_path(@organization), alert: "Scegli un archivio .zip esportato da TinyTales.", status: :see_other)
+    end
+
+    result = PostsArchive::Importer.new(upload.path, organization: @organization, user: current_user).run
+    created = { 0 => "Nessun post importato", 1 => "1 post importato" }.fetch(result.created, "#{result.created} post importati")
+    notice = [ "#{created}.",
+               ("#{result.skipped == 1 ? '1 post era già presente ed è stato saltato' : "#{result.skipped} post erano già presenti e sono stati saltati"}." if result.skipped.positive?) ].compact.join(" ")
+    redirect_to organization_posts_path(@organization), notice:, flash: { warnings: result.warnings }, status: :see_other
+  rescue PostsArchive::Error => error
+    redirect_to organization_posts_path(@organization), alert: "Importazione non riuscita: #{error.message} Nessun post è stato creato.", status: :see_other
+  end
+
   # L'anteprima del post nel popup della vista a calendario (solo il contenuto, senza layout).
   def preview
     points = PostStats.series([ @post.id ])[@post.id] || []
     render partial: "anteprima", locals: { post: @post, return_to: back_path, stats_points: points }
   end
 
+  # «Nuovo post» e «Nuova storia» aprono lo stesso form: ?tipo=storia lo apre per una storia, senza il testo.
   def new
     # Un post nuovo esce di solito sulla pagina Facebook: la proponiamo già selezionata.
-    @post = @organization.posts.new(social_pages: @social_pages.select { |page| page.platform == "facebook" })
+    @post = @organization.posts.new(kind: params[:tipo] == "storia" ? "story" : "post",
+                                    social_pages: @social_pages.select { |page| page.platform == "facebook" })
   end
 
   # Ogni post nasce bozza: lo stato si cambia solo con i pulsanti della pagina del post.
+  # Post o storia si sceglie qui, una volta per tutte (post[kind]): dopo non si cambia più.
   def create
-    @post = @organization.posts.new(post_params.merge(status: :draft, user: current_user))
+    @post = @organization.posts.new(post_params.merge(kind: chosen_kind, status: :draft, user: current_user))
 
     if @post.save
       @organization.assistant_conversations.where(token: params[:assistant_token].to_s, post_id: nil).update_all(post_id: @post.id)
-      redirect_to [ @organization, @post ], notice: "Post creato.", status: :see_other
+      redirect_to [ @organization, @post ], notice: @post.story? ? "Storia creata." : "Post creato.", status: :see_other
     else
       discard_media_changes
       render :new, status: :unprocessable_content
@@ -109,7 +146,8 @@ class PostsController < ApplicationController
 
     if @post.update(post_params)
       warnings = PostSync.new(@post).update!
-      notice = @post.draft? ? "Modifiche salvate." : "Modifiche salvate anche sui social."
+      # Una storia già pubblicata non si modifica sul social: le modifiche restano nell'app.
+      notice = @post.draft? || @post.story? ? "Modifiche salvate." : "Modifiche salvate anche sui social."
       notice = "Modifiche salvate." if warnings.any?
       redirect_to [ @organization, @post ], notice:, flash: { warnings: }, status: :see_other
     else
@@ -122,13 +160,15 @@ class PostsController < ApplicationController
     return refuse_imported if @post.imported?
 
     warnings = PostSync.new(@post).destroy!
-    redirect_to back_path || organization_posts_path(@organization), notice: "Post «#{@post.title}» eliminato, anche dai social.", flash: { warnings: }, status: :see_other
+    notice = @post.story? ? "Storia «#{@post.title}» eliminata, anche dai social." : "Post «#{@post.title}» eliminato, anche dai social."
+    redirect_to back_path || organization_posts_path(@organization), notice:, flash: { warnings: }, status: :see_other
   rescue PostSync::Error => error
-    fail_with("Il post non è stato eliminato. #{error.message}", title: "Eliminazione non riuscita")
+    fail_with("#{@post.story? ? 'La storia non è stata eliminata' : 'Il post non è stato eliminato'}. #{error.message}", title: "Eliminazione non riuscita")
   end
 
   def publish
-    sync(notice: "Post pubblicato sui social.", failure: "Pubblicazione non riuscita") { |s| s.publish! }
+    notice = @post.story? ? "Storia pubblicata sui social: resterà visibile per 24 ore." : "Post pubblicato sui social."
+    sync(notice:, failure: "Pubblicazione non riuscita") { |s| s.publish! }
   end
 
   # Dalla finestra di conferma può arrivare una nuova data (publish_at): vale per Facebook e per l'app.
@@ -149,7 +189,8 @@ class PostsController < ApplicationController
     if @post.scheduled?
       sync(notice: "Programmazione annullata: nell'app il post è di nuovo una bozza.", failure: "Annullamento della programmazione non riuscito") { |s| s.unpublish! }
     else
-      sync(notice: "Post tolto dai social: nell'app è di nuovo una bozza.", failure: "Rimozione dai social non riuscita") { |s| s.unpublish! }
+      notice = @post.story? ? "Storia tolta dai social: nell'app è di nuovo una bozza." : "Post tolto dai social: nell'app è di nuovo una bozza."
+      sync(notice:, failure: "Rimozione dai social non riuscita") { |s| s.unpublish! }
     end
   end
 
@@ -159,7 +200,7 @@ class PostsController < ApplicationController
 
     warnings = PostSync.new(@post).update!
     if warnings.empty?
-      redirect_to [ @organization, @post ], notice: "Post sincronizzato con i social.", status: :see_other
+      redirect_to [ @organization, @post ], notice: "#{@post.kind_label} sincronizzat#{@post.story? ? 'a' : 'o'} con i social.", status: :see_other
     else
       redirect_to [ @organization, @post ], flash: { warnings: }, status: :see_other
     end
@@ -167,7 +208,7 @@ class PostsController < ApplicationController
 
   private
 
-  # Il giro di «Proponi post con Claude» da riprendere nella finestra: in corso, o finito ma con le proposte
+  # Il giro di «Proponi con Claude» da riprendere nella finestra: in corso, o finito ma con le proposte
   # ancora da approvare o annullare (chi ha lasciato la pagina le ritrova).
   def suggestions_to_resume
     return unless can?(:edit_content, @organization)
@@ -195,6 +236,7 @@ class PostsController < ApplicationController
     day = ->(value) { (I18n.l(Date.iso8601(value.to_s), format: :long) rescue nil) }
     [ ("testo che contiene «#{q[:title_or_body_or_notes_cont].strip}»" if q[:title_or_body_or_notes_cont].present?),
       ("stato: #{helpers.status_label(q[:status_eq]).downcase}" if PostsHelper::STATUS_LABELS.key?(q[:status_eq])),
+      ({ "post" => "solo post", "story" => "solo storie" }[q[:kind_eq]]),
       ("pagina: #{page.platform_label} (#{page.name})" if page),
       ("solo post #{ORIGIN_FILTERS[q[:origin_kind]]}" if ORIGIN_FILTERS.key?(q[:origin_kind])),
       ("solo post #{MEDIA_FILTER_LABELS[q[:with_media]]}" if MEDIA_FILTER_LABELS.key?(q[:with_media])),
@@ -241,7 +283,7 @@ class PostsController < ApplicationController
   rescue PostSync::Error => error
     fail_with(error.message, title: failure)
   rescue ActiveRecord::RecordInvalid => error
-    fail_with("Il post non è completo: #{error.record.errors.full_messages.to_sentence}.", title: failure)
+    fail_with("#{@post.story? ? 'La storia non è completa' : 'Il post non è completo'}: #{error.record.errors.full_messages.to_sentence}.", title: failure)
   end
 
   # Un'azione non riuscita. Dalla pagina del post: la solita striscia d'avviso.
@@ -316,6 +358,11 @@ class PostsController < ApplicationController
     "Sincronizzazione con le pagine social: #{parts.to_sentence}."
   end
 
+  # Post o storia, dal campo nascosto del form di creazione (post[kind]). Nient'altro che questi due valori.
+  def chosen_kind
+    params.dig(:post, :kind).to_s == "story" ? "story" : "post"
+  end
+
   # Le pagine social di un post già uscito o programmato non si cambiano dal form:
   # toglierne una vorrebbe dire cancellare prima il post da lì.
   # Si scelgono solo fra quelle abilitate dell'organizzazione; l'organizzazione del post non arriva mai dal form.
@@ -352,6 +399,7 @@ class PostsController < ApplicationController
     query.delete("notes_present") unless query["notes_present"] == "1"
     query.delete("origin_kind") unless ORIGIN_FILTERS.key?(query["origin_kind"])
     query.delete("with_media") unless MEDIA_FILTER_LABELS.key?(query["with_media"])
+    query.delete("kind_eq") unless Post::KINDS.key?(query["kind_eq"])
     query
   end
 end

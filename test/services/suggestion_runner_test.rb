@@ -47,6 +47,37 @@ class SuggestionRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "senza data · Festa di Natale"
     assert_not_includes prompt, posts(:recita_san_michele).title, "solo i post della propria organizzazione"
   end
+
+  test "le proposte possono essere post e storie, e l'elenco dei presenti dice il tipo" do
+    organizations(:creola).posts.create!(kind: "story", title: "Storia della festa", user: users(:michele))
+    prompt = @runner.system_prompt
+    assert_includes prompt, "## Post e storie"
+    assert_includes prompt, "\"tipo\": \"post\""
+    assert_includes prompt, "un post e una storia per giorno"
+    assert_match(/id \d+ · storia · Bozza · senza data · Storia della festa/, @runner.prompt)
+    assert_match(/id \d+ · post · .* · La nostra mensa/, @runner.prompt)
+  end
+
+  test "una proposta di storia: senza testo, con almeno un file; il tipo deve essere valido" do
+    graphic = @batch.outbox.join("storia.png")
+    FileUtils.cp(file_fixture("sample.jpg"), graphic)
+    today = Date.new(2026, 10, 27)
+    base = { "titolo" => "Domani la festa", "data" => "2026-11-20T17:00", "note" => "", "motivo" => "Rinforza il post della festa." }
+
+    story = @batch.add(base.merge("tipo" => "storia", "testo" => "da togliere", "file" => [ graphic.to_s ]), today:)
+    assert_equal [ "story", "" ], story.values_at("kind", "body")
+    assert_equal "post", @batch.add(base.merge("titolo" => "Senza tipo", "testo" => "Ciao", "file" => []), today:)["kind"]
+
+    error = assert_raises(PostSuggestionBatch::InvalidProposal) { @batch.add(base.merge("tipo" => "storia", "file" => []), today:) }
+    assert_match "una storia senza immagini né video", error.message
+    error = assert_raises(PostSuggestionBatch::InvalidProposal) { @batch.add(base.merge("tipo" => "reel"), today:) }
+    assert_match "tipo mancante o non valido", error.message
+
+    created = @batch.approve_one!(story["id"], user: users(:michele))
+    assert created.story?
+    assert_equal "", created.body
+    assert_equal [ "storia.png" ], created.ordered_media.map { |m| m.filename.to_s }
+  end
 end
 
 class ProposalExtractorTest < ActiveSupport::TestCase

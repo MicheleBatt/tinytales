@@ -2,7 +2,8 @@
 
 <nav class="briciole">
   <%= link_to "Tutti i post", organization_posts_path(@organization) %> ›
-  <%= link_to status_label(@post.status), organization_posts_path(@organization, q: { status_eq: @post.status }) %>
+  <%= link_to status_label(@post.status), organization_posts_path(@organization, q: { status_eq: @post.status }) %> ›
+  <%= link_to @post.story? ? "Storie" : "Post", organization_posts_path(@organization, q: { kind_eq: @post.kind }) %>
 </nav>
 
 <header class="dettaglio-testa">
@@ -13,6 +14,7 @@
   </div>
   <h1><%= @post.title %></h1>
   <div class="scheda-stato">
+    <%= kind_badge(@post) %>
     <%= status_pill(@post) %>
     <% if @post.social_pages.any? %>
       <span class="nota-stato">su</span>
@@ -59,12 +61,22 @@
           <span class="sui-social-nome"><%= publication.social_page.name %></span>
           <% if publication.on_social? %>
             <span class="sui-social-stato">
-              <%= @post.scheduled? ? "programmato" : "online" %>
-              <% if publication.synced_at %>· aggiornato <%= l(publication.synced_at, format: :short) %><% end %>
+              <% if publication.story? %>
+                <%= @post.story_expired? ? "storia scaduta (dopo 24 ore non si vede più)" : "storia online fino a #{l(@post.publish_at + Post::STORY_LIFETIME, format: :short)}" %>
+                · <%= pluralize(publication.remote_media_ids.size, "parte", plural: "parti") %>
+              <% else %>
+                <%= @post.scheduled? ? "programmato" : "online" %>
+                <% if publication.synced_at %>· aggiornato <%= l(publication.synced_at, format: :short) %><% end %>
+              <% end %>
             </span>
-            <%= link_to "Apri su #{publication.social_page.platform_label} ↗", publication.remote_url, target: "_blank", rel: "noopener" %>
+            <% if publication.remote_url %>
+              <%= link_to "Apri su #{publication.social_page.platform_label} ↗", publication.remote_url, target: "_blank", rel: "noopener" %>
+            <% else %>
+              <%= link_to "Apri la pagina ↗", publication.social_page.url, target: "_blank", rel: "noopener",
+                          title: "La storia si vede aprendo la foto della pagina" %>
+            <% end %>
           <% elsif @post.draft? %>
-            <span class="sui-social-stato">non ancora pubblicato</span>
+            <span class="sui-social-stato">non ancora <%= @post.story? ? "pubblicata" : "pubblicato" %></span>
           <% else %>
             <span class="sui-social-stato">non collegato a un post sul social (forse pubblicato a mano)</span>
           <% end %>
@@ -82,6 +94,15 @@
 <% end %>
 
 <div class="dettaglio">
+  <% if @post.story? %>
+  <section class="riquadro riquadro-testo riquadro-storia">
+    <h2>Una storia</h2>
+    <p>Non ha testo: sui social escono le sue immagini e i suoi video, uno dopo l'altro, nell'ordine qui sotto, e restano
+      visibili per 24 ore. Le scritte da leggere stanno dentro le immagini.</p>
+    <p class="aiuto">Formato consigliato: verticale 9:16 (1080×1920). Su Facebook un video di una storia dura al massimo
+      <%= Post::STORY_VIDEO_MAX %> secondi.</p>
+  </section>
+  <% else %>
   <section class="riquadro riquadro-testo" data-controller="clipboard">
     <div class="riquadro-testa">
       <h2>Testo del post</h2>
@@ -95,6 +116,7 @@
       <p class="vuoto">Il testo non è ancora stato scritto.</p>
     <% end %>
   </section>
+  <% end %>
 
   <aside class="colonna">
     <section class="riquadro <%= 'riquadro-manca' if @post.draft? && @post.notes.present? %>">
@@ -109,7 +131,7 @@
 </div>
 
 <section class="riquadro">
-  <h2>Immagini e video, nell'ordine di caricamento</h2>
+  <h2><%= @post.story? ? "Le parti della storia, nell'ordine in cui escono" : "Immagini e video, nell'ordine di caricamento" %></h2>
   <% if @post.media.any? %>
     <div class="galleria">
       <% @post.ordered_media.each do |file| %>

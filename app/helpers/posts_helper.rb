@@ -1,7 +1,32 @@
 module PostsHelper
   STATUS_LABELS = { "draft" => "Bozza", "scheduled" => "Programmato", "published" => "Pubblicato" }.freeze
 
-  def status_label(status) = STATUS_LABELS.fetch(status.to_s, status.to_s)
+  # Le storie sono femminili: «Programmata», «Pubblicata».
+  STORY_STATUS_LABELS = { "draft" => "Bozza", "scheduled" => "Programmata", "published" => "Pubblicata" }.freeze
+
+  def status_label(status, story: false) = (story ? STORY_STATUS_LABELS : STATUS_LABELS).fetch(status.to_s, status.to_s)
+
+  # Post o storia, ben riconoscibile: nell'elenco, nella pagina, nel popup del calendario.
+  def kind_badge(post)
+    title = post.story? ? "Una storia: immagini e video in sequenza, senza testo, visibili per 24 ore" : "Un post, con il suo testo"
+    tag.span(class: "tipo tipo-#{post.kind}", title:) do
+      safe_join([ tag.span("", class: "tipo-icona", "aria-hidden": true), post.kind_label ])
+    end
+  end
+
+  # «il post» / «la storia», per i messaggi: the_kind(post) → «il post», capitalize: true → «Il post».
+  def the_kind(post, capitalize: false)
+    text = post.story? ? "la storia" : "il post"
+    capitalize ? text.upcase_first : text
+  end
+
+  # Quanti file ha una storia, a parole: «3 immagini», «1 video e 2 immagini».
+  def story_parts(post)
+    images, videos = post.images.size, post.videos.size
+    parts = [ (pluralize(videos, "video", plural: "video") if videos.positive?),
+              (pluralize(images, "immagine", plural: "immagini") if images.positive?) ].compact
+    parts.any? ? parts.to_sentence(two_words_connector: " e ", last_word_connector: " e ") : "nessuna immagine o video"
+  end
 
   def status_options
     STATUS_LABELS.map { |value, label| [ label, value ] }
@@ -36,9 +61,13 @@ module PostsHelper
     main = if post.overdue? && post.scheduled?
              tag.span("Programmato, ora passata", class: "pill pill-late")
            else
-             tag.span(status_label(post.status), class: "pill pill-#{post.status}")
+             tag.span(status_label(post.status, story: post.story?), class: "pill pill-#{post.status}")
            end
     signs = []
+    if post.story_expired?
+      signs << tag.span("scaduta", class: "pill pill-neutra",
+                        title: "Pubblicata il #{l(post.publish_at, format: :long)}: dopo 24 ore sul social non si vede più")
+    end
     if post.imported?
       signs << tag.span("da #{post.origin_label}", class: "pill pill-neutra",
                         title: "Pubblicato direttamente su #{post.origin_label}: testo, data e file si aggiornano da lì")
@@ -69,6 +98,8 @@ module PostsHelper
 
   # Gli spunti con cui si apre la chat dell'assistente, adatti a quanto il post è già pronto.
   def assistant_hints(post)
+    return story_hints(post) if post.story?
+
     if post.title.blank? && post.body.blank?
       [ "Proponimi 3 idee di post per le prossime settimane, guardando calendario e avvisi della scuola ed evitando quelli già preparati",
         "Prepara un post sul prossimo appuntamento della scuola",
@@ -84,6 +115,22 @@ module PostsHelper
         "Controlla che date e informazioni del testo coincidano con il sito",
         "Proponi un titolo più chiaro",
         "Prepara una grafica 4:5 originale per questo post, diversa da quelle degli altri post" ]
+    end
+  end
+
+  def story_hints(post)
+    if post.title.blank? && post.media.none?
+      [ "Proponimi 3 idee di storie per i prossimi giorni, che rinforzino i post appena pubblicati o in arrivo",
+        "Prepara una storia per ricordare il prossimo appuntamento della scuola",
+        "Prepara una storia di 3 immagini verticali che racconti una giornata a scuola" ]
+    elsif post.media.none?
+      [ "Prepara le immagini verticali della storia partendo dal titolo e dalle note",
+        "Monta un video verticale breve per questa storia",
+        "Suggerisci data e ora di pubblicazione" ]
+    else
+      [ "Controlla che le immagini della storia siano adatte al formato verticale",
+        "Aggiungi un'ultima immagine con l'invito a seguire la pagina",
+        "Proponi un titolo più chiaro" ]
     end
   end
 

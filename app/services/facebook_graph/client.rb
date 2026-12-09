@@ -53,6 +53,28 @@ module FacebookGraph
       request(Net::HTTP::Delete, path)
     end
 
+    # Il caricamento di un video di una storia: Facebook dà l'indirizzo (su rupload.facebook.com) e il file va nel corpo
+    # della richiesta, tutto in una volta. io: il file aperto; size: i suoi byte.
+    def upload_video(url, io, size)
+      uri = URI(url.to_s)
+      unless uri.is_a?(URI::HTTPS) && uri.host.to_s.end_with?(".facebook.com")
+        raise Error, "Facebook ha dato un indirizzo di caricamento del video non valido."
+      end
+
+      req = Net::HTTP::Post.new(uri)
+      req["Authorization"] = "OAuth #{@access_token}"
+      req["offset"] = "0"
+      req["file_size"] = size.to_s
+      req["Content-Length"] = size.to_s
+      req.body_stream = io
+      response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 15, read_timeout: TIMEOUT) do |http|
+        http.request(req)
+      end
+      parse(response)
+    rescue SocketError, Timeout::Error, Errno::ECONNREFUSED, Errno::ECONNRESET, OpenSSL::SSL::SSLError => e
+      raise Error, "Facebook non risponde (#{e.class.name.demodulize}): controlla la connessione e riprova."
+    end
+
     # La richiesta HTTP pronta da spedire. Pubblico per poterla controllare nei test senza rete.
     # Net::HTTP vuole nomi dei campi come stringhe e valori come stringhe (oggetti e liste in JSON).
     def build_request(klass, path, params = {}, files: {}, host: HOST)

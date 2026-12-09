@@ -245,7 +245,7 @@
           <td class="num"><%= card.number %></td>
           <td class="quando"><%= @report.short_date(card.post) %></td>
           <td class="col-stato"><span class="stato stato-<%= card.post.status %>"><%= status_label(card.post.status) %></span></td>
-          <td class="titolo"><a href="#<%= card.anchor %>"><%= card.post.title %></a></td>
+          <td class="titolo"><a href="#<%= card.anchor %>"><%= "Storia · " if card.post.story? %><%= card.post.title %></a></td>
           <td class="segno"><%= "⚠ da completare" if card.provisional? %></td>
           <td class="pag"><a href="#<%= card.anchor %>"><%= page_of.(card.anchor) %></a></td>
         </tr>
@@ -262,7 +262,7 @@
     <div class="scheda-testa">
       <div>
         <div class="scheda-num">Scheda <%= card.number %> di <%= @report.total %></div>
-        <h2><%= post.title %></h2>
+        <h2><%= "Storia · " if post.story? %><%= post.title %></h2>
       </div>
       <div class="quando-scheda <%= 'provvisoria' if post.draft? %>">
         <span class="stato stato-<%= post.status %>"><%= status_label(post.status) %></span>
@@ -319,8 +319,10 @@
 
     <div class="corpo">
       <div class="colonna">
-        <div class="etichetta">TESTO DEL POST</div>
-        <% if post.body.present? %>
+        <div class="etichetta"><%= post.story? ? "STORIA" : "TESTO DEL POST" %></div>
+        <% if post.story? %>
+          <div class="vuoto">Una storia non ha testo: le sue immagini e i suoi video escono uno dopo l'altro, per 24 ore.</div>
+        <% elsif post.body.present? %>
           <div class="testo"><%= @report.body_html(post) %></div>
         <% else %>
           <div class="vuoto">Testo non ancora scritto</div>

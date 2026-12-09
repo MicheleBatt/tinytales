@@ -8,9 +8,9 @@
   </div>
   <p class="aiuto">
     Le regole d'oro, messe in pratica. Claude non usa intelligenze artificiali che inventano immagini: lavora con le foto
-    e i video veri di <%= organization.name %> (dal contesto, dalla pagina Facebook, dagli allegati), disegna le grafiche
-    come pagine web che l'app trasforma in immagini e monta i video con gli strumenti dell'app. Ogni volta segue lo stesso
-    metodo, che gli lascia la libertà di inventare.
+    e i video veri di <%= organization.name %> (dal contesto, dalla pagina Facebook, dagli allegati), le lavora e compone
+    le grafiche come pagine web che l'app trasforma in immagini o direttamente sulle foto, e monta i video con gli
+    strumenti dell'app. Ogni volta segue lo stesso metodo, che gli lascia la libertà di inventare.
   </p>
 
   <h3 class="come-crea-titoletto">Sempre, in ogni immagine e video</h3>
@@ -32,8 +32,8 @@
     <% [ [ "Guarda che cosa è già stato fatto", "Il foglio con le grafiche e i video degli ultimi post, con l'idea di ciascuno." ],
          [ "Parte dal messaggio e dall'emozione", "Che cosa deve capire chi vede il post in un secondo, e quale emozione deve provare: è la bussola di ogni scelta. Mai da un elenco di idee già pronte: produce grafiche anonime." ],
          [ "Immagina tre idee diverse", "E tiene la più forte, scartando quelle che somigliano ai post recenti." ],
-         [ "La realizza come una pagina web", "Con tipografia vera, griglie, foto ritagliate e corrette: l'app la fotografa e ne fa un'immagine." ],
-         [ "Si dà un voto, severo", "Impatto in miniatura, punto focale, leggibilità, tipografia, foto e colore, rifinitura: sotto 8 rifà, fino a tre volte." ],
+         [ "La realizza con lo strumento adatto all'idea", "Una pagina web con tipografia vera e griglie, che l'app fotografa, oppure ImageMagick per lavorare le foto e comporre direttamente sull'immagine." ],
+         [ "Si dà un voto, severo", "Impatto in miniatura, punto focale, leggibilità, tipografia, foto e colore, rifinitura, e se c'è un'invenzione visiva con ogni elemento al suo posto per una ragione: sotto 8 rifà, fino a tre volte." ],
          [ "Lascia traccia dell'idea", "Nelle note del post, una riga «Idea grafica», così i post successivi sanno che cosa è già stato fatto." ] ].each_with_index do |(title, text), i| %>
       <li class="regola-doro">
         <span class="regola-doro-numero" aria-hidden="true"><%= i + 1 %></span>
@@ -46,6 +46,23 @@
     differenze di scala decise, poco testo con una gerarchia chiara, margini generosi, tipografia curata, foto come cuore
     della grafica (e, se sono deboli, un dettaglio o la sola tipografia), pochi colori della propria tavolozza, rifinitura.
   </p>
+
+  <h3 class="come-crea-titoletto">Ogni scelta è voluta: niente inerzia</h3>
+  <p class="aiuto">
+    Il nemico della qualità non è uno stile, ma la scelta fatta per abitudine, perché è facile o perché viene in mente per
+    prima. Claude cerca ogni volta le scelte che danno più bellezza, efficacia comunicativa ed emozione per quel post.
+  </p>
+  <ul class="regole-doro-elenco">
+    <% [ [ "Ogni elemento c'è per una ragione", "Riquadri, etichette, cornici, foto a tutta pagina o fuse nel fondo, sola tipografia, collage: tutto è lecito e può essere la scelta migliore, ma solo se lo chiede l'idea di quella grafica, non perché viene facile." ],
+         [ "Un'abitudine da riconoscere", "Se una grafica somiglia a una pagina web o a un'app (schede con l'ombra, etichette a pillola, bottoni) senza che sia una scelta, è una soluzione pigra: Claude la ripensa." ],
+         [ "La foto si lavora, non solo si impagina", "Il taglio scelto perché la foto dialoghi con il testo, luce e colore corretti, sfumature che la fondono nel fondo, un dettaglio isolato. Sono possibilità, non uno schema da ripetere." ],
+         [ "Un'invenzione per ogni grafica", "Un'idea visiva che nasce da quella foto e da quel messaggio, e che su un altro post perderebbe senso: è quella che la fa ricordare. Senza, il voto di Claude non supera 7 e la grafica si rifà." ] ].each do |title, text| %>
+      <li class="regola-doro">
+        <span class="regola-doro-numero" aria-hidden="true">✦</span>
+        <div><h3><%= title %></h3><p><%= text %></p></div>
+      </li>
+    <% end %>
+  </ul>
 
   <h3 class="come-crea-titoletto">Video: un linguaggio scelto per ogni post</h3>
   <p class="aiuto">

@@ -22,7 +22,12 @@
 
     <div class="assistente-messaggi" data-assistant-target="messages" aria-live="polite">
       <div class="assistente-intro" data-assistant-target="intro" <%= "hidden" if @assistant_messages.any? %>>
+        <% if post.story? %>
+        <p>Chiedimi di preparare le immagini verticali o un video breve per questa storia, proporre un titolo, scegliere il giorno.
+           Una storia non ha testo: le scritte stanno dentro le immagini.
+        <% else %>
         <p>Chiedimi di scrivere o rivedere il testo, proporre un titolo, preparare una grafica.
+        <% end %>
            Puoi anche allegarmi una bozza, un PDF, foto o video con <strong>«📎 Allega»</strong> o trascinandoli qui.
            Le mie proposte compaiono qui con il pulsante <strong>«Applica al form»</strong>: niente cambia finché non le applichi e salvi.
            Se serve una ricerca sul web, accendi <strong>«🌐 Internet»</strong> prima di inviare: vale solo per quel messaggio.</p>

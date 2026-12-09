@@ -1,13 +1,14 @@
-<% content_for :title, "Nuovo post · TinyTales" %>
+<% noun = @post.story? ? "Nuova storia" : "Nuovo post" %>
+<% content_for :title, "#{noun} · TinyTales" %>
 <% content_for :wide, true %>
 
 <div class="con-assistente">
   <div class="con-assistente-principale">
     <nav class="briciole">
-      <%= link_to "Tutti i post", organization_posts_path(@organization) %> › Nuovo post
+      <%= link_to "Tutti i post", organization_posts_path(@organization) %> › <%= noun %>
     </nav>
 
-    <h1 class="pagina-titolo">Nuovo post</h1>
+    <h1 class="pagina-titolo"><%= noun %></h1>
 
     <%= render "form", post: @post %>
   </div>

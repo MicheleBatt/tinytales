@@ -72,8 +72,22 @@ class FakeFacebookClient
     when %r{/photos\z} then { "id" => "photo_#{next_id}" }
     when %r{/feed\z} then { "id" => "1234_#{next_id}" }
     when %r{/videos\z} then { "id" => "video_#{next_id}" }
+    when %r{/photo_stories\z} then { "success" => true, "post_id" => "story_#{next_id}" }
+    when %r{/video_stories\z}
+      if params[:upload_phase] == "start"
+        id = "vs_#{next_id}"
+        { "video_id" => id, "upload_url" => "https://rupload.facebook.com/video-upload/v26.0/#{id}" }
+      else
+        { "success" => true, "post_id" => "story_#{next_id}" }
+      end
     else { "success" => true }
     end
+  end
+
+  # Il caricamento del video di una storia su rupload.facebook.com: si registra l'indirizzo e i byte arrivati.
+  def upload_video(url, io, size)
+    record(:upload, url, { size:, bytes: io.read.bytesize })
+    { "success" => true }
   end
 
   def delete(path)

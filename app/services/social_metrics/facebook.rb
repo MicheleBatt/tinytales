@@ -13,7 +13,16 @@ module SocialMetrics
   # - Tutti i post si leggono con una sola richiesta (batch, 50 letture: 25 post); oltre, più richieste in parallelo.
   # - Un video pubblicato dall'app è spesso un reel: l'id che abbiamo è quello del video, che non ha statistiche.
   #   Si chiede una volta l'id del post che lo contiene (post_id) e lo si ricorda in publications.remote_post_id.
+  #
+  # Le storie hanno statistiche proprie, una lettura per ogni parte (immagine o video), senza metriche indicate:
+  # Facebook dà story_media_view (visualizzazioni), story_total_media_view_unique (persone raggiunte),
+  # pages_fb_story_thread_lightweight_reactions (reazioni) e pages_fb_story_shares (condivisioni), dalla pubblicazione
+  # (verificato il 9/12/2026). Per la storia intera visualizzazioni, reazioni e condivisioni si sommano; le persone
+  # raggiunte no (chi guarda tre parti è una persona sola): vale la parte che ne ha raggiunte di più.
   class Facebook
+    STORY_METRICS = { "story_media_view" => :views, "story_total_media_view_unique" => :reach,
+                      "pages_fb_story_thread_lightweight_reactions" => :reactions, "pages_fb_story_shares" => :shares }.freeze
+
     METRICS = { "post_media_view" => :views, "post_total_media_view_unique" => :reach,
                 "post_activity_by_action_type" => :activity }.freeze
 
@@ -92,9 +101,10 @@ module SocialMetrics
       @errors = []
       @rate_limited = false
 
-      targets = publications.filter_map { |publication| (id = target_id(publication)) && [ publication, id ] }
+      stories, posts = publications.partition(&:story?)
+      targets = posts.filter_map { |publication| (id = target_id(publication)) && [ publication, id ] }
       slices = targets.each_slice(POSTS_PER_BATCH).to_a
-      readings = read_slices(slices).reduce({}, :merge)
+      readings = read_slices(slices).reduce({}, :merge).merge(read_stories(stories))
 
       Result.new(readings:, usage: @usages.compact.max_by(&:percent), rate_limited: @rate_limited, errors: @errors)
     end
@@ -130,6 +140,39 @@ module SocialMetrics
       @usages << client&.last_usage
       note(nil, error)
       {}
+    end
+
+    # Le statistiche delle storie: una lettura per parte, tutte nella stessa batch (più batch se le parti sono tante).
+    def read_stories(publications)
+      parts = publications.flat_map { |publication| publication.remote_media_ids.map { |id| [ publication, id ] } }
+      values = Hash.new { |hash, id| hash[id] = [] }
+      parts.each_slice(FacebookGraph::Client::BATCH_LIMIT) do |slice|
+        client = client_builder.call(@page)
+        responses = client.batch(slice.map { |_, id| "#{id}/insights" })
+        @usages << client.last_usage
+        slice.zip(responses).each do |(publication, _), response|
+          next note(publication, response) if response.is_a?(FacebookGraph::Error)
+
+          reading = Array(response["data"]).to_h { |metric| [ STORY_METRICS[metric["name"]], metric.dig("values", 0, "value") ] }
+          values[publication.id] << reading if reading[:views].is_a?(Integer) && reading[:reach].is_a?(Integer)
+        end
+      rescue FacebookGraph::Error => error
+        @usages << client&.last_usage
+        note(nil, error)
+      end
+
+      publications.each_with_object({}) do |publication, readings|
+        list = values[publication.id]
+        if list.size < publication.remote_media_ids.size
+          @errors << "#{label(publication)}: Facebook non ha dato le statistiche di tutte le parti della storia." if list.size.positive?
+          @errors << "#{label(publication)}: Facebook non ha dato le statistiche della storia." if list.empty?
+          next
+        end
+
+        sum = ->(field) { list.sum { |reading| reading[field].to_i } }
+        readings[publication.id] = Reading.new(views: sum.(:views), reach: list.map { |r| r[:reach] }.max,
+                                               reactions: sum.(:reactions), reactions_by_type: {}, shares: sum.(:shares))
+      end
     end
 
     def reading_from(insights, post, publication)

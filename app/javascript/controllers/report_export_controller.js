@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { showBusy, showBusyError, hideBusy } from "busy_overlay"
 
-// «Esporta PDF» nell'elenco dei post e nelle statistiche delle pagine social: come «Filtra» invia il form dei filtri
+// «Esporta PDF» (ed «Esporta ZIP») nell'elenco dei post e nelle statistiche delle pagine social: come «Filtra» invia il form dei filtri
 // così come è compilato ora, anche se non è stato applicato, ma chiede il risultato in PDF. Copre la pagina con il velo
 // d'attesa mentre il server lo prepara e, quando è pronto, lo scarica da solo. I testi del velo si possono cambiare.
 export default class extends Controller {
@@ -11,6 +11,7 @@ export default class extends Controller {
     wait: { type: String, default: "Sto preparando frontespizio, premessa, indice e le schede dei post scelti con i filtri. " +
                                    "Di solito bastano pochi secondi: il file si scaricherà da solo." },
     slow: { type: String, default: "Ci sta mettendo più del solito: con tanti post e tante foto serve qualche secondo in più." },
+    error: { type: String, default: "Il PDF non è stato creato" },
     fallbackName: { type: String, default: "report-post.pdf" }
   }
 
@@ -20,7 +21,7 @@ export default class extends Controller {
     this.busy = true
     showBusy(this.messageValue, { wait: this.waitValue, slow: this.slowValue })
     try {
-      const response = await fetch(this.reportUrl(), { headers: { Accept: "application/pdf" } })
+      const response = await fetch(this.reportUrl())
       if (!response.ok) {
         const detail = await response.json().then((json) => json.error).catch(() => null)
         throw new Error(detail || `il server ha risposto con l'errore ${response.status}.`)
@@ -33,7 +34,7 @@ export default class extends Controller {
       setTimeout(() => URL.revokeObjectURL(url), 30_000)
       hideBusy()
     } catch (error) {
-      showBusyError(`Il PDF non è stato creato: ${error.message}`, "Esportazione non riuscita")
+      showBusyError(`${this.errorValue}: ${error.message}`, "Esportazione non riuscita")
     } finally {
       this.busy = false
     }
