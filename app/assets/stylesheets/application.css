@@ -1274,7 +1274,7 @@ span.scaricabile { display: block; }
 /* Statistiche delle pagine social nella scheda dell'organizzazione: un blocco per pagina, tre grafici per riga. */
 .statistiche-social { margin-top: 18px; }
 .statistiche-pagina { margin-top: 10px; }
-.statistiche-pagina + .statistiche-pagina { margin-top: 22px; }
+.statistiche-pagina + .statistiche-pagina { margin-top: 40px; }
 .statistiche-pagina-testa { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
 .statistiche-pagina-testa h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 0; }
 .statistiche-pagina-testa h3 a { color: var(--inchiostro); text-decoration: none; }

@@ -9,10 +9,11 @@ module SocialPublishers
   #   Facebook collegata (invisibili sulla pagina), passa a Instagram il loro indirizzo e dopo la pubblicazione le
   #   cancella. Solo JPEG, e nel feed solo proporzioni fra 4:5 e 1,91:1: le prepara InstagramImage;
   # - i video si caricano direttamente (upload_type=resumable, su rupload.facebook.com); un video da solo esce come reel.
-  #   ATTENZIONE (prova reale del 10/12/2026): con il token della pagina il caricamento diretto risponde 500
-  #   (ProcessingFailedError: Meta lo concede solo con «Facebook Login for Business» e un token utente), e un indirizzo
-  #   dei server di Facebook Instagram non lo scarica («Blocked by fwdproxy», errore 2207076). Finché non c'è un'altra
-  #   strada (un token utente, o uno spazio pubblico per i file) i video su Instagram sono spenti: videos_enabled;
+  #   ATTENZIONE (prove reali del 10/12/2026): con il token della pagina il caricamento diretto risponde 500
+  #   (ProcessingFailedError), e un indirizzo dei server di Facebook Instagram non lo scarica («Blocked by fwdproxy»,
+  #   errore 2207076). Funziona con il token di un «utente di sistema» del portfolio business che possiede la pagina
+  #   (bin/rails social:instagram:token): i video si pubblicano solo se l'account Instagram ha un token suo, diverso
+  #   da quello della pagina Facebook (videos?). Le foto da ospitare restano sulla pagina, con il token della pagina;
   # - più file insieme fanno un carosello (fino a 20, foto e video anche mescolati), con un testo solo;
   # - una storia è fatta di parti, una per file, pubblicate una dopo l'altra; senza testo, i video al massimo 60 secondi;
   # - Instagram non programma niente: all'ora stabilita pubblica l'app (SocialScheduler), se è accesa;
@@ -30,8 +31,8 @@ module SocialPublishers
     # Nei test si sostituiscono con un client finto e con un'attesa che non aspetta.
     cattr_accessor :client_builder, default: ->(page) { FacebookGraph::Client.new(page.access_token) }
     cattr_accessor :pause, default: ->(seconds) { sleep(seconds) }
-    # I video su Instagram: spenti finché il caricamento non funziona (vedi sopra). Nei test si accendono.
-    cattr_accessor :videos_enabled, default: false
+    # I video su Instagram: nil = solo con il token dell'utente di sistema (videos?); nei test true o false.
+    cattr_accessor :videos_enabled, default: nil
 
     # Instagram non programma: all'ora stabilita pubblica l'app.
     def self.native_schedule?(_post) = false
@@ -53,8 +54,17 @@ module SocialPublishers
         @hosted = []
         post.story? ? create_story(post) : create_post(post)
       ensure
-        Array(@hosted).each { |id| delete_quietly(id) }
+        Array(@hosted).each { |id| delete_quietly(id, client: @facebook_client) }
       end
+    end
+
+    # I video passano solo con un token dell'account Instagram diverso da quello della pagina Facebook: quello
+    # dell'utente di sistema (vedi sopra). Con il token della pagina Meta li rifiuta.
+    def videos?
+      return videos_enabled unless videos_enabled.nil?
+
+      facebook = @page.organization.social_page(:facebook)
+      @page.access_token.present? && @page.access_token != facebook&.access_token
     end
 
     def schedule(_post, now: Time.current)
@@ -66,9 +76,9 @@ module SocialPublishers
       media = post.ordered_media
       noun = post.story? ? "una storia" : "un post"
       raise PublishError, "Su Instagram #{noun} deve avere almeno un'immagine o un video." if media.empty?
-      if !videos_enabled && (video = media.find(&:video?))
-        raise PublishError, "«#{video.filename}» è un video: per ora l'app pubblica su Instagram solo immagini " \
-                            "(Meta non le lascia ancora caricare i video). Togli Instagram da questo post, oppure il video."
+      if !videos? && (video = media.find(&:video?))
+        raise PublishError, "«#{video.filename}» è un video: per pubblicare video su Instagram serve il token dell'utente " \
+                            "di sistema («bin/rails social:instagram:token»). Togli Instagram da questo post, oppure il video."
       end
 
       if post.story?
@@ -194,12 +204,14 @@ module SocialPublishers
         raise PublishError, "Per pubblicare immagini su Instagram serve la pagina Facebook a cui l'account è collegato."
       end
 
+      # Sulla pagina si pubblica con il token della pagina, anche quando Instagram ha quello dell'utente di sistema.
+      @facebook_client ||= facebook.access_token == @page.access_token ? @client : self.class.client_builder.call(facebook)
       photo = File.open(path) do |io|
-        call { @client.post("#{facebook.external_id}/photos", { published: false }, files: { "source" => { io:, filename: "#{name}.jpg", content_type: "image/jpeg" } }) }
+        call { @facebook_client.post("#{facebook.external_id}/photos", { published: false }, files: { "source" => { io:, filename: "#{name}.jpg", content_type: "image/jpeg" } }) }
       end
       id = photo.fetch("id")
       @hosted << id
-      images = Array(call { @client.get(id, fields: "images") }["images"])
+      images = Array(call { @facebook_client.get(id, fields: "images") }["images"])
       images.max_by { |image| image["width"].to_i }&.dig("source").presence or
         raise PublishError, "Facebook non ha dato l'indirizzo dell'immagine da passare a Instagram."
     end
@@ -240,8 +252,8 @@ module SocialPublishers
 
     def same_text(text) = text.to_s.gsub("\r\n", "\n").strip
 
-    def delete_quietly(id, ignore_errors: true)
-      call { @client.delete(id) }
+    def delete_quietly(id, ignore_errors: true, client: @client)
+      call { (client || @client).delete(id) }
     rescue PublishError => error
       raise unless ignore_errors || error.cause.is_a?(FacebookGraph::Error) && missing_object?(error.cause)
     end

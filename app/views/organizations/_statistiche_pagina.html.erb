@@ -8,6 +8,11 @@
 
   <% if !SocialMetrics.page_stats?(page) %>
     <p class="vuoto">Le statistiche di <%= page.platform_label %> non sono ancora disponibili nell'app.</p>
+  <% elsif stats.waiting? %>
+    <p class="vuoto">
+      La pagina non ha ancora attività da mostrare. <%= page.platform_label %> dà i numeri di ogni giorno a giornata
+      finita: quello che succede oggi compare da domani.
+    </p>
   <% elsif !stats.data? %>
     <p class="vuoto">
       <%= page.connected? ? "Nessuna lettura ancora: le statistiche arrivano da #{page.platform_label} all'apertura di questa pagina." :

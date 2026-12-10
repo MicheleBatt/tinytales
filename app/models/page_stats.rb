@@ -9,6 +9,9 @@
 #   punto è la somma dei 7 giorni fino a quel giorno, un punto ogni 7 giorni a ritroso dall'ultimo, così nessuna
 #   settimana è a metà. Le persone raggiunte in 7 giorni le conta il social (reach_week): non si sommano i giorni.
 # - I post più visti: quelli pubblicati sulla pagina nel periodo, per visualizzazioni all'ultima lettura.
+# - Le statistiche partono dal primo giorno con un po' di attività (visualizzazioni, persone, interazioni o visite):
+#   per una pagina appena aperta Facebook riempie lo storico chiesto (fino a 2 anni) con follower inventati e tutto il
+#   resto a zero, e quei giorni non vanno mostrati.
 class PageStats
   # I periodi che si possono scegliere: chiave nell'indirizzo => [nome, giorni].
   PERIODS = { "30" => [ "30 giorni", 30 ], "90" => [ "3 mesi", 90 ], "365" => [ "12 mesi", 365 ],
@@ -17,6 +20,7 @@ class PageStats
   WEEK = 7
   DAILY_UP_TO = 31
   TOP_POSTS = 5
+  ACTIVITY = "COALESCE(views, 0) + COALESCE(reach, 0) + COALESCE(engagements, 0) + COALESCE(page_visits, 0) > 0"
 
   # I nomi delle misure, per grafici, tabelle e PDF.
   LABELS = { followers: "Follower", views: "Visualizzazioni", reach: "Persone raggiunte", engagements: "Interazioni",
@@ -33,7 +37,9 @@ class PageStats
   def initialize(page, period: DEFAULT_PERIOD, from: nil, to: nil)
     @page = page
     @period = self.class.period(period)
-    @earliest, @latest = page.page_metrics.pick(Arel.sql("MIN(measured_on)"), Arel.sql("MAX(measured_on)"))
+    @readings = page.page_metrics.exists?
+    @earliest = page.page_metrics.where(Arel.sql(ACTIVITY)).minimum(:measured_on)
+    @latest = page.page_metrics.maximum(:measured_on) if @earliest
     from, to = to, from if from && to && from > to
     @to = to
     if @latest
@@ -42,11 +48,14 @@ class PageStats
     end
     # Le date dei filtri uguali a quelle del periodo pronto (il form le mostra già compilate): è quel periodo.
     @custom = (from || to) && !(from == @first_day && [ to, @latest ].compact.min == @last_day && preset_first_day == @first_day)
-    @metrics = @latest ? page.page_metrics.where(measured_on: @first_day..@last_day).order(:measured_on).to_a : []
+    @metrics = @latest ? page.page_metrics.where(measured_on: [ @first_day, @earliest ].max..@last_day).order(:measured_on).to_a : []
   end
 
   # Le statistiche ci sono, ma non nel periodo scelto?
   def data? = !@latest.nil?
+
+  # Il social ha già dato dei numeri, ma la pagina non ha ancora nessuna attività da mostrare?
+  def waiting? = @readings && !data?
   def any? = @metrics.any?
 
   # true se il periodo viene dalle date dei filtri, false se è uno di quelli pronti.

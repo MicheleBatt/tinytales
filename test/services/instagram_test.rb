@@ -6,7 +6,7 @@ class InstagramTest < ActiveSupport::TestCase
   NOW = Time.zone.parse("2026-11-01 10:00")
 
   setup do
-    SocialPublishers::Instagram.videos_enabled = true # il codice dei video resta provato, anche se per ora è spento
+    SocialPublishers::Instagram.videos_enabled = true # i video sono provati qui; quando si accendono: test più sotto
     @instagram = social_pages(:instagram)
     @instagram.update!(external_id: "1784", access_token: "token-di-prova")
   end
@@ -22,7 +22,7 @@ class InstagramTest < ActiveSupport::TestCase
     post.reload
   end
 
-  teardown { SocialPublishers::Instagram.videos_enabled = false }
+  teardown { SocialPublishers::Instagram.videos_enabled = nil }
 
   def publication(post, page = @instagram) = post.publications.find_by!(social_page: page).reload
   def media_calls = @facebook.calls.select { |c| c.method == :post && c.path == "1784/media" }
@@ -109,11 +109,28 @@ class InstagramTest < ActiveSupport::TestCase
     end
   end
 
-  test "per ora i video su Instagram sono spenti: il post si ferma subito, con un messaggio chiaro" do
-    SocialPublishers::Instagram.videos_enabled = false
+  test "con il token della pagina i video su Instagram non passano: il post si ferma subito, con un messaggio chiaro" do
+    SocialPublishers::Instagram.videos_enabled = nil
     error = assert_raises(PostSync::Error) { PostSync.new(make("festa.mp4"), now: NOW).publish! }
-    assert_match "per ora l'app pubblica su Instagram solo immagini", error.message
+    assert_match "serve il token dell'utente di sistema", error.message
     assert_empty @facebook.calls
+  end
+
+  test "con il token dell'utente di sistema i video passano; le foto da ospitare vanno sulla pagina con il suo token" do
+    SocialPublishers::Instagram.videos_enabled = nil
+    @instagram.update!(access_token: "token-utente-di-sistema")
+    used = []
+    SocialPublishers::Instagram.client_builder = ->(page) { used << page.access_token; @facebook }
+
+    PostSync.new(make("festa.mp4"), now: NOW).publish!
+    assert_equal [ "token-utente-di-sistema" ], used.uniq, "il video va diretto a Instagram"
+    assert @facebook.calls.any? { |c| c.method == :post && c.path == "1784/media" && c.params[:media_type] == "REELS" }
+
+    used.clear
+    PostSync.new(make("festa.jpg"), now: NOW).publish!
+    assert_equal [ "token-utente-di-sistema", "token-di-prova" ], used, "per la foto non pubblicata sulla pagina, il token della pagina"
+  ensure
+    SocialPublishers::Instagram.client_builder = ->(_page) { @facebook }
   end
 
   test "una storia che non ha ancora 5 spettatori non ha statistiche: niente errori nel log" do

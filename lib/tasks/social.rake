@@ -1,6 +1,37 @@
 require "io/console"
 
 namespace :social do
+  namespace :instagram do
+    desc "Salva per l'account Instagram di un'organizzazione (ORGANIZZAZIONE=<id o nome>) il token di un utente di sistema " \
+         "del portfolio business che possiede la pagina: serve per pubblicare i video su Instagram"
+    task token: :environment do
+      organization = Organization.lookup!(ENV["ORGANIZZAZIONE"])
+      instagram = organization.social_page(:instagram)
+      abort "«#{organization.name}» non ha ancora Instagram collegato: esegui prima bin/rails social:facebook:connect" unless instagram&.connected?
+
+      puts "Token dell'utente di sistema per Instagram @#{instagram.url.to_s.chomp('/').split('/').last} di «#{organization.name}»"
+      puts "Le istruzioni per ottenerlo sono nel README, sezione «Video su Instagram: il token dell'utente di sistema»."
+      token = ask("Token", secret: true)
+
+      client = FacebookGraph::Client.new(token)
+      data = client.get("debug_token", input_token: token)["data"]
+      abort "Il token non è valido." unless data["is_valid"]
+      abort "Questo non è il token di un utente di sistema (è di tipo #{data['type']})." unless data["type"] == "SYSTEM_USER"
+      missing = %w[instagram_basic instagram_content_publish instagram_manage_insights] - Array(data["scopes"])
+      abort "Al token mancano i permessi #{missing.join(', ')}: rigeneralo selezionandoli." if missing.any?
+      puts "Attenzione: il token scade il #{Time.zone.at(data['expires_at']).to_date}: meglio rigenerarlo con scadenza «Mai»." unless data["expires_at"].to_i.zero?
+      puts "Attenzione: senza il permesso instagram_manage_contents l'app non potrà togliere i post da Instagram." unless Array(data["scopes"]).include?("instagram_manage_contents")
+
+      account = client.get(instagram.external_id, fields: "username")
+      instagram.update!(access_token: token)
+      puts "Salvato: Instagram @#{account['username']} ora pubblica anche i video."
+    rescue FacebookGraph::Error => error
+      abort "Il token non raggiunge l'account Instagram. #{error.message}"
+    rescue ActiveRecord::RecordNotFound => error
+      abort "Organizzazione non trovata. #{error.message}"
+    end
+  end
+
   namespace :facebook do
     desc "Collega la pagina Facebook di un'organizzazione (ORGANIZZAZIONE=<id o nome>, facoltativa se ce n'è una sola): " \
          "chiede App ID, App Secret e un token utente, salva il token della pagina e collega anche l'account Instagram della pagina"
@@ -92,12 +123,26 @@ namespace :social do
       end
 
       instagram = page.organization.social_page(:instagram) || page.organization.social_pages.new(platform: "instagram")
+      # Il token dell'utente di sistema (social:instagram:token) non si sostituisce con quello della pagina: senza,
+      # i video su Instagram non passano.
+      keep = instagram.external_id == account["id"] && system_user_token?(instagram.access_token)
       instagram.update!(name: instagram.name.presence || account["name"].presence || account["username"],
                         url: "https://www.instagram.com/#{account['username']}/",
-                        external_id: account.fetch("id"), access_token: page.access_token)
+                        external_id: account.fetch("id"), access_token: keep ? instagram.access_token : page.access_token)
       puts "Collegato anche Instagram: @#{account['username']} (id #{account['id']})."
+      puts "Instagram tiene il token dell'utente di sistema (per i video)." if keep
     rescue FacebookGraph::Error, ActiveRecord::RecordInvalid => error
       puts "Instagram non collegato: #{error.message}"
+    end
+
+    # Il token è di un utente di sistema di un portfolio business, valido?
+    def system_user_token?(token)
+      return false if token.blank?
+
+      data = FacebookGraph::Client.new(token).get("debug_token", input_token: token)["data"]
+      data["type"] == "SYSTEM_USER" && data["is_valid"]
+    rescue FacebookGraph::Error
+      false
     end
 
     def ask(label, secret: false)

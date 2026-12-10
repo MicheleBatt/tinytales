@@ -52,6 +52,21 @@ class PageStatsTest < ActiveSupport::TestCase
     assert_empty stats.top_posts
   end
 
+  test "si parte dal primo giorno con attività: prima Facebook inventa i follower di una pagina appena aperta" do
+    page = social_pages(:san_michele_facebook)
+    (1..5).each { |i| page.page_metrics.create!(measured_on: @last - 10 + i, followers: 3, views: 0, reach: 0, engagements: 0, page_visits: 0) }
+    stats = PageStats.new(page, period: "30")
+    assert stats.waiting?
+    assert_not stats.data?
+
+    page.page_metrics.create!(measured_on: @last, followers: 38, views: 120, reach: 40, engagements: 9, page_visits: 3)
+    stats = PageStats.new(page, period: "30")
+    assert_not stats.waiting?
+    assert_equal [ [ @last, 38 ] ], stats.followers
+    assert_equal [ [ @last, 120 ] ], stats.daily(:views)
+    assert_equal @last, stats.earliest
+  end
+
   test "con le date dei filtri: il periodo è quello scelto, fino all'ultimo giorno letto; fino a 31 giorni un punto al giorno" do
     stats = PageStats.new(@page, from: @last - 9, to: @last + 30)
     assert stats.custom?

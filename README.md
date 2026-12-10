@@ -175,10 +175,9 @@ Instagram si pubblica attraverso la pagina Facebook, con lo stesso token: non c'
 
 Cosa cambia rispetto a Facebook (vincoli di Instagram, non dell'app):
 - **Serve almeno un'immagine.** Più immagini fanno un carosello (fino a 20).
-- **I video, per ora, no** (prova reale del 10/12/2026): con il token della pagina Meta rifiuta il caricamento diretto
-  (lo concede solo con «Facebook Login for Business» e un token utente) e non scarica i video dai server di Facebook.
-  Il codice per reel, video nei caroselli e storie video è pronto ma spento (`SocialPublishers::Instagram.videos_enabled`):
-  un post con un video su Instagram si ferma subito con un messaggio. Servirà un token utente o uno spazio pubblico per i file.
+- **I video solo con il token dell'utente di sistema** (vedi sotto): con il token della pagina Meta rifiuta il
+  caricamento diretto (errore 500) e non scarica i video dai server di Facebook. Senza quel token un post con un video
+  su Instagram si ferma subito con un messaggio.
 - **Statistiche sotto le 5 persone:** Instagram non le dà («Not enough viewers»), soprattutto per le storie: si vedono quando ci sono.
 - **Le immagini vanno in JPEG, con proporzioni fra 4:5 e 1,91:1** (le storie 9:16): l'app le converte e, se serve,
   aggiunge ai lati fasce con l'immagine stessa sfocata, senza tagliare niente. Il file nell'app non cambia.
@@ -198,6 +197,25 @@ Cosa cambia rispetto a Facebook (vincoli di Instagram, non dell'app):
 - **Importazione:** i post pubblicati direttamente su Instagram arrivano nell'app in sola lettura, come quelli di
   Facebook (le storie no). Se un giorno si attiva la condivisione automatica da Instagram a Facebook, un post fatto a
   mano su Instagram arriverebbe due volte (una per social).
+
+#### Video su Instagram: il token dell'utente di sistema (dal 10/12/2026)
+
+Meta lascia caricare i video su Instagram solo con il token di un **utente di sistema** del portfolio business che
+**possiede** la pagina (provato il 10/12/2026 sulla Schola). Una volta per organizzazione:
+
+1. In Meta Business Suite → **Impostazioni**, scegli il portfolio che possiede la pagina (in Account → Pagine non deve
+   esserci «Richiesta inviata»: se c'è, la pagina è di un altro portfolio, e serve farsi aggiungere lì come amministratore).
+2. **Account → App → Aggiungi → Connetti un ID app**: l'app TinyTales (un'app sta in un solo portfolio).
+3. **Utenti → Utenti di sistema → Aggiungi**: nome `TinyTales`, ruolo Amministratore. Poi **Assegna risorse**: la pagina,
+   l'account Instagram e l'app, con controllo completo.
+4. **Genera token**: app TinyTales, scadenza **Mai**, permessi `business_management`, `pages_show_list`,
+   `pages_read_engagement`, `pages_read_user_content`, `pages_manage_posts`, `read_insights`, `instagram_basic`,
+   `instagram_content_publish`, `instagram_manage_insights`, `instagram_manage_contents`.
+5. `bin/rails social:instagram:token ORGANIZZAZIONE=<id o nome>` e incolla il token (non si vede mentre lo scrivi):
+   controlla tipo, permessi e accesso all'account, e lo salva per Instagram. Da lì i video passano.
+
+Le foto da ospitare per Instagram restano sulla pagina Facebook, con il token della pagina. Rilanciare
+`social:facebook:connect` non sostituisce il token dell'utente di sistema.
 
 ### Statistiche dei post (visualizzazioni, persone raggiunte, reazioni e condivisioni)
 
