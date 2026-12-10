@@ -5,17 +5,20 @@
 # Per ogni pagina social collegata, al massimo una volta ogni FRESH_FOR, si leggono i post dal giorno indicato
 # nell'organizzazione (social_sync_since) e si confrontano con quelli dell'app:
 # - un post del social che l'app non conosce si crea come post importato (origin «facebook»): testo, data, foto
-#   e video vengono dal social; il titolo è la prima riga del testo; nessun autore TinyTales;
+#   e video vengono dal social; il titolo è la prima riga del testo; nessun autore TinyTales (origin «facebook» o
+#   «instagram»);
 # - un post importato già presente si aggiorna (testo, data, stato, file se cambiati); titolo e note restano dell'app;
-# - un post nato nell'app si aggiorna nel testo, se è stato modificato direttamente sul social;
+# - un post nato nell'app si aggiorna nel testo, se è stato modificato direttamente sul social (non da Instagram,
+#   dove il testo non si modifica: syncs_app_text? del lettore);
 # - un post pubblicato che non c'è più sul social: se era importato si elimina; se era nato nell'app torna bozza,
-#   con la data in cui è sparito (niente si perde: note, chat e statistiche restano). Solo se la lettura è stata
+#   con la data in cui è sparito (niente si perde: note, chat e statistiche restano); se però è ancora su un altro
+#   social, resta pubblicato e perde solo il collegamento con quella pagina. Solo se la lettura è stata
 #   completa, e solo per i post pubblicati dentro il periodo letto (i programmati dall'app non si toccano).
 # Gli aggiornamenti automatici del social (immagine del profilo o di copertina) non si importano.
 # Rispetta il freno sui limiti di chiamate (PostMetrics.brake) e non solleva mai errori: chi lo usa va avanti.
 module SocialImport
   FRESH_FOR = 10.minutes
-  READERS = { "facebook" => "SocialImport::Facebook" }.freeze
+  READERS = { "facebook" => "SocialImport::Facebook", "instagram" => "SocialImport::Instagram" }.freeze
   Summary = Data.define(:created, :updated, :removed, :reverted) do
     def self.zero = new(created: 0, updated: 0, removed: 0, reverted: 0)
     def +(other) = self.class.new(**to_h.merge(other.to_h) { |_, a, b| a + b })
@@ -77,7 +80,7 @@ module SocialImport
       post.media = download(remote)
       post.publications.build(social_page: @page, remote_id: remote.id, remote_post_id: remote.id,
                               remote_kind: remote.media.first&.video? ? "video" : "feed",
-                              remote_media_ids: remote.media_ids, synced_at: @now)
+                              remote_media_ids: remote.media_ids, remote_permalink: remote.permalink, synced_at: @now)
       post.save!(validate: false) # la data di un programmato importato è quella del social, anche se fra pochi minuti
       @summary[:created] += 1
     end
@@ -85,7 +88,9 @@ module SocialImport
     def update(publication, remote)
       post = publication.post
       changes = {}
-      changes[:body] = remote.message.to_s if same_text(remote.message) != same_text(post.body)
+      if (post.imported? || @reader.syncs_app_text?) && same_text(remote.message) != same_text(post.body)
+        changes[:body] = remote.message.to_s
+      end
       if post.imported?
         changes[:publish_at] = remote.time if post.publish_at != remote.time
         status = remote.scheduled ? "scheduled" : "published"
@@ -116,6 +121,9 @@ module SocialImport
         if post.imported?
           post.destroy!
           @summary[:removed] += 1
+        elsif post.publications.where.not(id: publication.id).where.not(remote_id: nil).exists?
+          publication.clear_remote! # ancora su un altro social: resta pubblicato
+          @summary[:reverted] += 1
         else
           publication.clear_remote!
           post.update_columns(status: "draft", removed_from_social_at: @now, updated_at: @now)

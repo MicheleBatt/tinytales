@@ -31,7 +31,7 @@ class SocialStatsTest < ActionDispatch::IntegrationTest
       assert_select ".grafico-pagina", text: /Visualizzazioni\s*280/
       assert_select ".grafico-classifica", text: /I post più visti/
     end
-    assert_select "##{dom_id(social_pages(:instagram), :statistiche)} .vuoto", text: /Instagram non sono ancora disponibili/
+    assert_select "##{dom_id(social_pages(:instagram), :statistiche)} .vuoto", text: /non è abilitata/
   end
 
   test "i filtri di una pagina: periodo pronto o date scelte, solo per il suo blocco" do

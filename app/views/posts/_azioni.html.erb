@@ -17,43 +17,35 @@
   <% else %>
   <% on_pages = social_pages_phrase(post) %>
   <% from_pages = social_pages_phrase(post, from: true) %>
-  <% if post.draft? && post.story? %>
-    <%# Una storia si pubblica solo subito: Facebook non programma le storie (e l'app non è sempre accesa per farlo lei). %>
-    <%= button_to "Pubblica Ora", publish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone bottone-principale",
-                  form: { data: { turbo_confirm: "La storia «#{post.title}» (#{story_parts(post)}) viene pubblicata subito #{on_pages}, e resterà visibile per 24 ore.",
-                                  turbo_submits_with: "Pubblicazione in corso…",
-                                  confirm_title: "Pubblicare adesso la storia?", confirm_button: "Pubblica Ora",
-                                  busy_message: "Pubblicazione della storia #{on_pages} in corso…" } } %>
-    <% if post.publish_at && !post.date_expired? %>
-      <span class="aiuto">Giorno previsto: <%= publish_time(post) %>. Le storie non si programmano: quel giorno usa «Pubblica Ora».</span>
-    <% elsif post.date_expired? %>
-      <span class="aiuto aiuto-attenzione">Il giorno previsto (<%= publish_time(post) %>) è passato: puoi pubblicarla adesso.</span>
-    <% else %>
-      <span class="aiuto">Le storie non si programmano: si pubblicano con «Pubblica Ora».</span>
-    <% end %>
-  <% elsif post.draft? %>
-    <%# Il bottone blu è quello più probabile: Programma se c'è già una data futura, altrimenti Pubblica Ora. %>
+  <% if post.draft? %>
+    <%# Il bottone blu è quello più probabile: Programma se c'è già una data futura, altrimenti Pubblica Ora.
+        Post e storie si programmano allo stesso modo: quello che il social non programma da sé lo pubblica l'app. %>
     <% future = post.schedulable? %>
+    <% story = post.story? %>
+    <% noun = story ? "La storia" : "Il post" %>
     <% replaced = post.publish_at ? " La data impostata (#{publish_time(post)}) verrà sostituita con quella di uscita." : "" %>
+    <% now_text = story ? "La storia «#{post.title}» (#{story_parts(post)}) viene pubblicata subito #{on_pages}, e resterà visibile per 24 ore.#{replaced}" :
+                          "Il post «#{post.title}» viene pubblicato subito #{on_pages}.#{replaced}" %>
     <%= button_to "Pubblica Ora", publish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone #{future ? 'bottone-secondario' : 'bottone-principale'}",
-                  form: { data: { turbo_confirm: "Il post «#{post.title}» viene pubblicato subito #{on_pages}.#{replaced}", turbo_submits_with: "Pubblicazione in corso…",
-                                  confirm_title: "Pubblicare adesso?", confirm_button: "Pubblica Ora",
-                                  busy_message: "Pubblicazione #{on_pages} in corso…" } } %>
+                  form: { data: { turbo_confirm: now_text, turbo_submits_with: "Pubblicazione in corso…",
+                                  confirm_title: story ? "Pubblicare adesso la storia?" : "Pubblicare adesso?", confirm_button: "Pubblica Ora",
+                                  busy_message: "Pubblicazione #{story ? 'della storia ' : ''}#{on_pages} in corso…" } } %>
     <%# Nella finestra di Programma la data è già compilata se è futura; altrimenti va scelta. %>
     <%= button_to "Programma", schedule_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone #{future ? 'bottone-principale' : 'bottone-secondario'}",
-                  form: { data: { turbo_confirm: future ? "Il post «#{post.title}» verrà pubblicato #{on_pages} in automatico, alla data e all'ora qui sotto. Puoi ancora cambiarle." :
-                                                          "Il post «#{post.title}» verrà pubblicato #{on_pages} in automatico. Scegli qui sotto la data e l'ora di pubblicazione.",
+                  form: { data: { turbo_confirm: future ? "#{noun} «#{post.title}» verrà pubblicat#{story ? 'a' : 'o'} #{on_pages} in automatico, alla data e all'ora qui sotto. Puoi ancora cambiarle." :
+                                                          "#{noun} «#{post.title}» verrà pubblicat#{story ? 'a' : 'o'} #{on_pages} in automatico. Scegli qui sotto la data e l'ora di pubblicazione.",
                                   turbo_submits_with: "Programmazione in corso…",
-                                  confirm_title: "Programmare il post?", confirm_button: "Programma",
+                                  confirm_title: story ? "Programmare la storia?" : "Programmare il post?", confirm_button: "Programma",
                                   confirm_datetime_name: "publish_at",
                                   confirm_datetime_value: (post.publish_at.in_time_zone.strftime("%Y-%m-%dT%H:%M") if future),
                                   confirm_datetime_label: "Data e ora di pubblicazione",
-                                  confirm_datetime_help: "Facebook accetta da 10 minuti a 30 giorni da adesso.",
+                                  confirm_datetime_help: schedule_help(post),
+                                  confirm_datetime_window: schedule_window(post),
                                   busy_message: "Programmazione #{on_pages} in corso…" } } %>
     <% if future %>
       <span class="aiuto">Data prevista: <%= publish_time(post) %>.</span>
     <% elsif post.date_expired? %>
-      <span class="aiuto aiuto-attenzione">La data prevista (<%= publish_time(post) %>) è passata: per programmarlo scegline una nuova con «Programma».</span>
+      <span class="aiuto aiuto-attenzione">La data prevista (<%= publish_time(post) %>) è passata: per programmarl<%= story ? "a" : "o" %> scegline una nuova con «Programma».</span>
     <% else %>
       <span class="aiuto">Nessuna data prevista: con «Programma» la scegli tu.</span>
     <% end %>
@@ -75,10 +67,10 @@
   <% elsif post.scheduled? %>
     <%# Su un programmato, Spubblica annulla la programmazione: il post torna bozza e tiene la sua data. %>
     <%= button_to "Spubblica", unpublish_organization_post_path(@organization, post), method: :patch, params: back, class: "bottone bottone-secondario",
-                  form: { data: { turbo_confirm: "La programmazione del post «#{post.title}» viene annullata: non uscirà #{on_pages}. Nell'app resterà come bozza, con la sua data.",
+                  form: { data: { turbo_confirm: "La programmazione #{post.story? ? 'della storia' : 'del post'} «#{post.title}» viene annullata: non uscirà #{on_pages}. Nell'app resterà come bozza, con la sua data.",
                                   confirm_title: "Annullare la programmazione?", confirm_button: "Spubblica", confirm_tone: "pericolo",
                                   busy_message: "Annullamento della programmazione #{on_pages} in corso…" } } %>
-    <span class="aiuto">Annulla la programmazione: il post non esce e torna in bozza.</span>
+    <span class="aiuto">Annulla la programmazione: <%= post.story? ? "la storia non esce e torna" : "il post non esce e torna" %> in bozza.<%= " #{app_schedule_note(post)}" if app_schedule_note(post) %></span>
   <% end %>
 
   <span class="azioni-separatore" aria-hidden="true"></span>

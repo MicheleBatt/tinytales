@@ -160,6 +160,45 @@ alla pagina o rimuovi l'app: in quel caso basta rifare `social:facebook:connect`
 
 La versione delle Graph API è `v26.0`; si cambia con la variabile `FACEBOOK_GRAPH_VERSION`.
 
+### Collegare Instagram (dal 10/12/2026)
+
+Instagram si pubblica attraverso la pagina Facebook, con lo stesso token: non c'è un collegamento a parte.
+
+1. L'account Instagram deve essere **professionale** e **collegato alla pagina Facebook** (Meta Business Suite →
+   Impostazioni → Account Instagram → Collega account: se serve, lo fa diventare professionale da sé).
+2. Nell'app Meta, in **Casi d'uso**, aggiungi quello per gestire contenuti e messaggi su Instagram con i permessi
+   `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights` e `instagram_manage_contents`
+   (quest'ultimo serve per togliere i post: Spubblica ed Elimina).
+3. Genera il token utente con i permessi di Facebook più questi quattro, spuntando nella finestra di Facebook anche
+   l'account Instagram, e rilancia `social:facebook:connect`: collega la pagina Facebook e crea (o aggiorna) la pagina
+   Instagram dell'organizzazione. `social:facebook:check` controlla anche Instagram.
+
+Cosa cambia rispetto a Facebook (vincoli di Instagram, non dell'app):
+- **Serve almeno un'immagine.** Più immagini fanno un carosello (fino a 20).
+- **I video, per ora, no** (prova reale del 10/12/2026): con il token della pagina Meta rifiuta il caricamento diretto
+  (lo concede solo con «Facebook Login for Business» e un token utente) e non scarica i video dai server di Facebook.
+  Il codice per reel, video nei caroselli e storie video è pronto ma spento (`SocialPublishers::Instagram.videos_enabled`):
+  un post con un video su Instagram si ferma subito con un messaggio. Servirà un token utente o uno spazio pubblico per i file.
+- **Statistiche sotto le 5 persone:** Instagram non le dà («Not enough viewers»), soprattutto per le storie: si vedono quando ci sono.
+- **Le immagini vanno in JPEG, con proporzioni fra 4:5 e 1,91:1** (le storie 9:16): l'app le converte e, se serve,
+  aggiunge ai lati fasce con l'immagine stessa sfocata, senza tagliare niente. Il file nell'app non cambia.
+  Instagram le vuole da un indirizzo pubblico: l'app le carica per qualche secondo come foto non pubblicate della pagina
+  Facebook (invisibili) e poi le cancella.
+- **Niente modifiche dopo la pubblicazione:** le API non lasciano cambiare né il testo né i file. Le modifiche restano
+  nell'app, con un avviso; per portarle su Instagram si spubblica e si ripubblica (perdendo mi piace e commenti).
+- **Niente programmazione da parte di Instagram:** all'ora stabilita pubblica l'app (`SocialScheduler`, un thread del
+  server che gira ogni minuto). Vale anche per le storie, su Facebook e su Instagram. **L'app deve essere accesa** a
+  quell'ora: se era spenta il post non esce in ritardo, resta segnato «Non uscito» e si decide dalla sua pagina
+  (Pubblica Ora, Programma, o «Pubblica ora su Instagram» se sugli altri social è già uscito). Margine: 5 minuti.
+  Per un secondo server di prova sullo stesso database: `SOCIAL_SCHEDULER=0`.
+- **Statistiche:** dei post visualizzazioni, persone raggiunte, mi piace (fra le reazioni) e condivisioni; delle storie
+  solo nelle 24 ore in cui sono visibili (l'app le rilegge ogni mezz'ora); dell'account visualizzazioni, persone
+  raggiunte, interazioni e follower (solo il numero di adesso: lo storico si forma giorno per giorno). Le visite al
+  profilo Meta non le dà più.
+- **Importazione:** i post pubblicati direttamente su Instagram arrivano nell'app in sola lettura, come quelli di
+  Facebook (le storie no). Se un giorno si attiva la condivisione automatica da Instagram a Facebook, un post fatto a
+  mano su Instagram arriverebbe due volte (una per social).
+
 ### Statistiche dei post (visualizzazioni, persone raggiunte, reazioni e condivisioni)
 
 **Reazioni** (dal 26/11/2026): nella stessa richiesta, per ogni post, l'app legge anche il campo `reactions` del post,

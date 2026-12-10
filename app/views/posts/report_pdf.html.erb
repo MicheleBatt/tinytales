@@ -277,7 +277,7 @@
     <div class="scheda-meta">
       <span>Pagine: <%= post.social_pages.map(&:platform_label).uniq.join(", ").presence || "nessuna" %></span>
       <span>Allegati: <%= card.files.size %></span>
-      <% @report.facebook_links(post).each do |url| %><span>Su Facebook: <a href="<%= url %>"><%= url.delete_prefix("https://www.") %></a></span><% end %>
+      <% @report.social_links(post).each do |platform, url| %><span>Su <%= platform %>: <a href="<%= url %>"><%= url.delete_prefix("https://www.") %></a></span><% end %>
     </div>
     <% points = @report.stats_points(post) %>
     <% if (totals = PostStats.totals_of(points.last)) %>

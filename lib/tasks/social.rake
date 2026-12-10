@@ -3,7 +3,7 @@ require "io/console"
 namespace :social do
   namespace :facebook do
     desc "Collega la pagina Facebook di un'organizzazione (ORGANIZZAZIONE=<id o nome>, facoltativa se ce n'è una sola): " \
-         "chiede App ID, App Secret e un token utente, salva il token della pagina"
+         "chiede App ID, App Secret e un token utente, salva il token della pagina e collega anche l'account Instagram della pagina"
     task connect: :environment do
       page = facebook_page
       puts "Collegamento della pagina «#{page.name}» (#{page.url}) di «#{page.organization.name}»"
@@ -50,6 +50,7 @@ namespace :social do
       page.update!(external_id: chosen.fetch("id"), access_token: chosen.fetch("access_token"))
       puts
       puts "Collegata: #{chosen['name']} (id #{chosen['id']}). Verifica con: bin/rails social:facebook:check"
+      connect_instagram(page)
     rescue FacebookGraph::Error => error
       abort "Collegamento non riuscito. #{error.message}"
     end
@@ -61,6 +62,12 @@ namespace :social do
 
       info = FacebookGraph::Client.new(page.access_token).get(page.external_id, fields: "name,link,followers_count")
       puts "OK: #{info['name']} · #{info['link']} · follower: #{info['followers_count'] || '?'}"
+
+      instagram = page.organization.social_page(:instagram)
+      if instagram&.connected?
+        info = FacebookGraph::Client.new(instagram.access_token).get(instagram.external_id, fields: "username,followers_count,media_count")
+        puts "OK: Instagram @#{info['username']} · follower: #{info['followers_count'] || '?'} · post: #{info['media_count'] || '?'}"
+      end
     rescue FacebookGraph::Error => error
       abort "Il token non funziona. #{error.message}"
     end
@@ -71,6 +78,26 @@ namespace :social do
       organization.social_page(:facebook) or abort "«#{organization.name}» non ha una pagina Facebook registrata nell'app."
     rescue ActiveRecord::RecordNotFound => e
       abort "Organizzazione non trovata. #{e.message}"
+    end
+
+    # L'account Instagram professionale collegato alla pagina Facebook: si pubblica con lo stesso token della pagina
+    # (servono i permessi instagram_basic, instagram_content_publish, instagram_manage_insights e
+    # instagram_manage_contents). Se l'app non ha ancora la pagina Instagram dell'organizzazione, la crea.
+    def connect_instagram(page)
+      account = FacebookGraph::Client.new(page.access_token)
+                                     .get(page.external_id, fields: "instagram_business_account{id,username,name}")["instagram_business_account"]
+      unless account
+        puts "Nessun account Instagram collegato alla pagina (o il token non ha i permessi di Instagram): Instagram non è collegato."
+        return
+      end
+
+      instagram = page.organization.social_page(:instagram) || page.organization.social_pages.new(platform: "instagram")
+      instagram.update!(name: instagram.name.presence || account["name"].presence || account["username"],
+                        url: "https://www.instagram.com/#{account['username']}/",
+                        external_id: account.fetch("id"), access_token: page.access_token)
+      puts "Collegato anche Instagram: @#{account['username']} (id #{account['id']})."
+    rescue FacebookGraph::Error, ActiveRecord::RecordInvalid => error
+      puts "Instagram non collegato: #{error.message}"
     end
 
     def ask(label, secret: false)

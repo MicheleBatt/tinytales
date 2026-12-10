@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -62,7 +62,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.string "role", null: false
     t.datetime "updated_at", null: false
     t.index ["assistant_conversation_id"], name: "index_assistant_messages_on_assistant_conversation_id"
-    t.check_constraint "role::text = ANY (ARRAY['user'::character varying::text, 'assistant'::character varying::text])", name: "assistant_messages_role_valid"
+    t.check_constraint "role::text = ANY (ARRAY['user'::character varying, 'assistant'::character varying]::text[])", name: "assistant_messages_role_valid"
   end
 
   create_table "memberships", force: :cascade do |t|
@@ -74,7 +74,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["organization_id", "user_id"], name: "index_memberships_on_organization_id_and_user_id", unique: true
     t.index ["organization_id"], name: "index_memberships_on_organization_id"
     t.index ["user_id"], name: "index_memberships_on_user_id"
-    t.check_constraint "role::text = ANY (ARRAY['guest'::character varying::text, 'editor'::character varying::text])", name: "memberships_role_check"
+    t.check_constraint "role::text = ANY (ARRAY['guest'::character varying, 'editor'::character varying]::text[])", name: "memberships_role_check"
   end
 
   create_table "music_tracks", force: :cascade do |t|
@@ -137,8 +137,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["user_id"], name: "index_posts_on_user_id"
     t.check_constraint "kind::text <> 'story'::text OR body = ''::text", name: "posts_story_without_body"
     t.check_constraint "kind::text = ANY (ARRAY['post'::character varying, 'story'::character varying]::text[])", name: "posts_kind_valid"
-    t.check_constraint "origin::text = ANY (ARRAY['tinytales'::character varying::text, 'facebook'::character varying::text])", name: "posts_origin_valid"
-    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'scheduled'::character varying::text, 'published'::character varying::text])", name: "posts_status_valid"
+    t.check_constraint "origin::text = ANY (ARRAY['tinytales'::character varying, 'facebook'::character varying, 'instagram'::character varying]::text[])", name: "posts_origin_valid"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'scheduled'::character varying, 'published'::character varying]::text[])", name: "posts_status_valid"
     t.check_constraint "user_id IS NOT NULL OR origin::text <> 'tinytales'::text", name: "posts_user_unless_imported"
   end
 
@@ -159,10 +159,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
 
   create_table "publications", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.datetime "missed_at"
     t.bigint "post_id", null: false
     t.string "remote_id"
     t.string "remote_kind"
     t.string "remote_media_ids", default: [], null: false, array: true
+    t.string "remote_permalink"
     t.string "remote_post_id"
     t.bigint "social_page_id", null: false
     t.text "sync_error"

@@ -19,6 +19,11 @@ module ActiveSupport
       SocialPublishers::Facebook.client_builder = ->(_page) { @facebook }
       SocialMetrics::Facebook.client_builder = ->(_page) { @facebook }
       SocialImport::Facebook.client_builder = ->(_page) { @facebook }
+      # Instagram passa dalle stesse Graph API: stesso client finto, e nessuna attesa vera fra un controllo e l'altro.
+      SocialPublishers::Instagram.client_builder = ->(_page) { @facebook }
+      SocialPublishers::Instagram.pause = ->(_seconds) {}
+      SocialMetrics::Instagram.client_builder = ->(_page) { @facebook }
+      SocialImport::Instagram.client_builder = ->(_page) { @facebook }
     end
 
     # Esegue il blocco con le regole di ImageMagick di una chat che lavora in outbox, come i comandi

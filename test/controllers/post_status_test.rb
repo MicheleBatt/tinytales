@@ -180,7 +180,7 @@ class PostStatusTest < ActionDispatch::IntegrationTest
     assert posts(:open_day).reload.draft?
     assert_empty @facebook.calls
     follow_redirect!
-    assert_select ".avviso-info", /toglilo da Facebook a mano/
+    assert_select ".avviso-info", /toglilo dal social a mano/
   end
 
   test "se la pagina non è collegata lo dice, e il post resta bozza" do

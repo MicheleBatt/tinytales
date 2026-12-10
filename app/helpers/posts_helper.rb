@@ -54,9 +54,9 @@ module PostsHelper
     post.imported? || post.user.nil? ? "pubblicato direttamente su #{post.origin_label}" : "creato da #{post.user.full_name}"
   end
 
-  # Lo stato del post, più due segni della sincronizzazione dai social: «da Facebook» per un post pubblicato
-  # direttamente sul social e importato, «Eliminato da Facebook» per un post dell'app tornato bozza perché sul social
-  # non c'è più.
+  # Lo stato del post, più i segni della sincronizzazione con i social: «da Facebook» o «da Instagram» per un post
+  # pubblicato direttamente sul social e importato, «Eliminato dal social» per un post dell'app tornato bozza perché sul
+  # social non c'è più, «Non uscito» per un programmato che l'app non ha pubblicato perché a quell'ora era spenta.
   def status_pill(post)
     main = if post.overdue? && post.scheduled?
              tag.span("Programmato, ora passata", class: "pill pill-late")
@@ -73,8 +73,13 @@ module PostsHelper
                         title: "Pubblicato direttamente su #{post.origin_label}: testo, data e file si aggiornano da lì")
     end
     if post.draft? && post.removed_from_social_at
-      signs << tag.span("Eliminato da Facebook", class: "pill pill-late",
-                        title: "Eliminato direttamente da Facebook il #{l(post.removed_from_social_at, format: :long)}: nell'app è tornato bozza")
+      signs << tag.span("Eliminato dal social", class: "pill pill-late",
+                        title: "Eliminato direttamente dal social il #{l(post.removed_from_social_at, format: :long)}: nell'app è tornato bozza")
+    end
+    if (missed = post.missed_publications).any?
+      where = missed.map { |p| p.social_page.platform_label }.uniq.to_sentence(two_words_connector: " e ", last_word_connector: " e ")
+      signs << tag.span("Non uscito su #{where}", class: "pill pill-late",
+                        title: "All'ora programmata (#{l(post.publish_at, format: :long)}) l'app era spenta: su #{where} non è uscito")
     end
     safe_join([ main, *signs ], " ")
   end
@@ -92,9 +97,38 @@ module PostsHelper
     "#{preposition} #{one ? 'pagina' : 'pagine'} #{platforms.to_sentence(two_words_connector: ' e ', last_word_connector: ' e ')}"
   end
 
+  # Programmare: chi pubblica all'ora stabilita. Facebook programma da sé i post (da 10 minuti a 30 giorni da adesso);
+  # Instagram e le storie li pubblica l'app, che a quell'ora deve essere accesa.
+  def schedule_window(post) = native_platforms(post).any? ? "facebook" : "app"
+
+  def schedule_help(post)
+    native = native_platforms(post)
+    app = app_platforms(post)
+    parts = []
+    parts << "Facebook accetta da 10 minuti a 30 giorni da adesso." if native.any?
+    parts << "Su #{platforms_sentence(app)} #{post.story? ? 'la' : 'lo'} pubblica l'app: a quell'ora deve essere accesa, " \
+             "altrimenti non esce (e non esce in ritardo)." if app.any?
+    parts.join(" ")
+  end
+
+  # Per un programmato: su quali social lo pubblicherà l'app (nil se lo fanno tutti da sé).
+  def app_schedule_note(post)
+    app = app_platforms(post)
+    "Su #{platforms_sentence(app)} esce solo se a quell'ora l'app è accesa." if app.any?
+  end
+
   def social_page_chip(page)
     tag.span(page.platform_label, class: "chip chip-#{page.platform}", title: page.name)
   end
+
+  private def native_platforms(post) = scheduling_platforms(post, native: true)
+  private def app_platforms(post) = scheduling_platforms(post, native: false)
+
+  private def scheduling_platforms(post, native:)
+    post.social_pages.select { |page| (SocialPublishers.native_schedule?(page, post) rescue false) == native }.map(&:platform_label).uniq
+  end
+
+  private def platforms_sentence(list) = list.to_sentence(two_words_connector: " e ", last_word_connector: " e ")
 
   # Gli spunti con cui si apre la chat dell'assistente, adatti a quanto il post è già pronto.
   def assistant_hints(post)

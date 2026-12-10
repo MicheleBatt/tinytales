@@ -1,4 +1,6 @@
-# La pagina di un'organizzazione su un social (oggi solo Facebook), con le credenziali per pubblicarci.
+# La pagina di un'organizzazione su un social (Facebook o Instagram), con le credenziali per pubblicarci.
+# Per Instagram external_id è l'id dell'account Instagram professionale e access_token è il token della pagina Facebook
+# a cui l'account è collegato (lo salva bin/rails social:facebook:connect, insieme a quello della pagina Facebook).
 # Ogni organizzazione ha al più una pagina per social. Per un nuovo social basta aggiungerlo a PLATFORMS
 # e creare la pagina.
 class SocialPage < ApplicationRecord

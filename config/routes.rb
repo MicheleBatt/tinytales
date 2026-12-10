@@ -32,6 +32,8 @@ Rails.application.routes.draw do
         patch :schedule
         patch :unpublish
         patch :resync
+        # «Pubblica ora» sulle pagine dove un programmato non è uscito perché all'ora stabilita l'app era spenta.
+        patch :publish_missed, path: "pubblica-mancanti"
         get :preview, path: "anteprima"
       end
     end

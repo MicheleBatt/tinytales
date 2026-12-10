@@ -6,7 +6,7 @@ require "open3"
 #
 # Claude indica solo dei numeri (gli id di Facebook); gli indirizzi dei file li prende l'app dalle Graph API:
 # - solo contenuti della pagina della scuola: l'id deve comparire nell'elenco della pagina;
-# - solo dai server di Facebook (fbcdn.net), in https, senza seguire rimandi altrove;
+# - solo dai server di Meta (fbcdn.net, e cdninstagram.com per i post importati da Instagram), in https, senza rimandi;
 # - solo immagini e video, riconosciuti dal contenuto del file, entro un limite di dimensione;
 # - si scrive solo nella cartella di lavoro di una chat (o di una richiesta di proposte).
 class FacebookMedia
@@ -17,7 +17,8 @@ class FacebookMedia
   MAX_PREVIEWS = 12
   MAX_IMAGE_SIZE = 30.megabytes
   MAX_VIDEO_SIZE = 300.megabytes
-  CDN_HOST = /\A[a-z0-9.-]+\.fbcdn\.net\z/
+  # I server dei file di Meta: Facebook (fbcdn.net) e Instagram (cdninstagram.com).
+  CDN_HOST = /\A[a-z0-9.-]+\.(fbcdn\.net|cdninstagram\.com)\z/
   ID = /\A\d{5,30}\z/
   EXTENSIONS = { "image/jpeg" => ".jpg", "image/png" => ".png", "image/webp" => ".webp",
                  "video/mp4" => ".mp4", "video/quicktime" => ".mov" }.freeze

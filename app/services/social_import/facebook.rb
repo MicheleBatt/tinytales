@@ -7,7 +7,12 @@ module SocialImport
     # quello del video, non del post: così si riconosce comunque).
     # automatic: un aggiornamento che Facebook pubblica da sé (immagine del profilo o di copertina cambiata…),
     # riconoscibile dalla «storia» che lo accompagna: non è un post da importare.
-    Remote = Data.define(:id, :ids, :message, :time, :scheduled, :media, :automatic) do
+    # permalink: l'indirizzo del post, quando il social lo dà (Instagram); per Facebook si ricava dall'id.
+    Remote = Data.define(:id, :ids, :message, :time, :scheduled, :media, :automatic, :permalink) do
+      def initialize(id:, ids:, message:, time:, scheduled:, media:, automatic:, permalink: nil)
+        super
+      end
+
       def media_ids = media.map(&:id)
     end
     Media = Data.define(:id, :kind, :url) do
@@ -49,6 +54,9 @@ module SocialImport
     end
 
     def client = @client
+
+    # Il testo di un post nato nell'app, se modificato direttamente su Facebook, torna nell'app.
+    def syncs_app_text? = true
 
     private
 

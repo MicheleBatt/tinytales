@@ -6,11 +6,16 @@
 # - unpublish! e destroy! tolgono il post dai social; il primo lo tiene come bozza, il secondo lo cancella.
 #   Su un programmato, unpublish! annulla la programmazione.
 #
+# La programmazione: Facebook programma da sé i post; quello che il social non programma (Instagram, le storie)
+# schedule! lo controlla soltanto (check! del publisher) e lo lascia in attesa: all'ora stabilita lo pubblica l'app
+# (SocialScheduler, con publish_due!). Se allora l'app era spenta non si pubblica in ritardo: mark_missed! lo segna,
+# e la persona decide (publish_missed! per un post già uscito sugli altri social, o di nuovo Pubblica / Programma).
+#
 # Ogni metodo restituisce gli avvisi da mostrare (array di stringhe) oppure solleva PostSync::Error.
 class PostSync
   class Error < StandardError; end
 
-  NOT_LINKED = "non risulta collegato a un post su Facebook (forse era stato pubblicato a mano)"
+  NOT_LINKED = "non risulta collegato a un post sul social (forse era stato pubblicato a mano)"
 
   attr_reader :post
 
@@ -28,8 +33,7 @@ class PostSync
   end
 
   def schedule!
-    ensure_transition!(!post.story?, "Le storie non si programmano: si pubblicano subito con «Pubblica Ora».")
-    ensure_transition!(post.schedulable?(@now), "Per programmare il post scegli una data di pubblicazione nel futuro.")
+    ensure_transition!(post.schedulable?(@now), "Per programmare #{post.story? ? 'la storia' : 'il post'} scegli una data di pubblicazione nel futuro.")
     post.validate!
     create_everywhere(:schedule)
     post.schedule!(@now)
@@ -41,7 +45,7 @@ class PostSync
     return [] if post.draft?
 
     publications.flat_map do |publication|
-      next [ "#{publication.social_page.name}: #{NOT_LINKED}, quindi la modifica vale solo qui." ] unless publication.on_social?
+      next pending_update(publication) unless publication.on_social?
 
       result = publisher_for(publication).update(publication, post, now: @now)
       publication.record_result!(result, post, now: @now)
@@ -65,6 +69,47 @@ class PostSync
     warnings
   end
 
+  # SocialScheduler, all'ora stabilita: pubblica le pubblicazioni in attesa dell'app. Un errore resta segnato
+  # sulla pubblicazione (si riprova al giro dopo, finché si è in tempo); le altre vanno avanti.
+  def publish_due!(due)
+    due.each do |publication|
+      result = publisher_for(publication).publish(post, now: @now)
+      publication.record_result!(result, post, now: @now)
+    rescue SocialPublishers::PublishError => error
+      publication.update!(sync_error: error.message)
+    end
+  end
+
+  # SocialScheduler: l'ora è passata ad app spenta (o pubblicando non è riuscita). Non si pubblica in ritardo: le
+  # pubblicazioni restano segnate come mancate. Se il post non è uscito da nessuna parte torna bozza, con la sua data;
+  # se è uscito su un altro social (Facebook programma da sé) diventa pubblicato, con la pagina mancante da decidere.
+  def mark_missed!(due)
+    due.each do |publication|
+      reason = "Non è uscito all'ora programmata (#{I18n.l(post.publish_at, format: :long)}): " \
+               "#{publication.sync_error.presence || "in quel momento l'app era spenta"}."
+      publication.update!(missed_at: @now, sync_error: reason)
+    end
+    if post.publications.reload.none?(&:on_social?)
+      post.update_columns(status: "draft", updated_at: @now)
+    else
+      Post.promote_due_scheduled!(@now)
+    end
+  end
+
+  # «Pubblica ora» per le pagine mancate di un post già uscito sugli altri social.
+  def publish_missed!
+    missed = post.publications.includes(:social_page).select(&:missed?)
+    ensure_transition!(post.published? && missed.any?, "Non ci sono pagine in cui il post sia rimasto da pubblicare.")
+    missed.each do |publication|
+      result = publisher_for(publication).publish(post, now: @now)
+      publication.record_result!(result, post, now: @now)
+    rescue SocialPublishers::PublishError => error
+      publication.update!(sync_error: error.message)
+      raise Error, "#{publication.social_page.name}: #{error.message}"
+    end
+    []
+  end
+
   private
 
   def publications
@@ -75,6 +120,26 @@ class PostSync
     SocialPublishers.for(publication.social_page)
   end
 
+  # Programmato su un social che non programma da sé: all'ora stabilita lo pubblica l'app.
+  def app_scheduled?(publication) = !SocialPublishers.native_schedule?(publication.social_page, post)
+
+  # Una pubblicazione che sul social non c'è: in attesa dell'app (si ricontrolla che allora potrà uscire),
+  # mancata (lo dice già la pagina del post), o scollegata.
+  def pending_update(publication)
+    if post.scheduled? && app_scheduled?(publication)
+      publisher_for(publication).check!(post)
+      publication.update!(sync_error: nil) if publication.sync_error
+      []
+    elsif publication.missed?
+      []
+    else
+      [ "#{publication.social_page.name}: #{NOT_LINKED}, quindi la modifica vale solo qui." ]
+    end
+  rescue SocialPublishers::PublishError => error
+    publication.update!(sync_error: error.message)
+    [ "#{publication.social_page.name}: così all'ora stabilita non potrà uscire. #{error.message}" ]
+  end
+
   def ensure_transition!(allowed, message)
     raise Error, message unless allowed
   end
@@ -82,6 +147,19 @@ class PostSync
   def create_everywhere(action)
     list = publications.to_a
     raise Error, "#{post.story? ? 'La storia' : 'Il post'} non ha nessuna pagina social: sceglila con «Modifica»." if list.empty?
+
+    # Quello che all'ora stabilita pubblicherà l'app si controlla per primo, così un problema ferma tutto prima che
+    # qualcosa sia programmato sui social; poi resta in attesa (senza errori né segni di pubblicazione mancata).
+    if action == :schedule
+      waiting, list = list.partition { |publication| app_scheduled?(publication) }
+      waiting.each do |publication|
+        publisher_for(publication).check!(post)
+      rescue SocialPublishers::PublishError => error
+        publication.update!(sync_error: error.message)
+        raise Error, "#{publication.social_page.name}: #{error.message}"
+      end
+      waiting.each { |publication| publication.update!(sync_error: nil, missed_at: nil) }
+    end
 
     done = []
     list.each do |publication|
@@ -109,7 +187,12 @@ class PostSync
   def remove_everywhere
     publications.filter_map do |publication|
       unless publication.on_social?
-        next "#{publication.social_page.name}: #{NOT_LINKED}. Se è ancora online, toglilo da Facebook a mano."
+        # In attesa dell'app o mancato: sul social non c'è niente da togliere.
+        if publication.missed? || (post.scheduled? && app_scheduled?(publication))
+          publication.update!(missed_at: nil, sync_error: nil)
+          next
+        end
+        next "#{publication.social_page.name}: #{NOT_LINKED}. Se è ancora online, toglilo dal social a mano."
       end
 
       publisher_for(publication).remove(publication, now: @now)

@@ -187,14 +187,19 @@ function setUpDateField(box, source) {
 
   const input = wrapper.querySelector("input")
   const message = wrapper.querySelector(".conferma-errore")
+  // Facebook programma da 10 minuti a 30 giorni da adesso; quando a pubblicare è solo l'app (Instagram, le storie:
+  // data-confirm-datetime-window="app") basta che l'ora sia nel futuro, senza limite.
+  const appOnly = source.dataset.confirmDatetimeWindow === "app"
+  const leadMinutes = appOnly ? 1 : 10
   const now = Date.now()
-  const min = new Date(now + 10 * 60 * 1000)
-  const max = new Date(now + 30 * 24 * 60 * 60 * 1000)
+  const min = new Date(now + leadMinutes * 60 * 1000)
+  const max = appOnly ? null : new Date(now + 30 * 24 * 60 * 60 * 1000)
   wrapper.querySelector("label").textContent = source.dataset.confirmDatetimeLabel || "Data e ora"
   wrapper.querySelector(".conferma-aiuto").textContent = source.dataset.confirmDatetimeHelp || ""
   input.value = source.dataset.confirmDatetimeValue || ""
   input.min = localValue(min)
-  input.max = localValue(max)
+  if (max) input.max = localValue(max)
+  else input.removeAttribute("max")
   message.hidden = true
   input.oninput = () => { message.hidden = true; input.removeAttribute("aria-invalid") }
 
@@ -205,8 +210,9 @@ function setUpDateField(box, source) {
       if (!input.value) return "Scegli data e ora."
       const chosen = new Date(input.value)
       if (Number.isNaN(chosen.getTime())) return "La data non è valida."
-      if (chosen < new Date(Date.now() + 10 * 60 * 1000)) return "Facebook programma i post solo da 10 minuti in poi."
-      if (chosen > max) return "Facebook programma i post al massimo 30 giorni prima."
+      if (appOnly && chosen < new Date(Date.now() + 60 * 1000)) return "Scegli un'ora nel futuro."
+      if (!appOnly && chosen < new Date(Date.now() + 10 * 60 * 1000)) return "Facebook programma i post solo da 10 minuti in poi."
+      if (max && chosen > max) return "Facebook programma i post al massimo 30 giorni prima."
       return null
     },
     show(text) {

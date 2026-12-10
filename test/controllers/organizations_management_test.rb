@@ -41,7 +41,8 @@ class OrganizationsManagementTest < ActionDispatch::IntegrationTest
     get new_organization_path
     assert_response :success
     assert_select "fieldset#pagina-facebook input[name=?]", "organization[social_pages_attributes][0][access_token]"
-    assert_select "fieldset#pagina-instagram", count: 0 # l'app non sa ancora pubblicarci
+    assert_select "fieldset#pagina-instagram input[name=?]", "organization[social_pages_attributes][1][external_id]"
+    assert_select "fieldset#pagina-instagram", text: /attraverso la pagina Facebook/
 
     get edit_organization_path(@creola)
     assert_response :success

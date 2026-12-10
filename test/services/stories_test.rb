@@ -43,14 +43,24 @@ class StoriesTest < ActiveSupport::TestCase
     assert_not organizations(:creola).posts.new(kind: "reel", title: "x", user: users(:michele)).valid?
   end
 
-  test "una storia non si programma, si pubblica soltanto" do
+  test "una storia si programma come un post: Facebook non la programma, all'ora stabilita la pubblica l'app" do
     post = story("a.jpg")
     assert post.publishable?(NOW)
-    assert_not post.schedulable?(NOW)
+    assert post.schedulable?(NOW)
 
-    error = assert_raises(PostSync::Error) { PostSync.new(post, now: NOW).schedule! }
-    assert_match "non si programmano", error.message
-    assert_empty @facebook.calls
+    PostSync.new(post, now: NOW).schedule!
+    assert post.reload.scheduled?
+    assert_empty @facebook.calls, "niente sul social finché non arriva l'ora"
+    assert_nil post.publications.first.remote_id
+  end
+
+  test "una storia con un video troppo lungo non si programma: l'errore arriva subito, non all'ora stabilita" do
+    post = story("lungo.mp4")
+    post.media.first.blob.update!(metadata: { "duration" => 75.0, "analyzed" => true })
+
+    error = assert_raises(PostSync::Error) { PostSync.new(post.reload, now: NOW).schedule! }
+    assert_match "al massimo 60 secondi", error.message
+    assert post.reload.draft?
   end
 
   test "una storia pubblicata scade dopo 24 ore" do

@@ -11,7 +11,8 @@ module SocialPublishers
   # - ogni immagine o video è una storia a sé: pubblicate una dopo l'altra, sul social si vedono in sequenza;
   # - una foto si carica non pubblicata (/photos) e poi diventa storia (/photo_stories); un video si apre
   #   (/video_stories, start), si carica su rupload.facebook.com e si pubblica (/video_stories, finish), al massimo 60 secondi;
-  # - niente testo, e niente programmazione: una storia si pubblica subito;
+  # - niente testo, e niente programmazione: Facebook pubblica una storia subito (programmata, la pubblica l'app
+  #   all'ora stabilita: SocialScheduler);
   # - una storia pubblicata non si modifica; dopo 24 ore scade da sola.
   class Facebook
     MIN_LEAD = 10.minutes
@@ -30,12 +31,20 @@ module SocialPublishers
       @client = client || self.class.client_builder.call(page)
     end
 
+    # Facebook programma da sé i post; le storie programmate le pubblica l'app all'ora stabilita.
+    def self.native_schedule?(post) = !post.story?
+
     def publish(post, now: Time.current)
       post.story? ? create_story(post) : create(post, scheduled_at: nil, now:)
     end
 
+    # Controlla, senza chiamare Facebook, che il post o la storia si possano pubblicare.
+    def check!(post)
+      post.story? ? check_story!(post) : check_post!(post)
+    end
+
     def schedule(post, now: Time.current)
-      raise PublishError, "Facebook non programma le storie: pubblicala con «Pubblica Ora»." if post.story?
+      raise PublishError, "Facebook non programma le storie: all'ora stabilita le pubblica l'app." if post.story?
 
       check_schedule_window!(post.publish_at, now)
       create(post, scheduled_at: post.publish_at, now:)
@@ -86,15 +95,31 @@ module SocialPublishers
 
     private
 
-    def create(post, scheduled_at:, now:)
+    def check_post!(post)
       media = post.ordered_media
       videos = media.select(&:video?)
-      images = media.select(&:image?)
-
-      if videos.any? && (videos.size > 1 || images.any?)
+      if videos.any? && (videos.size > 1 || media.size > videos.size)
         raise PublishError, "Su Facebook un post può avere più foto oppure un solo video, non entrambi."
       end
       raise PublishError, "Il post non ha né testo né immagini: su Facebook non uscirebbe niente." if post.body.blank? && media.empty?
+    end
+
+    def check_story!(post)
+      media = post.ordered_media
+      raise PublishError, "La storia non ha immagini né video: aggiungine almeno uno." if media.empty?
+
+      too_long = media.find { |file| file.video? && file.blob.metadata["duration"].to_f > Post::STORY_VIDEO_MAX + 0.5 }
+      return unless too_long
+
+      raise PublishError, "«#{too_long.filename}» dura #{too_long.blob.metadata["duration"].to_f.round} secondi: " \
+                          "su Facebook il video di una storia dura al massimo #{Post::STORY_VIDEO_MAX} secondi."
+    end
+
+    def create(post, scheduled_at:, now:)
+      check_post!(post)
+      media = post.ordered_media
+      videos = media.select(&:video?)
+      images = media.select(&:image?)
 
       timing = scheduled_at ? { published: false, scheduled_publish_time: scheduled_at.to_i } : { published: true }
 
@@ -122,14 +147,8 @@ module SocialPublishers
     # uscite si tolgono: meglio nessuna storia che una storia a metà.
     # remote_id è la prima parte, remote_media_ids sono tutte le parti (per toglierle e per le statistiche).
     def create_story(post)
+      check_story!(post)
       media = post.ordered_media
-      raise PublishError, "La storia non ha immagini né video: aggiungine almeno uno." if media.empty?
-
-      too_long = media.find { |file| file.video? && file.blob.metadata["duration"].to_f > Post::STORY_VIDEO_MAX + 0.5 }
-      if too_long
-        raise PublishError, "«#{too_long.filename}» dura #{too_long.blob.metadata["duration"].to_f.round} secondi: " \
-                            "su Facebook il video di una storia dura al massimo #{Post::STORY_VIDEO_MAX} secondi."
-      end
 
       parts = []
       begin

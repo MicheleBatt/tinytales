@@ -84,7 +84,7 @@ class StoriesControllerTest < ActionDispatch::IntegrationTest
     get organization_post_path(@creola, story)
     assert_select ".scheda-stato .tipo-story", "Storia"
     assert_select "h2", "Una storia"
-    assert_select "button", text: "Programma", count: 0
+    assert_select "button", "Programma"
     assert_select "button", "Pubblica Ora"
 
     get preview_organization_post_path(@creola, story)
@@ -108,12 +108,17 @@ class StoriesControllerTest < ActionDispatch::IntegrationTest
     assert_includes css_select(".riga h3").map(&:text), story.title
   end
 
-  test "«Pubblica Ora» pubblica la storia su Facebook; «Programma» la rifiuta" do
-    story = create_story(publish_at: Time.zone.parse("2026-11-05 17:00"))
+  test "«Pubblica Ora» pubblica la storia su Facebook; «Programma» la lascia all'app, senza chiamare Facebook" do
+    story = create_story(publish_at: 2.days.from_now)
 
     patch schedule_organization_post_path(@creola, story)
+    assert story.reload.scheduled?
+    assert_match "Su Facebook la pubblica l'app: a quell'ora tienila accesa.", flash[:notice]
+    assert_empty @facebook.calls
+
+    patch unpublish_organization_post_path(@creola, story)
     assert story.reload.draft?
-    assert_match "non si programmano", flash[:alert]
+    assert_empty @facebook.calls, "una storia in attesa dell'app sul social non c'è: niente da togliere"
 
     patch publish_organization_post_path(@creola, story)
     assert story.reload.published?

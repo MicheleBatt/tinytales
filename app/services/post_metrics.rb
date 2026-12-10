@@ -42,7 +42,7 @@ class PostMetrics
 
   def refresh_page(page, publications)
     reader = SocialMetrics.for(page) or return 0
-    result = reader.read(publications)
+    result = reader.read(publications, now: @now)
 
     by_id = publications.index_by(&:id)
     result.readings.each do |id, reading|

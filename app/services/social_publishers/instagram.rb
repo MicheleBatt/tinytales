@@ -1,0 +1,259 @@
+module SocialPublishers
+  # Pubblica e toglie i post e le storie di un account Instagram professionale, con le Graph API (Instagram con
+  # accesso tramite Facebook: permessi instagram_basic, instagram_content_publish, instagram_manage_contents).
+  #
+  # Come funziona Instagram (documentazione di Meta e prova reale del 10/12/2026 sulla Schola):
+  # - si crea un «contenitore» per ogni file (/{ig}/media), si aspetta che Instagram lo abbia preparato (status_code
+  #   FINISHED) e lo si pubblica (/{ig}/media_publish);
+  # - le immagini Instagram le vuole da un indirizzo pubblico: l'app le carica come foto non pubblicate della pagina
+  #   Facebook collegata (invisibili sulla pagina), passa a Instagram il loro indirizzo e dopo la pubblicazione le
+  #   cancella. Solo JPEG, e nel feed solo proporzioni fra 4:5 e 1,91:1: le prepara InstagramImage;
+  # - i video si caricano direttamente (upload_type=resumable, su rupload.facebook.com); un video da solo esce come reel.
+  #   ATTENZIONE (prova reale del 10/12/2026): con il token della pagina il caricamento diretto risponde 500
+  #   (ProcessingFailedError: Meta lo concede solo con «Facebook Login for Business» e un token utente), e un indirizzo
+  #   dei server di Facebook Instagram non lo scarica («Blocked by fwdproxy», errore 2207076). Finché non c'è un'altra
+  #   strada (un token utente, o uno spazio pubblico per i file) i video su Instagram sono spenti: videos_enabled;
+  # - più file insieme fanno un carosello (fino a 20, foto e video anche mescolati), con un testo solo;
+  # - una storia è fatta di parti, una per file, pubblicate una dopo l'altra; senza testo, i video al massimo 60 secondi;
+  # - Instagram non programma niente: all'ora stabilita pubblica l'app (SocialScheduler), se è accesa;
+  # - di un post pubblicato non si cambia niente, né testo né file: le API permettono solo di cancellarlo.
+  #   Le modifiche restano nell'app, con un avviso (scelta di Michele del 10/12/2026).
+  class Instagram
+    CAPTION_MAX = 2200
+    HASHTAGS_MAX = 30
+    CAROUSEL_MAX = 20
+    # Quanto aspettare che Instagram prepari un contenitore: le foto in pochi secondi, i video anche qualche minuto.
+    IMAGE_WAIT = 60
+    VIDEO_WAIT = 300
+    POLL_EVERY = 3
+
+    # Nei test si sostituiscono con un client finto e con un'attesa che non aspetta.
+    cattr_accessor :client_builder, default: ->(page) { FacebookGraph::Client.new(page.access_token) }
+    cattr_accessor :pause, default: ->(seconds) { sleep(seconds) }
+    # I video su Instagram: spenti finché il caricamento non funziona (vedi sopra). Nei test si accendono.
+    cattr_accessor :videos_enabled, default: false
+
+    # Instagram non programma: all'ora stabilita pubblica l'app.
+    def self.native_schedule?(_post) = false
+
+    def initialize(page, client: nil)
+      unless page.connected?
+        raise PublishError, "L'account Instagram «#{page.name}» non è ancora collegato: esegui " \
+                            "«bin/rails social:facebook:connect» per la pagina Facebook a cui è collegato."
+      end
+
+      @page = page
+      @client = client || self.class.client_builder.call(page)
+    end
+
+    def publish(post, now: Time.current)
+      check!(post)
+      Dir.mktmpdir("instagram-", Rails.root.join("tmp")) do |dir|
+        @dir = Pathname(dir)
+        @hosted = []
+        post.story? ? create_story(post) : create_post(post)
+      ensure
+        Array(@hosted).each { |id| delete_quietly(id) }
+      end
+    end
+
+    def schedule(_post, now: Time.current)
+      raise PublishError, "Instagram non programma i post: all'ora stabilita li pubblica l'app."
+    end
+
+    # Controlla, senza chiamare Instagram, che il post o la storia si possano pubblicare.
+    def check!(post)
+      media = post.ordered_media
+      noun = post.story? ? "una storia" : "un post"
+      raise PublishError, "Su Instagram #{noun} deve avere almeno un'immagine o un video." if media.empty?
+      if !videos_enabled && (video = media.find(&:video?))
+        raise PublishError, "«#{video.filename}» è un video: per ora l'app pubblica su Instagram solo immagini " \
+                            "(Meta non le lascia ancora caricare i video). Togli Instagram da questo post, oppure il video."
+      end
+
+      if post.story?
+        too_long = media.find { |file| file.video? && file.blob.metadata["duration"].to_f > Post::STORY_VIDEO_MAX + 0.5 }
+        if too_long
+          raise PublishError, "«#{too_long.filename}» dura #{too_long.blob.metadata["duration"].to_f.round} secondi: " \
+                              "su Instagram il video di una storia dura al massimo #{Post::STORY_VIDEO_MAX} secondi."
+        end
+      else
+        if media.size > CAROUSEL_MAX
+          raise PublishError, "Su Instagram un post ha al massimo #{CAROUSEL_MAX} fra foto e video: questo ne ha #{media.size}."
+        end
+        if post.body.to_s.length > CAPTION_MAX
+          raise PublishError, "Su Instagram il testo di un post ha al massimo #{CAPTION_MAX} caratteri: questo ne ha #{post.body.length}."
+        end
+        hashtags = post.body.to_s.scan(/#[[:word:]]+/).size
+        raise PublishError, "Su Instagram un post ha al massimo #{HASHTAGS_MAX} hashtag: questo ne ha #{hashtags}." if hashtags > HASHTAGS_MAX
+      end
+    end
+
+    # Su Instagram non si modifica niente di quello che è già pubblicato: le modifiche valgono solo nell'app.
+    def update(publication, post, now: Time.current)
+      warnings = []
+      media_changed = publication.synced_media_order != post.ordered_media.map(&:blob_id)
+      if post.story?
+        if media_changed
+          warnings << "Una storia già pubblicata su Instagram non si può modificare: le immagini e i video cambiati valgono " \
+                      "solo nell'app. Per pubblicarli, spubblica la storia e pubblicala di nuovo."
+        end
+      elsif media_changed || caption_changed?(publication, post)
+        warnings << "Su Instagram un post già pubblicato non si può modificare: le modifiche a testo, foto e video valgono " \
+                    "solo nell'app. Per portarle su Instagram spubblica il post e pubblicalo di nuovo " \
+                    "(mi piace e commenti raccolti fin qui andranno persi)."
+      end
+      Result.new(remote_id: publication.remote_id, remote_kind: publication.remote_kind,
+                 remote_media_ids: publication.remote_media_ids, warnings:)
+    end
+
+    # Toglie il post (o tutte le parti della storia) da Instagram. Se non c'è più, va bene lo stesso;
+    # una storia scaduta sul social non si vede più: non c'è niente da togliere.
+    def remove(publication, now: Time.current)
+      if publication.story?
+        return if publication.post&.story_expired?(now)
+
+        publication.remote_media_ids.each { |id| delete_quietly(id, ignore_errors: false) }
+      else
+        delete_quietly(publication.remote_id, ignore_errors: false)
+      end
+    end
+
+    private
+
+    def create_post(post)
+      media = post.ordered_media
+      if media.one?
+        file = media.first
+        container = file.video? ? video_container(file, media_type: "REELS", caption: post.body) :
+                                  image_container(file, caption: post.body)
+        kind = file.video? ? "reel" : "feed"
+      else
+        # Instagram taglia tutto il carosello sulla proporzione della prima immagine: le altre si adattano a quella.
+        first_image = media.find(&:image?)
+        ratio = first_image && first_image.blob.open { |f| InstagramImage.feed_ratio(*InstagramImage.dimensions(f.path)) }
+        children = media.map do |file|
+          file.video? ? video_container(file, media_type: "VIDEO", is_carousel_item: true) :
+                        image_container(file, ratio:, is_carousel_item: true)
+        end
+        container = call { @client.post("#{@page.external_id}/media", { media_type: "CAROUSEL", children: children.join(","), caption: post.body }) }.fetch("id")
+        wait_for(container, IMAGE_WAIT)
+        kind = "carousel"
+      end
+
+      media_id = publish_container(container)
+      Result.new(remote_id: media_id, remote_kind: kind, permalink: permalink(media_id))
+    end
+
+    # Ogni file una parte della storia. Se una parte non riesce, quelle già uscite si tolgono:
+    # meglio nessuna storia che una storia a metà.
+    def create_story(post)
+      parts = []
+      begin
+        post.ordered_media.each do |file|
+          container = file.video? ? video_container(file, media_type: "STORIES") : image_container(file, story: true, media_type: "STORIES")
+          parts << publish_container(container)
+        end
+      rescue PublishError
+        parts.each { |id| delete_quietly(id) }
+        raise
+      end
+      Result.new(remote_id: parts.first, remote_kind: "story", remote_media_ids: parts)
+    end
+
+    # Il contenitore di un'immagine: preparata in JPEG, caricata come foto non pubblicata della pagina Facebook,
+    # passata a Instagram con il suo indirizzo. Restituisce l'id del contenitore, già pronto.
+    def image_container(file, ratio: nil, story: false, **params)
+      target = @dir.join("#{file.blob_id}.jpg")
+      file.blob.open do |source|
+        InstagramImage.prepare!(source.path, target, ratio:, story:)
+      rescue InstagramImage::Error => error
+        raise PublishError, "«#{file.filename}»: #{error.message}."
+      end
+
+      url = host(target, file.filename.base)
+      container = call { @client.post("#{@page.external_id}/media", { image_url: url, **params.compact }) }.fetch("id")
+      wait_for(container, IMAGE_WAIT)
+      container
+    end
+
+    # Il contenitore di un video, caricato direttamente su Instagram.
+    def video_container(file, media_type:, **params)
+      start = call { @client.post("#{@page.external_id}/media", { media_type:, upload_type: "resumable", **params.compact }) }
+      container = start.fetch("id")
+      url = start["uri"].presence || "https://rupload.facebook.com/ig-api-upload/#{FacebookGraph::Client::VERSION}/#{container}"
+      file.blob.open { |io| call { @client.upload_video(url, io, file.blob.byte_size) } }
+      wait_for(container, VIDEO_WAIT)
+      container
+    end
+
+    # La foto non pubblicata sulla pagina Facebook collegata, e il suo indirizzo alla risoluzione più alta.
+    def host(path, name)
+      facebook = @page.organization.social_page(:facebook)
+      unless facebook&.external_id.present?
+        raise PublishError, "Per pubblicare immagini su Instagram serve la pagina Facebook a cui l'account è collegato."
+      end
+
+      photo = File.open(path) do |io|
+        call { @client.post("#{facebook.external_id}/photos", { published: false }, files: { "source" => { io:, filename: "#{name}.jpg", content_type: "image/jpeg" } }) }
+      end
+      id = photo.fetch("id")
+      @hosted << id
+      images = Array(call { @client.get(id, fields: "images") }["images"])
+      images.max_by { |image| image["width"].to_i }&.dig("source").presence or
+        raise PublishError, "Facebook non ha dato l'indirizzo dell'immagine da passare a Instagram."
+    end
+
+    # Aspetta che Instagram abbia preparato il contenitore (foto scaricata, video elaborato).
+    def wait_for(container, seconds)
+      waited = 0
+      loop do
+        status = call { @client.get(container, fields: "status_code,status") }
+        case status["status_code"]
+        when "FINISHED", "PUBLISHED" then return
+        when "ERROR", "EXPIRED"
+          raise PublishError, "Instagram non ha accettato il file (#{status['status'].presence || status['status_code']})."
+        end
+        raise PublishError, "Instagram ci sta mettendo troppo a preparare il file: riprova fra qualche minuto." if waited >= seconds
+
+        pause.call(POLL_EVERY)
+        waited += POLL_EVERY
+      end
+    end
+
+    def publish_container(container)
+      call { @client.post("#{@page.external_id}/media_publish", { creation_id: container }) }.fetch("id")
+    end
+
+    def permalink(media_id)
+      call { @client.get(media_id, fields: "permalink") }["permalink"]
+    rescue PublishError
+      nil # il post è uscito: senza indirizzo si apre il profilo
+    end
+
+    def caption_changed?(publication, post)
+      caption = call { @client.get(publication.remote_id, fields: "caption") }["caption"]
+      same_text(caption) != same_text(post.body)
+    rescue PublishError
+      false
+    end
+
+    def same_text(text) = text.to_s.gsub("\r\n", "\n").strip
+
+    def delete_quietly(id, ignore_errors: true)
+      call { @client.delete(id) }
+    rescue PublishError => error
+      raise unless ignore_errors || error.cause.is_a?(FacebookGraph::Error) && missing_object?(error.cause)
+    end
+
+    # Codice 100 con sottocodice 33: l'oggetto non esiste più (già cancellato, a mano o dal social).
+    def missing_object?(error) = error.code.to_i == 100 && error.subcode.to_i == 33
+
+    # Gli errori arrivano dalle Graph API di Meta con «Facebook:» davanti: qui parlano di Instagram.
+    def call
+      yield
+    rescue FacebookGraph::Error => error
+      raise PublishError, error.message.sub(/\AFacebook:/, "Instagram:")
+    end
+  end
+end

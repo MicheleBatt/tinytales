@@ -130,8 +130,8 @@ class PostSuggestionBatch
     path if name.match?(MEDIA) && path.file? && path.realpath.to_s.start_with?(outbox.realpath.to_s + "/")
   end
 
-  # Crea le bozze delle proposte tenute (nell'ordine di Claude), tutte sulla pagina Facebook
-  # dell'organizzazione (se è abilitata), poi cancella la cartella di lavoro. Tutto o niente.
+  # Crea le bozze delle proposte tenute (nell'ordine di Claude), tutte sulle pagine social abilitate
+  # dell'organizzazione, poi cancella la cartella di lavoro. Tutto o niente.
   # Le bozze sono dell'utente che le approva: le ha preparate Claude, ma le ha create lui.
   def approve!(ids, user:)
     ids = Array(ids).map(&:to_i)
@@ -164,9 +164,9 @@ class PostSuggestionBatch
 
   private
 
-  # Le bozze sono sulla pagina Facebook dell'organizzazione (se è abilitata), con i file della proposta.
+  # Le bozze sono sulle pagine social abilitate dell'organizzazione (Facebook e, se c'è, Instagram), con i file della proposta.
   def create_post(proposal, user:)
-    pages = organization.publishing_pages.select { |page| page.platform == "facebook" }
+    pages = organization.publishing_pages
     post = organization.posts.new(user:, kind: proposal["kind"] == "story" ? "story" : "post", title: proposal["title"], body: proposal["body"].to_s,
                                   notes: proposal["notes"].presence, publish_at: Time.zone.parse(proposal["publish_at"]),
                                   status: :draft, social_pages: pages)

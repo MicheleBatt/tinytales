@@ -9,7 +9,7 @@ class PostsController < ApplicationController
                           "video" => "con almeno un video", "none" => "senza immagini né video" }.freeze
 
   before_action :promote_due_scheduled, only: %i[index show preview report stats]
-  before_action :set_post, only: %i[show preview edit update destroy publish schedule unpublish resync]
+  before_action :set_post, only: %i[show preview edit update destroy publish schedule unpublish resync publish_missed]
   before_action :set_social_pages, only: %i[index new create edit update]
   before_action :set_assistant, only: %i[new create edit update]
 
@@ -116,9 +116,9 @@ class PostsController < ApplicationController
 
   # «Nuovo post» e «Nuova storia» aprono lo stesso form: ?tipo=storia lo apre per una storia, senza il testo.
   def new
-    # Un post nuovo esce di solito sulla pagina Facebook: la proponiamo già selezionata.
+    # Un post nuovo esce di solito su tutte le pagine collegate (Facebook e, se c'è, Instagram): le proponiamo già selezionate.
     @post = @organization.posts.new(kind: params[:tipo] == "storia" ? "story" : "post",
-                                    social_pages: @social_pages.select { |page| page.platform == "facebook" })
+                                    social_pages: @social_pages.select(&:connected?))
   end
 
   # Ogni post nasce bozza: lo stato si cambia solo con i pulsanti della pagina del post.
@@ -171,8 +171,8 @@ class PostsController < ApplicationController
     sync(notice:, failure: "Pubblicazione non riuscita") { |s| s.publish! }
   end
 
-  # Dalla finestra di conferma può arrivare una nuova data (publish_at): vale per Facebook e per l'app.
-  # Viene salvata solo se la programmazione riesce; se Facebook rifiuta, resta quella di prima.
+  # Dalla finestra di conferma può arrivare una nuova data (publish_at): vale per i social e per l'app.
+  # Viene salvata solo se la programmazione riesce; se un social rifiuta, resta quella di prima.
   def schedule
     if params[:publish_at].present?
       time = Time.zone.parse(params[:publish_at].to_s) rescue nil
@@ -180,7 +180,19 @@ class PostsController < ApplicationController
 
       @post.publish_at = time
     end
-    sync(notice: "Post programmato sui social per #{I18n.l(@post.publish_at, format: :long)}.", failure: "Programmazione non riuscita") { |s| s.schedule! }
+    notice = "#{@post.story? ? 'Storia programmata' : 'Post programmato'} sui social per #{I18n.l(@post.publish_at, format: :long)}."
+    if @post.publications.any? { |p| !SocialPublishers.native_schedule?(p.social_page, @post) rescue false }
+      notice += " Su #{app_scheduled_platforms(@post)} #{@post.story? ? 'la' : 'lo'} pubblica l'app: a quell'ora tienila accesa."
+    end
+    sync(notice:, failure: "Programmazione non riuscita") { |s| s.schedule! }
+  end
+
+  # Le pagine dove un programmato non è uscito perché l'app era spenta: si pubblica adesso, su richiesta.
+  def publish_missed
+    return refuse_imported if @post.imported?
+
+    pages = @post.missed_publications.map { |p| p.social_page.platform_label }.uniq.to_sentence(last_word_connector: " e ")
+    sync(notice: "#{@post.kind_label} pubblicat#{@post.story? ? 'a' : 'o'} adesso anche su #{pages}.", failure: "Pubblicazione non riuscita") { |s| s.publish_missed! }
   end
 
   def unpublish
@@ -226,7 +238,7 @@ class PostsController < ApplicationController
   def filtered_posts
     @q = @organization.posts.ransack(search_params)
     @q.sorts = [ "publish_at desc", "id desc" ] if @q.sorts.empty?
-    @q.result(distinct: true).includes(:social_pages, media_attachments: :blob)
+    @q.result(distinct: true).includes(:social_pages, { publications: :social_page }, media_attachments: :blob)
   end
 
   # I filtri attivi detti a parole, per il frontespizio del report.
@@ -305,6 +317,12 @@ class PostsController < ApplicationController
 
   def promote_due_scheduled
     Post.promote_due_scheduled!
+  end
+
+  # I social su cui all'ora stabilita il post lo pubblica l'app: «Instagram», «Facebook e Instagram».
+  def app_scheduled_platforms(post)
+    post.publications.reject { |p| SocialPublishers.native_schedule?(p.social_page, post) rescue true }
+        .map { |p| p.social_page.platform_label }.uniq.to_sentence(two_words_connector: " e ", last_word_connector: " e ")
   end
 
   # Se il salvataggio non va a buon fine, i file appena scelti non sono stati caricati:

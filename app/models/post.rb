@@ -6,7 +6,7 @@ class Post < ApplicationRecord
   KINDS = { "post" => "Post", "story" => "Storia" }.freeze
   # Una storia resta visibile sul social per 24 ore, poi scade da sola.
   STORY_LIFETIME = 24.hours
-  # Su Facebook un video di una storia dura al massimo 60 secondi.
+  # Su Facebook e su Instagram un video di una storia dura al massimo 60 secondi.
   STORY_VIDEO_MAX = 60
 
   enum :status, { draft: "draft", scheduled: "scheduled", published: "published" },
@@ -14,11 +14,11 @@ class Post < ApplicationRecord
 
   belongs_to :organization
   # Chi l'ha creato nell'app (anche se l'ha preparato Claude): obbligatorio, e non si cambia dal form.
-  # Un post pubblicato direttamente su un social e importato (origin «facebook») non ha un autore TinyTales.
+  # Un post pubblicato direttamente su un social e importato (origin «facebook» o «instagram») non ha un autore TinyTales.
   belongs_to :user, optional: true
 
-  # Da dove viene il post: creato nell'app, o pubblicato direttamente su Facebook e importato (SocialImport).
-  ORIGINS = %w[tinytales facebook].freeze
+  # Da dove viene il post: creato nell'app, o pubblicato direttamente su Facebook o su Instagram e importato (SocialImport).
+  ORIGINS = %w[tinytales facebook instagram].freeze
   validates :origin, inclusion: { in: ORIGINS }
   validates :user, presence: true, unless: :imported?
   has_many :publications, dependent: :destroy
@@ -33,10 +33,10 @@ class Post < ApplicationRecord
   class TransitionError < StandardError; end
 
   # Pubblicato direttamente sul social e importato: testo, data e file arrivano dal social e qui sono in sola lettura
-  # (Facebook non lascia a un'app modificare i post che non ha creato); titolo e note restano dell'app.
+  # (i social non lasciano a un'app modificare i post che non ha creato); titolo e note restano dell'app.
   def imported? = origin != "tinytales"
 
-  def origin_label = { "facebook" => "Facebook" }.fetch(origin, "TinyTales")
+  def origin_label = { "facebook" => "Facebook", "instagram" => "Instagram" }.fetch(origin, "TinyTales")
 
   attribute :kind, :string, default: "post"
   validates :kind, inclusion: { in: KINDS.keys }
@@ -154,10 +154,10 @@ class Post < ApplicationRecord
   # - programmare, a una data futura (scelta nella finestra di Programma, o quella già impostata).
   # Un post pubblicato si può sempre spubblicare: torna bozza.
   # Un post importato si pubblica, programma e modifica solo dal social da cui viene.
-  # Una storia, per ora, si pubblica solo subito: Facebook non programma le storie, e l'app non è sempre accesa
-  # per pubblicarle lei all'ora giusta.
+  # Post e storie si programmano allo stesso modo. Quello che il social non programma da sé (Instagram, le storie)
+  # lo pubblica l'app all'ora stabilita (SocialScheduler), se in quel momento è accesa.
   def publishable?(_now = Time.current) = draft? && !imported?
-  def schedulable?(now = Time.current) = draft? && !imported? && !story? && publish_at.present? && publish_at > now
+  def schedulable?(now = Time.current) = draft? && !imported? && publish_at.present? && publish_at > now
   # Una bozza con la data passata: per programmarla bisogna sceglierne una nuova.
   def date_expired?(now = Time.current) = draft? && publish_at.present? && publish_at <= now
 
@@ -167,10 +167,15 @@ class Post < ApplicationRecord
     update!(status: :published, publish_at: now, removed_from_social_at: nil)
   end
 
-  # Facebook pubblica da sé i post programmati quando arriva l'ora: qui li segniamo pubblicati.
+  # All'ora stabilita un programmato diventa pubblicato, quando non c'è più niente da pubblicare: Facebook pubblica
+  # da sé i suoi post, e le pubblicazioni che toccano all'app (SocialScheduler) sono uscite o sono segnate come mancate.
   def self.promote_due_scheduled!(now = Time.current)
-    scheduled.where(publish_at: ..now).update_all(status: "published", updated_at: now)
+    waiting = Publication.where(remote_id: nil, missed_at: nil).select(:post_id)
+    scheduled.where(publish_at: ..now).where.not(id: waiting).update_all(status: "published", updated_at: now)
   end
+
+  # Le pubblicazioni che all'ora stabilita non sono uscite perché l'app era spenta (SocialScheduler).
+  def missed_publications = publications.select(&:missed?)
 
   def schedule!(now = Time.current)
     raise TransitionError, "Per programmare una bozza serve una data di pubblicazione nel futuro." unless schedulable?(now)

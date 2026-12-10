@@ -31,7 +31,26 @@
       testo, data, foto e video si aggiornano da lì, e da lì si modifica o si elimina. Qui puoi cambiare il titolo e le note.</p>
   <% elsif @post.draft? && @post.removed_from_social_at %>
     <p class="avviso avviso-ritardo">Il <%= l(@post.removed_from_social_at, format: :long) %> questo post risultava eliminato
-      direttamente da Facebook: nell'app è tornato bozza, con note, chat e statistiche. Puoi ripubblicarlo o eliminarlo.</p>
+      direttamente dal social: nell'app è tornato bozza, con note, chat e statistiche. Puoi ripubblicarlo o eliminarlo.</p>
+  <% end %>
+  <% if (missed = @post.missed_publications).any? %>
+    <% where = missed.map { |p| p.social_page.platform_label }.uniq.to_sentence(two_words_connector: " e ", last_word_connector: " e ") %>
+    <p class="avviso avviso-ritardo">
+      <%= @post.story? ? "La storia" : "Il post" %> era programmat<%= @post.story? ? "a" : "o" %> per <%= l(@post.publish_at, format: :long) %>,
+      ma su <%= where %> non è uscit<%= @post.story? ? "a" : "o" %>: a quell'ora l'app era spenta, e non pubblica in ritardo.
+      <% if @post.published? %>
+        Sugli altri social è uscit<%= @post.story? ? "a" : "o" %>. Puoi pubblicarl<%= @post.story? ? "a" : "o" %> adesso anche su <%= where %>.
+      <% else %>
+        Puoi pubblicarl<%= @post.story? ? "a" : "o" %> adesso o programmarl<%= @post.story? ? "a" : "o" %> per un altro momento.
+      <% end %>
+    </p>
+    <% if @post.published? && can?(:edit_content, @organization) %>
+      <%= button_to "Pubblica ora su #{where}", publish_missed_organization_post_path(@organization, @post), method: :patch,
+                    class: "bottone bottone-principale",
+                    form: { data: { turbo_confirm: "#{@post.story? ? 'La storia' : 'Il post'} «#{@post.title}» viene pubblicat#{@post.story? ? 'a' : 'o'} subito su #{where}.",
+                                    confirm_title: "Pubblicare adesso su #{where}?", confirm_button: "Pubblica Ora",
+                                    busy_message: "Pubblicazione su #{where} in corso…" } } %>
+    <% end %>
   <% end %>
 
   <%= render "statistiche", post: @post, points: @stats_points %>
@@ -47,7 +66,7 @@
 <% if unconnected.any? %>
   <p class="avviso avviso-info">
     <%= unconnected.map(&:name).to_sentence %>: pagina non ancora collegata all'app, quindi da qui non si può pubblicare.
-    Si collega una volta sola con <code>bin/rails social:facebook:connect</code> (istruzioni nel README).
+    Si collega una volta sola con <code>bin/rails social:facebook:connect</code>, che collega anche l'account Instagram della pagina (istruzioni nel README).
   </p>
 <% end %>
 
@@ -75,18 +94,22 @@
               <%= link_to "Apri la pagina ↗", publication.social_page.url, target: "_blank", rel: "noopener",
                           title: "La storia si vede aprendo la foto della pagina" %>
             <% end %>
+          <% elsif publication.missed? %>
+            <span class="sui-social-stato">non <%= @post.story? ? "uscita" : "uscito" %> all'ora programmata (l'app era spenta)</span>
           <% elsif @post.draft? %>
             <span class="sui-social-stato">non ancora <%= @post.story? ? "pubblicata" : "pubblicato" %></span>
+          <% elsif @post.scheduled? %>
+            <span class="sui-social-stato">programmat<%= @post.story? ? "a" : "o" %>: all'ora stabilita <%= @post.story? ? "la" : "lo" %> pubblica l'app, se è accesa</span>
           <% else %>
             <span class="sui-social-stato">non collegato a un post sul social (forse pubblicato a mano)</span>
           <% end %>
-          <% if publication.sync_error.present? %>
+          <% if publication.sync_error.present? && !publication.missed? %>
             <span class="errore-campo">Ultimo errore: <%= publication.sync_error %></span>
           <% end %>
         </li>
       <% end %>
     </ul>
-    <% if !@post.draft? && @post.publications.any? { |p| p.sync_error.present? } && can?(:edit_content, @organization) %>
+    <% if !@post.draft? && @post.publications.any? { |p| p.sync_error.present? && !p.missed? } && can?(:edit_content, @organization) %>
       <%= button_to "Riprova la sincronizzazione", resync_organization_post_path(@organization, @post), method: :patch, class: "bottone bottone-secondario",
                     form: { data: { busy_message: "Sincronizzazione con i social in corso…" } } %>
     <% end %>
@@ -99,8 +122,8 @@
     <h2>Una storia</h2>
     <p>Non ha testo: sui social escono le sue immagini e i suoi video, uno dopo l'altro, nell'ordine qui sotto, e restano
       visibili per 24 ore. Le scritte da leggere stanno dentro le immagini.</p>
-    <p class="aiuto">Formato consigliato: verticale 9:16 (1080×1920). Su Facebook un video di una storia dura al massimo
-      <%= Post::STORY_VIDEO_MAX %> secondi.</p>
+    <p class="aiuto">Formato consigliato: verticale 9:16 (1080×1920). Su Facebook e su Instagram un video di una storia dura
+      al massimo <%= Post::STORY_VIDEO_MAX %> secondi.</p>
   </section>
   <% else %>
   <section class="riquadro riquadro-testo" data-controller="clipboard">

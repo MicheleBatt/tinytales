@@ -3,7 +3,7 @@
 <% if (unconnected = @social_pages.reject(&:connected?)).any? %>
   <p class="avviso avviso-info">
     <%= unconnected.map { |p| "#{p.platform_label} (#{p.name})" }.to_sentence %>: non ancora collegata all'app, quindi
-    «Pubblica» e «Programma» non funzionano. Si collega con <code>bin/rails social:facebook:connect</code> (istruzioni nel README).
+    «Pubblica» e «Programma» non funzionano. Si collega con <code>bin/rails social:facebook:connect</code>, che collega anche l'account Instagram della pagina (istruzioni nel README).
   </p>
 <% end %>
 

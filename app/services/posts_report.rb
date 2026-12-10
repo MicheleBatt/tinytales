@@ -62,7 +62,7 @@ class PostsReport
   def count(status) = @posts.count { |post| post.status == status }
   def provisional_count = cards.count(&:provisional?)
 
-  # Le cose ancora da sistemare, viste dai dati del post. Per i pubblicati contano solo gli errori con Facebook.
+  # Le cose ancora da sistemare, viste dai dati del post. Per i pubblicati contano solo gli errori con i social.
   def checks(post)
     errors = post.publications.filter_map { |p| "Ultimo aggiornamento su #{p.social_page.platform_label} non riuscito: #{p.sync_error}" if p.sync_error.present? }
     return errors if post.published?
@@ -132,10 +132,11 @@ class PostsReport
     end
   end
 
-  def facebook_links(post)
+  # Dove si vede il post sui social: [«Facebook», indirizzo], [«Instagram», indirizzo].
+  def social_links(post)
     return [] unless post.published?
 
-    post.publications.filter_map(&:remote_url)
+    post.publications.filter_map { |p| (url = p.remote_url) && [ p.social_page.platform_label, url ] }
   end
 
   # L'icona dell'organizzazione (o, se manca, il logo), ridotta e messa dentro la pagina

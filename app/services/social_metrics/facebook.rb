@@ -96,7 +96,7 @@ module SocialMetrics
       Result.new(readings: days.to_h, usage: @usages.compact.max_by(&:percent), rate_limited: @rate_limited, errors: @errors)
     end
 
-    def read(publications)
+    def read(publications, now: Time.current) # rubocop:disable Lint/UnusedMethodArgument
       @usages = []
       @errors = []
       @rate_limited = false

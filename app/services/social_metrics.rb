@@ -21,6 +21,7 @@ module SocialMetrics
   def self.for(page)
     case page.platform
     when "facebook" then Facebook.new(page)
+    when "instagram" then Instagram.new(page)
     end
   end
 

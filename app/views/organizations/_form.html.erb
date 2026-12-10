@@ -159,6 +159,7 @@
                                         .sort_by { |page| SocialPublishers::PLATFORMS.index(page.platform) } %>
     <%= f.fields_for :social_pages, pages do |p| %>
       <% page = p.object %>
+      <% instagram = page.platform == "instagram" %>
       <fieldset class="pagina-social" id="pagina-<%= page.platform %>">
         <legend><%= page.platform_label %></legend>
         <%= p.hidden_field :platform %>
@@ -174,25 +175,31 @@
           </div>
           <div class="campo">
             <%= p.label :url, "Indirizzo della pagina" %>
-            <%= p.url_field :url, placeholder: "https://www.facebook.com/…", "aria-invalid": page.errors.include?(:url) %>
+            <%= p.url_field :url, placeholder: instagram ? "https://www.instagram.com/…" : "https://www.facebook.com/…", "aria-invalid": page.errors.include?(:url) %>
             <%= field_error(page, :url) %>
           </div>
           <div class="campo">
-            <%= p.label :external_id, "ID della pagina" %>
+            <%= p.label :external_id, instagram ? "ID dell'account Instagram" : "ID della pagina" %>
             <%= p.text_field :external_id, inputmode: "numeric", autocomplete: "off", "aria-invalid": page.errors.include?(:external_id) %>
             <%= field_error(page, :external_id) %>
           </div>
           <div class="campo">
-            <%= p.label :access_token, "Token della pagina" %>
+            <%= p.label :access_token, instagram ? "Token della pagina Facebook collegata" : "Token della pagina" %>
             <%= p.password_field :access_token, autocomplete: "new-password",
                                  placeholder: (page.access_token_in_database.present? ? "salvato: lascia vuoto per non cambiarlo" : "incolla il token"),
                                  "aria-invalid": page.errors.include?(:access_token) %>
             <%= field_error(page, :access_token) %>
           </div>
         </div>
-        <span class="aiuto">Il token viene salvato cifrato e non viene mai mostrato. Il modo più semplice per ottenere
-          un token che non scade è il comando <code>bin/rails social:facebook:connect ORGANIZZAZIONE=&lt;id&gt;</code>
-          (istruzioni nel README): basta che qui ci siano nome e indirizzo della pagina.</span>
+        <% if instagram %>
+          <span class="aiuto">Instagram si pubblica attraverso la pagina Facebook a cui l'account è collegato, con lo stesso
+            token. Non serve compilare niente: il comando <code>bin/rails social:facebook:connect ORGANIZZAZIONE=&lt;id&gt;</code>
+            collega la pagina Facebook e, se ha un account Instagram professionale collegato, anche questo.</span>
+        <% else %>
+          <span class="aiuto">Il token viene salvato cifrato e non viene mai mostrato. Il modo più semplice per ottenere
+            un token che non scade è il comando <code>bin/rails social:facebook:connect ORGANIZZAZIONE=&lt;id&gt;</code>
+            (istruzioni nel README): basta che qui ci siano nome e indirizzo della pagina.</span>
+        <% end %>
       </fieldset>
     <% end %>
   </section>

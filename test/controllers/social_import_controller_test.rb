@@ -69,8 +69,8 @@ class SocialImportControllerTest < ActionDispatch::IntegrationTest
   test "un post dell'app eliminato da Facebook dice quando, e si può ripubblicare" do
     posts(:open_day).update_columns(status: "draft", removed_from_social_at: Time.zone.local(2026, 12, 4, 18))
     get organization_post_path(@org, posts(:open_day))
-    assert_select ".pill-late", "Eliminato da Facebook"
-    assert_select ".avviso-ritardo", /risultava eliminato\s+direttamente da Facebook/
+    assert_select ".pill-late", "Eliminato dal social"
+    assert_select ".avviso-ritardo", /risultava eliminato\s+direttamente dal social/
     assert_select ".azioni-post form button", /Pubblica Ora/
   end
 

@@ -57,13 +57,24 @@ class FakeFacebookClient
   end
 
   # Fa fallire le chiamate che corrispondono: fail_on(:post, %r{/feed\z}, "Errore finto").
-  def fail_on(method, path_pattern, message = "Errore di prova", code: 1, subcode: nil)
-    @failures << [ method, path_pattern, FacebookGraph::Error.new("Facebook: #{message}", code:, subcode:) ]
+  # after: n lascia passare le prime n (per far fallire, per esempio, solo la seconda parte di una storia).
+  def fail_on(method, path_pattern, message = "Errore di prova", code: 1, subcode: nil, after: 0)
+    @failures << [ method, path_pattern, FacebookGraph::Error.new("Facebook: #{message}", code:, subcode:), after ]
   end
 
+  # Senza una risposta preparata: un contenitore Instagram è pronto, una foto non pubblicata ha il suo indirizzo
+  # e un post Instagram il suo permalink.
   def get(path, params = {})
     record(:get, path, params)
-    @gets.fetch(path, {})
+    @gets.fetch(path) do
+      case path
+      when /\Actr_/ then { "status_code" => "FINISHED" }
+      when /\Aphoto_/ then { "images" => [ { "width" => 720, "source" => "https://scontent.fbcdn.net/#{path}-720.jpg" },
+                                          { "width" => 1440, "source" => "https://scontent.fbcdn.net/#{path}.jpg" } ] }
+      when /\Aigm_/ then { "permalink" => "https://www.instagram.com/p/#{path}/" }
+      else {}
+      end
+    end
   end
 
   def post(path, params = {}, files: {}, video: false)
@@ -73,6 +84,10 @@ class FakeFacebookClient
     when %r{/feed\z} then { "id" => "1234_#{next_id}" }
     when %r{/videos\z} then { "id" => "video_#{next_id}" }
     when %r{/photo_stories\z} then { "success" => true, "post_id" => "story_#{next_id}" }
+    when %r{/media\z}
+      id = "ctr_#{next_id}"
+      params[:upload_type] == "resumable" ? { "id" => id, "uri" => "https://rupload.facebook.com/ig-api-upload/v26.0/#{id}" } : { "id" => id }
+    when %r{/media_publish\z} then { "id" => "igm_#{next_id}" }
     when %r{/video_stories\z}
       if params[:upload_phase] == "start"
         id = "vs_#{next_id}"
@@ -111,7 +126,10 @@ class FakeFacebookClient
   def record(method, path, params = {}, files = {}, video = false)
     @calls << Call.new(method:, path:, params:, files:, video:)
     failure = @failures.find { |m, pattern, _| m == method && path.match?(pattern) }
-    raise failure.last if failure
+    return unless failure
+
+    failure[3] -= 1 and return if failure[3].to_i.positive?
+    raise failure[2]
   end
 
   def next_id = (@counter += 1)
