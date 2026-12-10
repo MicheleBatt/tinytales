@@ -24,12 +24,24 @@ namespace :social do
       pages = accounts.fetch("data", [])
       abort "Il tuo account non gestisce nessuna pagina, o il token non ha il permesso pages_show_list." if pages.empty?
 
-      slug = URI(page.url).path.delete("/").downcase
-      chosen = pages.find { |p| p["link"].to_s.downcase.include?(slug) || p["id"] == page.external_id }
+      # L'indirizzo può avere il nome utente (facebook.com/nome) o, per le pagine nuove senza nome utente,
+      # il numero del profilo (facebook.com/profile.php?id=…). Quel numero di solito non è l'id della pagina nelle
+      # Graph API e non compare nemmeno nel suo link (verificato il 10/12/2026: 61597297206058 contro 1549845778204744,
+      # link facebook.com/1549845778204744): in quel caso si sceglie dall'elenco.
+      uri = URI(page.url)
+      url_id = URI.decode_www_form(uri.query.to_s).to_h["id"]
+      slug = uri.path.delete("/").downcase
+      chosen = pages.find { |p| p["id"] == page.external_id } ||
+               (pages.find { |p| p["id"] == url_id || p["link"].to_s.include?(url_id) } if url_id) ||
+               (pages.find { |p| p["link"].to_s.downcase.include?(slug) } unless url_id || slug.empty? || slug == "profile.php")
       unless chosen
         puts "Pagine trovate:"
         pages.each_with_index { |p, i| puts "  #{i + 1}. #{p['name']} (#{p['id']})" }
-        chosen = pages[ask("Numero della pagina di «#{page.organization.name}»").to_i - 1] or abort "Scelta non valida."
+        answer = ask("Numero in elenco (1, 2, …) o id della pagina di «#{page.organization.name}»").strip
+        # Si accetta anche l'id fra parentesi: è facile scriverlo al posto del numero in elenco.
+        chosen = pages.find { |p| p["id"] == answer } ||
+                 (pages[answer.to_i - 1] if answer.match?(/\A\d{1,2}\z/) && answer.to_i.positive?) or
+          abort "Scelta non valida: scrivi il numero a sinistra del nome (per esempio 1) oppure l'id fra parentesi."
       end
 
       missing = %w[CREATE_CONTENT MANAGE] - Array(chosen["tasks"])
