@@ -31,5 +31,8 @@
 /storage/*
 !/storage/.keep
 
+# I backup completi (AppBackup: database e file): solo su questa macchina.
+/backup/
+
 # Impostazioni dell'editor (RubyMine/IntelliJ).
 /.idea/

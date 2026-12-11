@@ -67,11 +67,68 @@ Database PostgreSQL `tinytales_development`, sul server locale con l'utente di s
   Per un nuovo social si aggiunge la piattaforma in `SocialPage::PLATFORMS` e si crea la pagina.
 - **publications**: su quali pagine esce ogni post, con l'id del post sul social, i file inviati e l'ultimo errore.
 
-I file allegati ai post e quelli delle chat con Claude stanno in `storage/` (Active Storage), fuori da git:
-**database e `storage/` vanno salvati insieme** per un backup completo (per il database: `pg_dump tinytales_development`).
 - **assistant_conversations** / **assistant_messages**: le chat con Claude, una per post (o per un post nuovo non ancora
   salvato). Ogni messaggio ha i suoi file (`has_many_attached :files`): gli allegati della persona, o le immagini create
   da Claude. Cancellando un post si cancellano anche la sua chat e i suoi file.
+
+I file allegati ai post e quelli delle chat con Claude stanno in `storage/` (Active Storage), fuori da git:
+**database e `storage/` vanno salvati insieme** per un backup completo.
+
+### Backup e ripristino completi (dall'11/12/2026)
+
+Primo meccanismo, volutamente semplice: i backup restano **su questa stessa macchina**, in `backup/` (fuori da git;
+un'altra cartella con `BACKUP_PATH`). Se il disco si rompe si perdono anche loro: quando l'app avrà un hosting si
+decide dove copiarli fuori. Il codice è in `AppBackup` e `AppRestore` (`app/services/`), sul modello del backup di
+bat-gestionale.
+
+Ogni backup è una cartella con **tutto quello che serve per rimettere in piedi l'app**:
+
+```
+backup/tinytales_development_2026-12-11_020000/
+  database.dump    il database (pg_dump in formato «custom», compresso)
+  storage/         i file di Active Storage: foto, video, musiche, immagini delle chat
+  manifest.json    data, database, commit del codice, numero di record e di file, file mancanti
+```
+
+- **Automatico:** il server dell'app fa un backup al giorno. All'avvio controlla se l'ultimo ha più di 24 ore e solo
+  allora ne fa uno; poi ricontrolla ogni ora. Riavviare spesso il server non moltiplica i backup. Si spegne con
+  `BACKUP=0`. Il risultato finisce nel log (`[backup]`).
+- **A mano:** `bin/rails backup:create` fa subito un backup; `bin/rails backup:list` elenca quelli presenti.
+- **Spazio:** lo storage si copia con `rsync --link-dest`: i file già presenti nel backup precedente diventano
+  collegamenti allo stesso file sul disco. Ogni backup è completo, ma occupa spazio solo per i file nuovi (Active
+  Storage non modifica mai un file, ne crea uno nuovo). Si tengono gli ultimi 14 backup; i più vecchi si cancellano
+  da soli.
+- **Sicurezza:** prima il database, poi i file, così nessun record resta senza il suo file. Il backup si salva solo se
+  `pg_dump` è riuscito, `pg_restore` sa rileggere il dump e i file sono stati copiati. Il manifest elenca i record il
+  cui file mancava già nello storage.
+- **Cosa non contiene:** `config/master.key`. I token dei social sono cifrati con le chiavi di `config/credentials`:
+  dopo un ripristino servono le stesse. Va conservata a parte, per esempio in un gestore di password.
+
+**Ripristino completo (database + file).** A server fermo:
+
+```bash
+bin/rails backup:list                                   # scegli il backup
+bin/rails backup:restore                                # il più recente
+bin/rails backup:restore BACKUP=tinytales_development_2026-12-11_020000
+bin/rails db:migrate                                    # se il codice è più nuovo del backup
+```
+
+`backup:restore` mostra data e commit del backup e chiede di scrivere «ripristina» (oppure `CONFERMA=ripristina`).
+Poi:
+
+1. controlla il backup: manifest, dump leggibile e cartella dei file;
+2. se il database c'è, **salva prima lo stato attuale** in un backup `…_prima-del-ripristino`, che la rotazione non
+   cancella mai: se il ripristino era sbagliato, si torna indietro con `BACKUP=<quello>`;
+3. se il database non c'è (disastro, macchina nuova) lo crea; poi lo riempie con `pg_restore --clean` in una sola
+   transazione: o riesce tutto, o non cambia niente;
+4. rende `storage/` identica a quella del backup (i file arrivati dopo si tolgono);
+5. controlla che ogni record di Active Storage abbia il suo file.
+
+Se il server è acceso si rifiuta di partire.
+
+**Da zero, su una macchina vuota** (dopo un disastro): clonare il repository, `bundle install`, rimettere
+`config/master.key`, copiare la cartella del backup in `backup/`, poi `bin/rails backup:restore` (crea da sé il
+database) e `bin/rails db:migrate`.
 
 ## Pagine
 
