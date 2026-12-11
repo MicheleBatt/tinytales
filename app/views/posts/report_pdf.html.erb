@@ -160,6 +160,7 @@
                    background: var(--programmato-fondo); color: #2456A6; }
   .grafico svg { display: block; height: auto; }
   .grafici .nota { font-size: 7.5pt; color: var(--tenue); margin: 1.5mm 0 0; }
+  .statistiche-avviso { flex: 0 0 100%; font-size: 7.4pt; color: var(--tenue); margin: 1mm 0 0; }
 </style>
 </head>
 <body>
@@ -302,6 +303,7 @@
           </div>
         <% end %>
         <div class="nota">Totali dalla pubblicazione · lettura del <%= l(totals.measured_at, format: :short) %></div>
+        <%= render "posts/avviso_storie_facebook", post: %>
       </div>
     <% end %>
 
@@ -373,7 +375,10 @@
             </figure>
           <% end %>
         </div>
-        <p class="nota">Ogni punto è il totale dalla pubblicazione all'ultima lettura di quel giorno<%= "; la linea comparirà con le prossime letture" if points.size == 1 %>.<%= " Le condivisioni contano anche quelle private o poi cancellate: possono essere più di quelle visibili sotto il post." if points.any?(&:shares) %></p>
+        <% unless facebook_story?(post) %>
+          <p class="nota">Ogni punto è il totale dalla pubblicazione all'ultima lettura di quel giorno<%= "; la linea comparirà con le prossime letture" if points.size == 1 %>.<%= " Le condivisioni contano anche quelle private o poi cancellate: possono essere più di quelle visibili sotto il post." if points.any?(&:shares) %></p>
+        <% end %>
+        <%= render "posts/avviso_storie_facebook", post: %>
       </div>
     <% end %>
   </section>

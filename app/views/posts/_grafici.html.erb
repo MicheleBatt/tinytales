@@ -28,11 +28,14 @@
           </figure>
         <% end %>
       </div>
-      <p class="grafici-nota">
-        Ogni punto è il totale dalla pubblicazione all'ultima lettura di quel giorno.
-        <% if points.any?(&:shares) %>Le condivisioni contano anche quelle private o poi cancellate: possono essere più di quelle visibili sotto il post.<% end %>
-        <% if points.size == 1 %>La linea comparirà con le prossime letture.<% end %>
-      </p>
+      <% unless facebook_story?(post) %>
+        <p class="grafici-nota">
+          Ogni punto è il totale dalla pubblicazione all'ultima lettura di quel giorno.
+          <% if points.any?(&:shares) %>Le condivisioni contano anche quelle private o poi cancellate: possono essere più di quelle visibili sotto il post.<% end %>
+          <% if points.size == 1 %>La linea comparirà con le prossime letture.<% end %>
+        </p>
+      <% end %>
+      <%= render "posts/avviso_storie_facebook", post: %>
     <% else %>
       <p class="vuoto">Nessuna lettura ancora: i numeri arrivano dai social all'apertura della pagina.</p>
     <% end %>

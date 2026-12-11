@@ -42,6 +42,10 @@ module PostStatsHelper
 
   def stats_number(value) = TrendChart.number(value)
 
+  # Una storia pubblicata su Facebook: Meta ne dà sempre 0 visualizzazioni e persone raggiunte (verificato l'11/12/2026),
+  # quindi sotto statistiche e grafici c'è l'avviso al posto della nota sui totali.
+  def facebook_story?(post) = post.story? && post.social_pages.any? { |page| page.platform == "facebook" }
+
   # Il grafico dell'andamento di una misura (:views, :reach, :reactions o :shares) nei giorni di lettura.
   # I giorni in cui la misura manca (reazioni e condivisioni prima del 26/11/2026) restano fuori.
   def stats_chart(points, kind, width:, height:)

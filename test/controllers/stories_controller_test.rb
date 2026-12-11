@@ -95,6 +95,24 @@ class StoriesControllerTest < ActionDispatch::IntegrationTest
     assert_select "a.evento-story", count: 1
   end
 
+  test "le statistiche di una storia su Facebook avvisano che Facebook non conteggia le visualizzazioni; quelle dei post no" do
+    story = create_story(publish_at: Time.zone.parse("2026-10-30 17:00"))
+    story.update_columns(status: "published")
+
+    PublicationMetric.create!(publication: story.publications.first, measured_on: Date.current, measured_at: Time.current, remote_id: "1",
+                              total_views: 0, total_reach: 0, total_reactions: 2, total_shares: 0)
+    get organization_post_path(@creola, story)
+    assert_select ".statistiche .statistiche-avviso", /Facebook non conteggia le visualizzazioni/
+    assert_select ".grafici .statistiche-avviso", /Facebook non conteggia le visualizzazioni/, "anche sotto i grafici"
+    assert_select ".grafici .grafici-nota", count: 0, message: "al posto della nota sui totali"
+    get preview_organization_post_path(@creola, story)
+    assert_select ".statistiche .statistiche-avviso", /anche su Business Suite/
+
+    get organization_post_path(@creola, posts(:open_day))
+    assert_select ".statistiche"
+    assert_select ".statistiche-avviso", count: 0
+  end
+
   test "il filtro per tipo tiene solo i post o solo le storie" do
     story = create_story
 

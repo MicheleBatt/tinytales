@@ -568,6 +568,8 @@ h1, h2, h3 { font-family: var(--titoli); font-weight: 600; line-height: 1.25; te
 .statistica-tipi { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 11.5px; color: var(--tenue); }
 .statistica-didascalia { font-size: 11px; font-style: italic; color: var(--tenue); }
 .statistiche-nota { align-self: center; font-size: 11.5px; line-height: 1.45; color: var(--tenue); padding-left: 4px; }
+.statistiche-avviso { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 1.45; color: var(--tenue); }
+.grafici .statistiche-avviso { margin-top: 6px; }
 
 /* L'andamento nel tempo: un riquadro per grafico, affiancati nella pagina del post, uno sotto l'altro nel popup. */
 .grafici { margin-top: 18px; }
@@ -1242,6 +1244,7 @@ span.scaricabile { display: block; }
 
 /* Membri dell'organizzazione */
 .membri { margin-top: 14px; }
+.schede-organizzazione .membri { grid-column: 1 / -1; margin-top: 0; }
 .riquadro .elenco-membri { list-style: none; padding: 0; margin: 0 0 16px; display: block; }
 .elenco-membri li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--linea); flex-wrap: wrap; }
 .elenco-membri li:first-child { border-top: 0; }
@@ -1272,9 +1275,10 @@ span.scaricabile { display: block; }
 .menu-utente-testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Statistiche delle pagine social nella scheda dell'organizzazione: un blocco per pagina, tre grafici per riga. */
-.statistiche-social { margin-top: 18px; }
-.statistiche-pagina { margin-top: 10px; }
-.statistiche-pagina + .statistiche-pagina { margin-top: 40px; }
+.statistiche-social { margin: 18px 0 36px; padding-bottom: 28px; border-bottom: 1px solid var(--linea); }
+/* È un turbo-frame: senza display: block resta in linea e i margini verticali non hanno effetto. */
+.statistiche-pagina { display: block; margin-top: 10px; }
+.statistiche-pagina + .statistiche-pagina { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--linea); }
 .statistiche-pagina-testa { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
 .statistiche-pagina-testa h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 0; }
 .statistiche-pagina-testa h3 a { color: var(--inchiostro); text-decoration: none; }

@@ -105,14 +105,15 @@
       <dd><%= link_to pluralize(@tracks_count, "brano", plural: "brani"), organization_music_tracks_path(@organization) %></dd>
     </dl>
   </section>
+
+  <%# I membri: una card a tutta larghezza sotto le altre tre, prima delle statistiche. %>
+  <%= render "membri", organization: @organization, memberships: @memberships %>
 </div>
 
 <%# Le statistiche si vedono subito con le letture salvate; poi il browser le chiede aggiornate dai social. %>
 <div data-controller="stats-refresh" data-stats-refresh-url-value="<%= organization_social_stats_path(@organization) %>">
   <%= render "statistiche_social", organization: @organization %>
 </div>
-
-<%= render "membri", organization: @organization, memberships: @memberships %>
 
 <%= render "analisi", organization: @organization %>
 

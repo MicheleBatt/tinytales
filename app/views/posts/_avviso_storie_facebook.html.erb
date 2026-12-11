@@ -1,0 +1,7 @@
+<%# Verificato l'11/12/2026: per le storie di Facebook Meta dà sempre 0 visualizzazioni e persone raggiunte, anche su
+    Business Suite, mentre reazioni e condivisioni sono reali. Sotto le statistiche e sotto i grafici delle storie
+    pubblicate su Facebook. Locals: post. %>
+<% if facebook_story?(post) %>
+  <p class="statistiche-avviso">Facebook non conteggia le visualizzazioni e le persone raggiunte delle storie: lo 0 compare
+    anche su Business Suite. Reazioni e condivisioni invece sono reali.</p>
+<% end %>

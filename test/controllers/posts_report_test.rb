@@ -25,6 +25,20 @@ class PostsReportControllerTest < ActionDispatch::IntegrationTest
     assert_select "form#filtri-post input[type=submit][value=Filtra]"
   end
 
+  test "una storia su Facebook avvisa, sotto le statistiche e sotto i grafici, che Facebook non conteggia le visualizzazioni" do
+    story = organizations(:creola).posts.create!(kind: "story", title: "Ricordiamo la festa", user: users(:michele),
+                                                 social_pages: [ social_pages(:facebook) ], publish_at: 1.day.ago)
+    story.media.attach(io: file_fixture("sample.jpg").open, filename: "festa.jpg", content_type: "image/jpeg")
+    story.update_columns(status: "published")
+    PublicationMetric.create!(publication: story.publications.first, measured_on: Date.current, measured_at: Time.current, remote_id: "1",
+                              total_views: 0, total_reach: 0, total_reactions: 2, total_shares: 0)
+
+    get report_organization_posts_path(organizations(:creola))
+    assert_equal 2, @printed.last.scan("Facebook non conteggia le visualizzazioni").size
+    story_page = @printed.last.split('<section class="scheda"').find { |part| part.include?("Facebook non conteggia") }
+    assert_not_includes story_page, "Ogni punto è il totale", "la nota sui totali non c'è sotto i grafici della storia"
+  end
+
   test "un post senza allegati lo dice nella sua pagina del report" do
     get report_organization_posts_path(organizations(:creola))
     assert_includes @printed.last, "Nessuna immagine o video al momento allegati"
