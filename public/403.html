@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <title>Accesso non consentito (403) · TinyTales</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <!-- Pagina statica di errore: servita da Rails anche quando l'app non funziona, quindi niente asset
+         della pipeline né codice. Colori e misure sono quelli di app/assets/stylesheets/application.css;
+         il carattere IBM Plex arriva da Google Fonts e, se manca la rete, si usa quello di sistema. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+    <style>
+      :root {
+        --carta: #F3F4F7; --superficie: #FFFFFF; --inchiostro: #1D2230; --tenue: #626A7C;
+        --linea: #DFE2E8; --blu: #2456A6; --blu-scuro: #1C4586; --arancio: #C8532B; --arancio-chiaro: #FCEDE7;
+        --testo: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+        --raggio: 6px;
+      }
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        min-height: 100dvh; display: flex; flex-direction: column;
+        background: var(--carta); color: var(--inchiostro);
+        font-family: var(--testo); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+      }
+      .testata { background: var(--superficie); border-bottom: 1px solid var(--linea); }
+      .testata-interno { max-width: 1280px; margin: 0 auto; height: 52px; padding: 0 20px; display: flex; align-items: center; }
+      .marchio { font-size: 15px; font-weight: 600; color: var(--inchiostro); text-decoration: none; }
+      main { flex: 1; display: grid; place-items: center; padding: 40px 20px 80px; }
+      .riquadro {
+        width: 100%; max-width: 520px; background: var(--superficie); border: 1px solid var(--linea);
+        border-radius: 10px; box-shadow: 0 1px 2px rgba(29, 34, 48, 0.06); padding: 32px 34px 30px;
+      }
+      .codice {
+        display: inline-block; font-family: var(--mono); font-size: 12.5px; font-weight: 500; letter-spacing: .04em;
+        color: var(--arancio); background: var(--arancio-chiaro); border-radius: 999px; padding: 2px 10px;
+      }
+      h1 { font-size: 22px; font-weight: 600; line-height: 1.25; margin: 14px 0 8px; text-wrap: balance; }
+      p { margin: 0 0 10px; color: var(--tenue); text-wrap: pretty; }
+      .azioni { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+      .bottone {
+        display: inline-block; font: inherit; font-size: 13px; font-weight: 500; text-decoration: none;
+        padding: 7px 14px; border-radius: var(--raggio); border: 1px solid var(--blu); background: var(--blu); color: #fff;
+      }
+      .bottone:hover { background: var(--blu-scuro); border-color: var(--blu-scuro); }
+      .bottone-secondario { background: var(--superficie); color: var(--inchiostro); border-color: var(--linea); }
+      .bottone-secondario:hover { background: var(--carta); border-color: var(--linea); }
+      .bottone:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
+    </style>
+  </head>
+
+  <body>
+    <header class="testata">
+      <div class="testata-interno"><a class="marchio" href="/">TinyTales</a></div>
+    </header>
+
+    <main>
+      <div class="riquadro">
+        <span class="codice">Errore 403</span>
+        <h1>Accesso non consentito</h1>
+        <p>Con il tuo account non puoi aprire questa pagina: il tuo ruolo nell'organizzazione (per esempio ospite) non lo permette, oppure la pagina è riservata agli amministratori.</p>
+        <p>Se pensi che sia un errore, chiedi a un amministratore dell'organizzazione di cambiare il tuo ruolo.</p>
+        <div class="azioni">
+          <a class="bottone bottone-secondario" href="javascript:history.back()">Torna indietro</a>
+          <a class="bottone" href="/">Vai alla pagina iniziale</a>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

@@ -5,6 +5,12 @@ module ApplicationHelper
 
   def checklist_url = CHECKLIST_URL
 
+  # L'informativa sulla privacy di TinyTales, la stessa indicata nell'app Meta (pagina pubblica su claude.ai;
+  # il sorgente è docs/informativa-privacy/index.html). Si cambia con la variabile d'ambiente PRIVACY_URL.
+  PRIVACY_URL = ENV.fetch("PRIVACY_URL", "https://claude.ai/artifact/HueCjNc7yxmgyJj18v74w8")
+
+  def privacy_url = PRIVACY_URL
+
   # La freccia verso l'alto su un vassoio, per i campi che caricano file.
   UPLOAD_ICON = (%(<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" ) +
                  %(stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/>) +

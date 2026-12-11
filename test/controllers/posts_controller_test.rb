@@ -22,12 +22,23 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".scheda", 1
   end
 
-  test "la checklist è nel menu dell'utente, solo per gli admin; la favicon è quella del sito" do
+  test "la checklist è nel menu dell'utente, solo per gli admin; la favicon è quella di TinyTales" do
     get organization_posts_path(organizations(:creola))
-    assert_select ".menu-utente a[href='https://claude.ai/artifact/Tos8L3ykB7QKwQzQs2HGaK'][target=_blank]", "Checklist ↗"
+    assert_select ".menu-utente a[href='https://claude.ai/artifact/Tos8L3ykB7QKwQzQs2HGaK'][target=_blank]", "Checklist"
     assert_select ".link-pagine > a[href*='claude.ai']", count: 0, message: "non più nella barra"
     assert_select "link[rel=icon][href*='favicon']", 3
     assert_select "link[rel=apple-touch-icon][href*='apple-touch-icon']"
+  end
+
+  test "l'informativa sulla privacy è nel menu dell'utente, per tutti" do
+    get organization_posts_path(organizations(:creola))
+    assert_select ".menu-utente a[href='https://claude.ai/artifact/HueCjNc7yxmgyJj18v74w8'][target=_blank]", "Privacy"
+
+    sign_out :user
+    sign_in users(:ospite)
+    get organization_posts_path(organizations(:creola))
+    assert_select ".menu-utente a[href='https://claude.ai/artifact/HueCjNc7yxmgyJj18v74w8']", "Privacy"
+    assert_select ".menu-utente a", text: "Checklist", count: 0, message: "la checklist resta solo per gli admin"
   end
 
   test "l'elenco si apre in lista, con le icone per passare alla griglia" do

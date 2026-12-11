@@ -98,19 +98,22 @@ class PermissionsTest < ActionDispatch::IntegrationTest
     assert_select ".membri a", count: 0, message: "ma non li aggiunge né li modifica"
     assert_select ".membri form", count: 0, message: "e non li rimuove"
     get new_organization_membership_path(@creola)
-    assert_redirected_to root_path
+    assert_response :forbidden
 
     get new_organization_post_path(@creola)
-    assert_redirected_to root_path
-    assert_equal "Non hai i permessi per questa operazione.", flash[:alert]
+    assert_response :forbidden
+    assert_select "h1", "Accesso non consentito"
+    assert_select ".codice", "Errore 403"
     assert_no_difference("Post.count") { post organization_posts_path(@creola), params: { post: { title: "Da ospite" } } }
+    assert_redirected_to root_path, "un modulo che non si può inviare riporta alla pagina iniziale con l'avviso"
+    assert_equal "Non hai i permessi per questa operazione.", flash[:alert]
     patch organization_post_path(@creola, posts(:mensa)), params: { post: { title: "Cambiato" } }
     assert_no_difference("Post.count") { delete organization_post_path(@creola, posts(:mensa)) }
     patch publish_organization_post_path(@creola, posts(:mensa))
     assert_not_equal "Cambiato", posts(:mensa).reload.title
     assert posts(:mensa).draft?
     get new_organization_music_track_path(@creola)
-    assert_redirected_to root_path
+    assert_response :forbidden
 
     post organization_assistant_messages_path(@creola), params: { message: "ciao", token: SecureRandom.uuid }, as: :json
     assert_response :forbidden
@@ -163,7 +166,7 @@ class PermissionsTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
 
     get edit_organization_membership_path(@creola, memberships(:anna_creola))
-    assert_redirected_to root_path, "non cambia il proprio ruolo"
+    assert_response :forbidden, "non cambia il proprio ruolo"
     patch organization_membership_path(@creola, memberships(:anna_creola)), params: { membership: { role: "guest" } }
     assert memberships(:anna_creola).reload.editor?
 
@@ -199,7 +202,7 @@ class PermissionsTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", edit_organization_path(@creola), count: 0
     assert_select "[data-action='context-analysis#open']", count: 0
     get edit_organization_path(@creola)
-    assert_redirected_to root_path
+    assert_response :forbidden
     patch organization_path(@creola), params: { organization: { name: "Presa" } }
     assert_equal "Scuola dell'Infanzia Santa Maria Goretti", @creola.reload.name
     post organization_analysis_path(@creola), headers: { "Accept" => "application/x-ndjson" }
@@ -213,7 +216,7 @@ class PermissionsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a[href=?]", new_organization_post_path(@san_michele), count: 0
     get new_organization_post_path(@san_michele)
-    assert_redirected_to root_path
+    assert_response :forbidden
     assert_no_difference("Membership.count") do
       post organization_memberships_path(@san_michele), params: { membership: { email: users(:esterna).email, role: "guest" } }
     end

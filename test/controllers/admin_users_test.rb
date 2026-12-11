@@ -107,14 +107,14 @@ class AdminUsersTest < ActionDispatch::IntegrationTest
     assert users(:maestra).reload.admin?
   end
 
-  test "nel menu dell'utente: le sue organizzazioni con il logo, poi per gli admin «Utenti», «Organizzazioni», «Checklist», e «Il mio account», «Esci»" do
+  test "nel menu dell'utente: le sue organizzazioni con il logo, poi per gli admin «Utenti», «Organizzazioni», «Checklist», e per tutti «Privacy», «Il mio account», «Esci»" do
     Membership.create!(user: users(:michele), organization: @san_michele, role: "editor")
     get organizations_path
     assert_select ".menu-utente-titolo", count: 0
     assert_select ".menu-utente a[href=?][title=?] .menu-utente-testo", organization_path(@san_michele), @san_michele.name,
                   text: @san_michele.name, message: "porta alla scheda dell'organizzazione"
     assert_select ".menu-utente a[href=?]", organization_path(@creola), count: 0, message: "solo quelle di cui è membro"
-    assert_equal [ @san_michele.name, "Utenti", "Organizzazioni", "Checklist ↗", "Il mio account", "Esci" ],
+    assert_equal [ @san_michele.name, "Utenti", "Organizzazioni", "Checklist", "Privacy", "Il mio account", "Esci" ],
                  css_select(".menu-utente-voci .menu-utente-voce").map { |voce| (voce.at(".menu-utente-testo") || voce).text.strip }
     assert_select ".menu-utente a[href=?]", admin_users_path, text: "Utenti"
     assert_select ".menu-utente a[href=?]", user_path(users(:michele)), text: "Il mio account"
@@ -137,7 +137,7 @@ class AdminUsersTest < ActionDispatch::IntegrationTest
     sign_in users(:ospite)
     get organization_posts_path(@creola)
     assert_select "a.marchio[href=?]", organization_posts_path(@creola)
-    assert_select ".menu-utente a", text: "Checklist ↗", count: 0, message: "la checklist è solo per gli admin"
+    assert_select ".menu-utente a", text: "Checklist", count: 0, message: "la checklist è solo per gli admin"
     get user_path(users(:ospite))
     assert_select "a.marchio[href=?]", root_path, message: "chi non è admin non ha l'elenco: la pagina iniziale porta ai suoi post"
   end

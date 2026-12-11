@@ -2,7 +2,7 @@
     pronti aggiornano solo questo blocco (SocialStatsController#page). Locals: organization, page, stats (PageStats). %>
 <%= turbo_frame_tag dom_id(page, :statistiche), class: "statistiche-pagina" do %>
   <div class="statistiche-pagina-testa">
-    <h3><span class="pill pill-neutra"><%= page.platform_label %></span> <%= link_to "#{page.name} ↗", page.url, target: "_blank", rel: "noopener", data: { turbo_frame: "_top" } %></h3>
+    <h3><span class="pill pill-neutra"><%= page.platform_label %></span> <%= link_to page.name, page.url, target: "_blank", rel: "noopener", data: { turbo_frame: "_top" } %></h3>
     <% if stats.any? %><span class="grafici-periodo"><%= stats.period_label %></span><% end %>
   </div>
 

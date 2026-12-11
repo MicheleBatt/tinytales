@@ -89,9 +89,9 @@
               <% end %>
             </span>
             <% if publication.remote_url %>
-              <%= link_to "Apri su #{publication.social_page.platform_label} ↗", publication.remote_url, target: "_blank", rel: "noopener" %>
+              <%= link_to "Apri su #{publication.social_page.platform_label}", publication.remote_url, target: "_blank", rel: "noopener" %>
             <% else %>
-              <%= link_to "Apri la pagina ↗", publication.social_page.url, target: "_blank", rel: "noopener",
+              <%= link_to "Apri la pagina", publication.social_page.url, target: "_blank", rel: "noopener",
                           title: "La storia si vede aprendo la foto della pagina" %>
             <% end %>
           <% elsif publication.missed? %>

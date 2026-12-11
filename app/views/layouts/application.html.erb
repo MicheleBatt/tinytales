@@ -6,7 +6,7 @@
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
-    <%# Le stesse favicon del sito della scuola. %>
+    <%# Le favicon di TinyTales: la penna stilografica (app/assets/images/icona-trasparente.png). %>
     <%= favicon_link_tag "favicon.ico", type: "image/x-icon", sizes: "any" %>
     <%= favicon_link_tag "favicon-32x32.png", type: "image/png", sizes: "32x32" %>
     <%= favicon_link_tag "favicon-16x16.png", type: "image/png", sizes: "16x16" %>
@@ -30,7 +30,7 @@
                   else root_path
                   end %>
         <%= link_to home, class: "marchio" do %>
-          <%= image_tag (organization&.icon&.attached? ? organization.icon.variant(resize_to_limit: [ 120, 120 ]) : "logo_scuola.jpg"), alt: "", class: "marchio-logo" %>
+          <%= image_tag (organization&.icon&.attached? ? organization.icon.variant(resize_to_limit: [ 120, 120 ]) : "icona-trasparente.png"), alt: "", class: "marchio-logo" %>
           <span>
             <span class="marchio-nome">TinyTales</span>
             <% if organization %><span class="marchio-sotto"><%= organization.name_in_database %></span><% end %>
@@ -43,7 +43,7 @@
           <%= link_to "Musicoteca", organization_music_tracks_path(organization), class: [ "link-pagina", ("link-pagina-attiva" if controller_name == "music_tracks") ],
                       title: "I brani per il sottofondo dei video di Claude" %>
           <% organization.social_pages.by_name.each do |page| %>
-            <%= link_to "#{page.platform_label} ↗", page.url, class: "link-pagina", target: "_blank", rel: "noopener", title: page.name %>
+            <%= link_to page.platform_label, page.url, class: "link-pagina", target: "_blank", rel: "noopener", title: page.name %>
           <% end %>
           <% end %>
           <details class="menu-utente" data-controller="dropdown">
@@ -72,9 +72,12 @@
                             title: "Le scuole e gli enti di cui l'app gestisce le pagine social" %>
               <% end %>
               <% if can?(:read, :checklist) %>
-                <%= link_to "Checklist ↗", checklist_url, class: "menu-utente-voce", target: "_blank", rel: "noopener",
+                <%= link_to "Checklist", checklist_url, class: "menu-utente-voce", target: "_blank", rel: "noopener",
                             title: "Lo stato dei lavori su sito e pagine social (pagina privata su claude.ai)" %>
               <% end %>
+              <%# L'informativa sulla privacy: per tutti. %>
+              <%= link_to "Privacy", privacy_url, class: "menu-utente-voce", target: "_blank", rel: "noopener",
+                          title: "L'informativa sulla privacy di TinyTales (pagina pubblica su claude.ai)" %>
               <%= link_to "Il mio account", user_path(current_user), class: "menu-utente-voce" %>
               <%= button_to "Esci", destroy_user_session_path, method: :delete, class: "menu-utente-voce", form_class: "form-esci" %>
             </div>

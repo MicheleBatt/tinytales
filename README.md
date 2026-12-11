@@ -125,6 +125,22 @@ Ogni azione sul post vale anche sulle sue pagine social (oggi solo Facebook, con
 - Il codice: `PostSync` (cosa fare sui social per ogni azione), `SocialPublishers::Facebook` (le chiamate),
   `FacebookGraph::Client` (HTTP). Per un nuovo social basta un altro publisher in `SocialPublishers.for`.
 
+### Informativa sulla privacy dell'app Meta (dall'11/12/2026)
+
+L'app Meta «TinyTales» chiede due indirizzi pubblici (developers.facebook.com → TinyTales → Impostazioni
+dell'app → Di base): **Informativa sulla privacy** ed **Eliminazione dei dati dell'utente**. Puntano a
+un'informativa dedicata all'app, valida per tutte le organizzazioni:
+
+- informativa: <https://claude.ai/artifact/HueCjNc7yxmgyJj18v74w8>
+- eliminazione dei dati: <https://claude.ai/artifact/HueCjNc7yxmgyJj18v74w8#eliminazione-dati>
+
+Il sorgente è versionato qui, in `docs/informativa-privacy/index.html` (una pagina HTML autonoma). Quando
+l'app comincia a salvare dati nuovi o a usare un servizio esterno nuovo, si aggiorna il file (con la data di
+«Ultimo aggiornamento») e lo si ripubblica sullo stesso artifact: l'indirizzo non cambia e su Meta non c'è
+niente da toccare. Il robot di Meta su claude.ai legge solo il titolo, non il testo: se un giorno Meta segnala
+l'informativa negli Avvisi dell'app, la si pubblica su un hosting statico (Netlify, Cloudflare Pages) e si
+cambiano i due indirizzi.
+
 ### Collegare la pagina Facebook (una volta sola)
 
 Serve un'app Meta tua, **in modalità Live**: in modalità sviluppo i post pubblicati dall'app li vede solo chi ha

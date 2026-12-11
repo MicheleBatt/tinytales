@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TinyTales · Informativa sulla privacy</title>
+<meta name="claude:search" content="Informativa sulla privacy dell'applicazione TinyTales, uno strumento per preparare, pubblicare e misurare i post delle pagine Facebook e Instagram di scuole e associazioni. Spiega quali dati tratta, perché, dove li conserva e come chiederne la cancellazione. Pagina nello stile dell'app TinyTales, con barra in alto e un riquadro bianco su fondo grigio chiaro, e una sezione di riepilogo in inglese.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* VOICE: formale e chiaro, come le pagine dell'app TinyTales.
+   IDEA: una pagina dell'app: barra bianca in alto, un riquadro bianco su fondo grigio carta.
+   PICTURE: nessuna illustrazione: il riepilogo in un riquadro azzurro è l'unico elemento grafico.
+   COLOUR and TYPE: i colori e il carattere dell'app (IBM Plex Sans, inchiostro #1D2230, blu #2456A6).
+   LAYOUT: una colonna di lettura, indice in alto, sezioni in sequenza. */
+:root{color-scheme:light dark;--carta:light-dark(#F3F4F7,#12161F);--superficie:light-dark(#FFFFFF,#1A2030);--ink:light-dark(#1D2230,#E6E8EE);--tenue:light-dark(#626A7C,#A6ADBB);--linea:light-dark(#DFE2E8,#2A3140);--blu:light-dark(#2456A6,#8FB3EC);--blu-chiaro:light-dark(#E9F0FB,#1C2A44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--carta);color:var(--ink);font:15px/1.6 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+.testata{background:var(--superficie);border-bottom:1px solid var(--linea)}
+.testata-interno{max-width:820px;margin:0 auto;height:52px;padding:0 20px;display:flex;align-items:center}
+.marchio-nome{display:block;font-size:15px;font-weight:600;line-height:1.1}
+.marchio-sotto{display:block;font-size:12px;color:var(--tenue);line-height:1.2}
+main{max-width:820px;margin:0 auto;padding:24px 20px 64px}
+.foglio{background:var(--superficie);border:1px solid var(--linea);border-radius:6px;box-shadow:0 1px 2px rgba(29,34,48,.06);padding:clamp(22px,4vw,40px)}
+h1{font-size:clamp(24px,4vw,28px);font-weight:600;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h2{font-size:18px;font-weight:600;line-height:1.3;margin:34px 0 8px;text-wrap:balance}
+h3{font-size:15px;font-weight:600;margin:20px 0 6px}
+p,li{max-width:70ch}
+p{margin:0 0 12px}
+ul{margin:0 0 12px;padding-left:22px}
+li{margin:0 0 6px}
+a{color:var(--blu)}
+a:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+.sotto{color:var(--tenue);font-size:13px;margin:0 0 22px}
+.riepilogo{background:var(--blu-chiaro);border-radius:6px;padding:16px 20px;margin:0 0 22px}
+.riepilogo p:last-child{margin-bottom:0}
+nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;font-weight:500;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);padding:10px 0;margin:0 0 6px}
+nav a{text-decoration:none}
+nav a:hover{text-decoration:underline}
+.contatto{font-weight:600;overflow-wrap:anywhere}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--linea);color:var(--tenue);font-size:13px}
+html{scroll-padding-top:20px}
+</style>
+</head>
+<body>
+<header class="testata"><div class="testata-interno"><span><span class="marchio-nome">TinyTales</span><span class="marchio-sotto">Informativa sulla privacy</span></span></div></header>
+<main>
+<div class="foglio">
+  <h1>Informativa sulla privacy di TinyTales</h1>
+  <p class="sotto">Ultimo aggiornamento: 11 dicembre 2026</p>
+
+  <div class="riepilogo">
+    <p><strong>In breve.</strong> TinyTales è uno strumento con cui alcune scuole e associazioni preparano, programmano, pubblicano e misurano i post delle proprie pagine Facebook e dei propri account Instagram. Tratta i dati delle pagine collegate dalle organizzazioni stesse e i contenuti che queste pubblicano. <strong>Non raccoglie i dati personali delle persone che seguono le pagine o interagiscono con i post</strong>: delle interazioni salva solo numeri complessivi. Non vende né cede dati a nessuno e non fa pubblicità.</p>
+  </div>
+
+  <nav aria-label="Sezioni">
+    <a href="#gestore">1. Chi gestisce l'app</a>
+    <a href="#dati">2. Quali dati</a>
+    <a href="#finalita">3. Perché</a>
+    <a href="#conservazione">4. Dove e per quanto</a>
+    <a href="#terzi">5. Servizi esterni</a>
+    <a href="#eliminazione-dati">6. Eliminazione dei dati</a>
+    <a href="#diritti">7. Diritti</a>
+    <a href="#english">English summary</a>
+  </nav>
+
+  <h2 id="gestore">1. Chi gestisce l'app</h2>
+  <p>TinyTales è sviluppata e gestita da <strong>Michele Battistelli</strong>, a cui ci si può rivolgere per qualsiasi domanda su questa informativa e sui dati trattati:</p>
+  <p class="contatto">michelebattistelli@libero.it</p>
+  <p>L'app non è un servizio aperto al pubblico: la usano solo le organizzazioni (scuole, parrocchie, associazioni) che il gestore ha abilitato, tramite le persone a cui hanno dato accesso.</p>
+
+  <h2 id="dati">2. Quali dati tratta</h2>
+  <h3>Dati delle pagine Facebook e degli account Instagram collegati</h3>
+  <ul>
+    <li>nome, identificativo e indirizzo della pagina Facebook e dell'account Instagram professionale collegati da un'organizzazione;</li>
+    <li>i <em>token di accesso</em> rilasciati da Meta quando l'organizzazione autorizza l'app, conservati cifrati;</li>
+    <li>i contenuti pubblicati tramite l'app (testi, immagini, video, storie), il loro identificativo e il collegamento al post pubblicato;</li>
+    <li>i post già presenti sulla pagina che l'organizzazione sceglie di importare nell'app (testo, immagini, video, data);</li>
+    <li>statistiche complessive della pagina e dei singoli post, giorno per giorno: follower, visualizzazioni, persone raggiunte, interazioni, visite alla pagina, numero di reazioni per tipo, di commenti e di condivisioni.</li>
+  </ul>
+  <p>L'app <strong>non salva</strong> nomi, profili, foto, messaggi o commenti delle persone che seguono le pagine o interagiscono con i post: delle reazioni, dei commenti e delle condivisioni conserva solo i totali.</p>
+  <h3>Dati delle persone che usano l'app</h3>
+  <ul>
+    <li>nome, cognome e indirizzo email degli utenti abilitati e il loro ruolo in ciascuna organizzazione;</li>
+    <li>la password, conservata solo in forma cifrata non reversibile.</li>
+  </ul>
+  <h3>Dati delle organizzazioni</h3>
+  <ul>
+    <li>nome, contatti, logo e materiali che l'organizzazione inserisce per descriversi (testi, siti, documenti), usati per preparare i post;</li>
+    <li>bozze, post programmati e conversazioni con l'assistente di scrittura dell'app.</li>
+  </ul>
+
+  <h2 id="finalita">3. Perché li tratta</h2>
+  <ul>
+    <li>pubblicare sulle pagine dell'organizzazione i post e le storie che le sue persone hanno preparato e approvato, subito o all'ora stabilita;</li>
+    <li>mostrare all'organizzazione l'andamento della propria pagina e dei propri post;</li>
+    <li>aiutare a scrivere i testi e a preparare immagini e video dei post;</li>
+    <li>permettere l'accesso all'app solo alle persone autorizzate.</li>
+  </ul>
+  <p>I dati non sono usati per profilare persone, per pubblicità o per scopi diversi da quelli elencati.</p>
+
+  <h2 id="conservazione">4. Dove sono conservati e per quanto</h2>
+  <p>I dati sono conservati nel database dell'app, su un computer gestito direttamente dal gestore in Italia; i token di accesso sono cifrati. Restano finché l'organizzazione usa l'app. Quando un'organizzazione scollega le sue pagine o smette di usare l'app, i suoi token vengono eliminati; gli altri suoi dati sono cancellati su richiesta (sezione 6).</p>
+
+  <h2 id="terzi">5. Servizi esterni</h2>
+  <ul>
+    <li><strong>Meta Platforms</strong> (Facebook e Instagram): l'app usa le API ufficiali di Meta per pubblicare i contenuti e leggere le statistiche delle pagine collegate. Su Facebook e Instagram vale l'informativa di Meta.</li>
+    <li><strong>Anthropic</strong> (Claude): l'assistente di scrittura invia ad Anthropic i testi, le immagini e i materiali dell'organizzazione necessari a proporre i post. Non vengono inviati i token di accesso né le password.</li>
+  </ul>
+  <p>Nessun altro riceve i dati, che non sono venduti né ceduti.</p>
+
+  <h2 id="eliminazione-dati">6. Eliminazione dei dati</h2>
+  <p>Un'organizzazione, o una persona che usa l'app, può chiedere in qualsiasi momento la cancellazione dei propri dati scrivendo a:</p>
+  <p class="contatto">michelebattistelli@libero.it</p>
+  <p>indicando l'organizzazione o la pagina interessata. Entro 30 giorni il gestore cancella i token di accesso, le statistiche, i post e gli altri dati di quell'organizzazione o di quella persona conservati dall'app, e lo conferma per email. La cancellazione nell'app non elimina i post già pubblicati su Facebook o Instagram, che restano sotto il controllo della pagina.</p>
+  <p>In alternativa si può revocare subito l'accesso dell'app senza scrivere:</p>
+  <ul>
+    <li><strong>Facebook</strong>: Impostazioni e privacy → Impostazioni → Integrazioni business, poi «Rimuovi» accanto a TinyTales;</li>
+    <li><strong>Instagram</strong>: Impostazioni → Sito web e app collegate (o Integrazioni business), poi «Rimuovi» accanto a TinyTales.</li>
+  </ul>
+  <p>Dopo la revoca l'app non può più leggere né pubblicare nulla sulla pagina; i dati già salvati si cancellano con la richiesta via email.</p>
+
+  <h2 id="diritti">7. Diritti</h2>
+  <p>Chi è interessato dai dati può chiedere di accedervi, di correggerli o di cancellarli, di limitarne il trattamento o di opporsi, scrivendo all'indirizzo indicato sopra. Ha inoltre il diritto di presentare reclamo al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it">www.garanteprivacy.it</a>).</p>
+  <p>Questa informativa può essere aggiornata quando l'app cambia; la data in alto indica l'ultima modifica.</p>
+
+  <h2 id="english">English summary</h2>
+  <p>TinyTales is a tool, operated by Michele Battistelli (michelebattistelli@libero.it), that a small number of schools and associations use to prepare, schedule, publish and measure posts on their own Facebook Pages and Instagram professional accounts. It stores the connected Page and account identifiers, the access tokens granted by Meta (encrypted), the content published through the app, and aggregated daily insights. It does not store names, profiles, comments or messages of people who follow or interact with the Pages, only totals. Data is kept on a computer managed by the operator in Italy, never sold or shared, and used only to publish and measure the organisation's own posts.</p>
+  <p><strong>Data deletion:</strong> email michelebattistelli@libero.it naming the organisation or Page; all related data held by the app is deleted within 30 days and the deletion is confirmed by email. Access can also be revoked at any time from Facebook (Settings → Business integrations) or Instagram (Settings → Apps and websites / Business integrations).</p>
+
+  <footer>TinyTales · Informativa sulla privacy e sull'eliminazione dei dati</footer>
+</div>
+</main>
+</body>
+</html>

@@ -17,7 +17,7 @@
           <% page = publication.social_page %>
           <% if publication.on_social? && publication.remote_url.present? %>
             <%= link_to publication.remote_url, target: "_blank", rel: "noopener", class: "chip-link",
-                        title: "Apri il post su #{page.platform_label}" do %><%= social_page_chip(page) %> <span class="link-esterno">Apri il post ↗</span><% end %>
+                        title: "Apri il post su #{page.platform_label}" do %><%= social_page_chip(page) %> <span class="link-esterno">Apri il post</span><% end %>
           <% else %>
             <%= link_to page.url, target: "_blank", rel: "noopener", class: "chip-link", title: "Apri la pagina #{page.name}" do %><%= social_page_chip(page) %><% end %>
           <% end %>
