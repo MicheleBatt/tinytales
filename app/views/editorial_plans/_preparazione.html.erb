@@ -1,0 +1,41 @@
+<%# Il piano in preparazione: il percorso delle sei tappe e la proposta di Claude, da approvare. È un turbo-frame che la
+    chat ricarica a ogni risposta finita. Locals: plan. %>
+<%= turbo_frame_tag "piano-preparazione" do %>
+  <ol class="tappe-piano" aria-label="Le tappe della preparazione">
+    <% EditorialPlan::STAGES.each do |number, (name, detail)| %>
+      <li class="<%= number < plan.stage ? 'tappa-fatta' : ('tappa-attuale' if number == plan.stage) %>"
+          <%= 'aria-current="step"'.html_safe if number == plan.stage %>>
+        <span class="tappa-numero"><%= number < plan.stage ? "✓" : number %></span>
+        <span><strong><%= name %></strong><span class="tappa-dettaglio"><%= detail %></span></span>
+      </li>
+    <% end %>
+  </ol>
+
+  <% if plan.proposal? %>
+    <section class="riquadro proposta-piano">
+      <div class="riquadro-testa">
+        <h2>La proposta di Claude: «<%= plan.title %>»</h2>
+        <% if can?(:edit_content, @organization) %>
+          <%= button_to "Approva e avvia", approve_organization_editorial_plan_path(@organization, plan), method: :patch,
+                        class: "bottone bottone-principale",
+                        form: { data: { turbo_frame: "_top",
+                                        turbo_confirm: "Il piano parte il #{l(plan.starts_on, format: '%-d %B %Y')}: da quel momento l'app ne misura l'andamento, " \
+                                                       "a partire dai numeri di oggi. La strategia non si potrà più cambiare.",
+                                        confirm_title: "Approvare e avviare il piano?", confirm_button: "Approva e avvia" } } %>
+        <% end %>
+      </div>
+      <p class="piano-periodo"><%= plan_period(plan) %></p>
+      <%= render "editorial_plans/obiettivi", plan: %>
+      <h3 class="titolo-calendario">Il calendario</h3>
+      <%= render "editorial_plans/calendario", plan: %>
+      <div class="testo-markdown documento-piano"><%= SimpleMarkdown.to_html(plan.document) %></div>
+      <% if plan.deviations %>
+        <h3 class="titolo-divergenze">Scelte che si discostano dalla raccomandazione di Claude</h3>
+        <div class="testo-markdown"><%= SimpleMarkdown.to_html(plan.deviations) %></div>
+      <% end %>
+    </section>
+  <% else %>
+    <p class="aiuto proposta-in-arrivo">La proposta di piano comparirà qui quando Claude ci arriva, alla tappa 6:
+      prima si parla di numeri, fatti, obiettivi e strategia.</p>
+  <% end %>
+<% end %>

@@ -1,0 +1,48 @@
+<%# Gli obiettivi di un piano, social per social: partenza, oggi (o risultato) e obiettivo, con la strada fatta.
+    Locals: plan. %>
+<% if plan.goals.empty? %>
+  <p class="vuoto">Ancora nessun obiettivo: li propone Claude durante la preparazione.</p>
+<% else %>
+  <% plan.goals.group_by(&:social_page).each do |page, goals| %>
+    <div class="obiettivi-social">
+      <h3><span class="pill pill-neutra"><%= page.platform_label %></span> <%= page.name %></h3>
+      <table class="tabella-obiettivi">
+        <thead>
+          <tr>
+            <th>Misura</th>
+            <th class="numero">Partenza</th>
+            <th class="numero"><%= plan.completed? ? "Risultato" : "Oggi" %></th>
+            <th class="numero">Obiettivo</th>
+            <th>Strada fatta</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% goals.each do |goal| %>
+            <% current = goal.current %>
+            <% measurable = PlanMeasure.available?(page, goal.metric) %>
+            <tr class="<%= 'obiettivo-raggiunto' if goal.reached?(current) %>">
+              <td>
+                <strong><%= goal.label %></strong>
+                <span class="obiettivo-lettura"><%= goal.reading %></span>
+                <% if goal.rationale %><span class="obiettivo-motivo"><%= goal.rationale %></span><% end %>
+              </td>
+              <td class="numero"><%= plan.preparing? ? "all'avvio" : plan_value(goal.baseline) %></td>
+              <td class="numero"><%= measurable ? plan_value(current) : tag.span("non misurabile", class: "vuoto") %></td>
+              <td class="numero"><strong><%= plan_value(goal.target) %></strong></td>
+              <td>
+                <% if (progress = goal.progress(current)) %>
+                  <span class="barra-obiettivo" title="<%= (progress * 100).round %>%"><span style="width: <%= (progress * 100).round %>%"></span></span>
+                  <% if goal.reached?(current) %><span class="obiettivo-fatto">raggiunto</span><% end %>
+                <% else %>
+                  <span class="vuoto">—</span>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+  <p class="aiuto">Ogni misura si confronta con il periodo di pari durata subito prima del piano: il punto di partenza.
+    Le medie al giorno e per contenuto si possono confrontare anche a piano in corso.</p>
+<% end %>

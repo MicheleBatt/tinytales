@@ -2,6 +2,8 @@ ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
 require_relative "support/fake_facebook_client"
+require_relative "support/fake_video_depot"
+require_relative "support/sample_videos"
 
 module ActiveSupport
   class TestCase

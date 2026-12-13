@@ -58,8 +58,9 @@ class FakeFacebookClient
 
   # Fa fallire le chiamate che corrispondono: fail_on(:post, %r{/feed\z}, "Errore finto").
   # after: n lascia passare le prime n (per far fallire, per esempio, solo la seconda parte di una storia).
-  def fail_on(method, path_pattern, message = "Errore di prova", code: 1, subcode: nil, after: 0)
-    @failures << [ method, path_pattern, FacebookGraph::Error.new("Facebook: #{message}", code:, subcode:), after ]
+  # times: dopo quanti errori la chiamata torna a riuscire (nil = fallisce sempre).
+  def fail_on(method, path_pattern, message = "Errore di prova", code: 1, subcode: nil, after: 0, times: nil)
+    @failures << [ method, path_pattern, FacebookGraph::Error.new("Facebook: #{message}", code:, subcode:), after, times ]
   end
 
   # Senza una risposta preparata: un contenitore Instagram è pronto, una foto non pubblicata ha il suo indirizzo
@@ -129,6 +130,10 @@ class FakeFacebookClient
     return unless failure
 
     failure[3] -= 1 and return if failure[3].to_i.positive?
+    if failure[4]
+      failure[4] -= 1
+      @failures.delete(failure) if failure[4].zero?
+    end
     raise failure[2]
   end
 

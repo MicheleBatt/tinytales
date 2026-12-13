@@ -40,6 +40,8 @@
           <% if user_signed_in? %>
           <% if organization %>
           <%= link_to "Post", organization_posts_path(organization), class: [ "link-pagina", ("link-pagina-attiva" if controller_name == "posts") ] %>
+          <%= link_to "Piani editoriali", organization_editorial_plans_path(organization), class: [ "link-pagina", ("link-pagina-attiva" if controller_name == "editorial_plans") ],
+                      title: "La strategia di comunicazione a tempo, preparata con Claude" %>
           <%= link_to "Musicoteca", organization_music_tracks_path(organization), class: [ "link-pagina", ("link-pagina-attiva" if controller_name == "music_tracks") ],
                       title: "I brani per il sottofondo dei video di Claude" %>
           <% organization.social_pages.by_name.each do |page| %>

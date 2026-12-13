@@ -26,6 +26,14 @@
     <% end %>
   </div>
 
+  <% if (slot = @post.plan_slot) %>
+    <p class="avviso avviso-casella">
+      Realizza la casella del <%= l(slot.publish_at, format: "%-d %B, %H:%M") %> del piano
+      <%= link_to "«#{slot.editorial_plan.title}»", organization_editorial_plan_path(@organization, slot.editorial_plan, anchor: "casella-#{slot.id}") %>:
+      <%= slot.rubric ? "#{slot.rubric} · " : "" %><%= slot.idea.truncate(160, separator: " ") %>
+    </p>
+  <% end %>
+
   <% if @post.imported? %>
     <p class="avviso avviso-info">Questo post è stato pubblicato direttamente su <%= @post.origin_label %> e l'app lo ha importato:
       testo, data, foto e video si aggiornano da lì, e da lì si modifica o si elimina. Qui puoi cambiare il titolo e le note.</p>

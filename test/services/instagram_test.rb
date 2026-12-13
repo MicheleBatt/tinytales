@@ -74,6 +74,129 @@ class InstagramTest < ActiveSupport::TestCase
     assert_equal "reel", publication(post).remote_kind
   end
 
+  test "a Instagram va una copia leggera del video, fatta una volta sola anche se si riprova; l'originale resta nell'app" do
+    post = make
+    Dir.mktmpdir do |dir|
+      source = SampleVideos.make(Pathname(dir).join("festa.mp4"), heavy: true)
+      post.media.attach(io: File.open(source), filename: "festa.mp4", content_type: "video/mp4")
+    end
+    post.reload
+    blob = post.media.first.blob
+    @facebook.fail_on(:upload, /rupload/, "Request processing failed (ProcessingFailedError).", code: "ProcessingFailedError", times: 1)
+
+    copies = 0
+    target = nil
+    original = InstagramVideo.method(:prepare!)
+    InstagramVideo.define_singleton_method(:prepare!) { |*args, **options| copies += 1; target = Pathname(args[1]); original.call(*args, **options) }
+    begin
+      PostSync.new(post, now: NOW).publish!
+    ensure
+      InstagramVideo.singleton_class.send(:remove_method, :prepare!)
+      InstagramVideo.define_singleton_method(:prepare!, original)
+    end
+
+    uploads = @facebook.calls.select { |c| c.method == :upload }
+    assert_equal 2, uploads.size
+    assert_equal 1, copies
+    assert uploads.all? { |c| c.params[:size] == c.params[:bytes] && c.params[:size] < blob.byte_size }, "si carica la copia, più leggera"
+    assert_equal blob.checksum, post.reload.media.first.blob.checksum
+    assert_not target.dirname.exist?, "la copia si cancella con la cartella temporanea"
+  end
+
+  # Il deposito temporaneo dei video (VideoDepot, Cloudflare R2), con un bucket finto.
+  def with_depot
+    depot = FakeVideoDepot.new
+    VideoDepot.enabled = true
+    VideoDepot.client_builder = -> { depot }
+    yield depot
+  ensure
+    VideoDepot.enabled = nil
+    VideoDepot.client_builder = nil
+  end
+
+  test "con il deposito il video va nel bucket, Instagram lo scarica dal link, poi il file si cancella" do
+    with_depot do |depot|
+      post = make("festa.mp4")
+      PostSync.new(post, now: NOW).publish!
+
+      container = media_calls.sole
+      assert_equal "REELS", container.params[:media_type]
+      assert_match %r{\Ahttps://deposito\.example/instagram/[0-9a-f-]{36}\.mp4\?firma=prova\z}, container.params[:video_url]
+      assert_nil container.params[:upload_type]
+      assert_empty @facebook.calls.select { |c| c.method == :upload }, "niente caricamento diretto"
+      assert_equal %i[put delete], depot.calls.map(&:first)
+      assert_empty depot.objects, "dopo la pubblicazione il bucket è vuoto"
+      assert_equal "reel", publication(post).remote_kind
+    end
+  end
+
+  test "con il deposito a Instagram va l'originale, senza copia leggera" do
+    with_depot do |depot|
+      post = make
+      Dir.mktmpdir do |dir|
+        source = SampleVideos.make(Pathname(dir).join("festa.mp4"), kbps: 8000)
+        post.media.attach(io: File.open(source), filename: "festa.mp4", content_type: "video/mp4")
+      end
+      post.reload
+      sent = nil
+      depot.define_singleton_method(:put_object) { |key:, body:, **| sent = body.read; objects[key] = FakeVideoDepot::Object.new(key, Time.current, sent, "video/mp4") }
+      PostSync.new(post, now: NOW).publish!
+      assert_equal post.media.first.blob.download, sent
+    end
+  end
+
+  test "con il deposito, se Instagram rifiuta il video, il file si cancella lo stesso e l'errore arriva chiaro" do
+    with_depot do |depot|
+      post = make("festa.mp4")
+      @facebook.respond_to_get("ctr_1", { "status_code" => "ERROR", "status" => "Error: formato non supportato" })
+      error = assert_raises(PostSync::Error) { PostSync.new(post, now: NOW).publish! }
+      assert_match "Instagram non ha accettato il file (Error: formato non supportato)", error.message
+      assert_empty depot.objects
+    end
+  end
+
+  test "con il deposito si puliscono i file rimasti da pubblicazioni interrotte, passato un giorno" do
+    with_depot do |depot|
+      depot.leftover!("instagram/vecchio.mp4", 2.days)
+      depot.leftover!("instagram/recente.mp4", 1.hour)
+      depot.leftover!("altro/vecchio.mp4", 2.days)
+      PostSync.new(make("festa.mp4"), now: NOW).publish!
+      assert_equal %w[altro/vecchio.mp4 instagram/recente.mp4], depot.objects.keys.sort
+    end
+  end
+
+  test "se il deposito non accetta il video la pubblicazione si ferma con un messaggio chiaro" do
+    with_depot do |depot|
+      depot.define_singleton_method(:put_object) { |**| raise "Access Denied" }
+      error = assert_raises(PostSync::Error) { PostSync.new(make("festa.mp4"), now: NOW).publish! }
+      assert_match "«festa.mp4»: il video non è stato caricato nel deposito temporaneo (Access Denied).", error.message
+      assert_empty media_calls
+    end
+  end
+
+  test "se Instagram non elabora il video in tempo si riprova con un contenitore nuovo, fino a 4 volte" do
+    post = make("festa.mp4")
+    @facebook.fail_on(:upload, /rupload/, "Request processing failed (ProcessingFailedError).", code: "ProcessingFailedError", times: 2)
+    PostSync.new(post, now: NOW).publish!
+    assert_equal 3, media_calls.size, "due tentativi falliti, il terzo riesce"
+    assert_equal 3, @facebook.calls.count { |c| c.method == :upload }
+    assert_equal "reel", publication(post).remote_kind
+
+    @facebook.calls.clear
+    other = make("festa.mp4")
+    @facebook.fail_on(:upload, /rupload/, "Request processing failed (ProcessingFailedError).", code: "ProcessingFailedError")
+    error = assert_raises(PostSync::Error) { PostSync.new(other, now: NOW).publish! }
+    assert_match "Instagram: Request processing failed (ProcessingFailedError). Provato 4 volte.", error.message
+    assert_equal 4, media_calls.size
+
+    @facebook.calls.clear
+    third = make("festa.mp4")
+    @facebook.instance_variable_get(:@failures).clear
+    @facebook.fail_on(:upload, /rupload/, "token scaduto", code: 190)
+    assert_raises(PostSync::Error) { PostSync.new(third, now: NOW).publish! }
+    assert_equal 1, media_calls.size, "gli altri errori non si riprovano"
+  end
+
   test "una storia: una parte per file, senza testo; se una parte non riesce si tolgono quelle già uscite" do
     post = make("1.jpg", "2.jpg", kind: "story")
     PostSync.new(post, now: NOW).publish!

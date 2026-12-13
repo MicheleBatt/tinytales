@@ -48,9 +48,38 @@ module PostStatsHelper
 
   # Il grafico dell'andamento di una misura (:views, :reach, :reactions o :shares) nei giorni di lettura.
   # I giorni in cui la misura manca (reazioni e condivisioni prima del 26/11/2026) restano fuori.
+  # I colori delle linee: un social per colore (blu Facebook, viola Instagram), il totale in grigio scuro.
+  # Verificati per chi distingue male i colori (dataviz, 12/12/2026); identità anche dalla legenda.
+  PLATFORM_COLORS = { "facebook" => "#1B5FD1", "instagram" => "#B5399F" }.freeze
+  TOTAL_COLOR = "#3D4455"
+
+  # Il grafico di una misura. Con un social solo, una linea del suo colore; con più social, il totale (con i valori
+  # sopra i pallini) e una linea per social.
   def stats_chart(points, kind, width:, height:)
-    TrendChart.new(points.filter_map { |point| (value = point.public_send(kind)) && [ point.day, value ] },
-                   label: STATS_LABELS.fetch(kind).downcase, width:, height:).to_svg
+    total = points.filter_map { |point| (value = point.public_send(kind)) && [ point.day, value ] }
+    label = STATS_LABELS.fetch(kind).downcase
+    platforms = PostStats.platforms(points)
+    if platforms.size < 2
+      return TrendChart.new(total, label:, width:, height:, color: PLATFORM_COLORS.fetch(platforms.first, TOTAL_COLOR)).to_svg
+    end
+
+    others = platforms.map do |platform|
+      { name: SocialPage::PLATFORMS.fetch(platform), color: PLATFORM_COLORS.fetch(platform, TOTAL_COLOR),
+        points: points.filter_map { |point| (value = point.by_platform.dig(platform, kind)) && [ point.day, value ] } }
+    end
+    TrendChart.new(total, label:, width:, height:, color: TOTAL_COLOR, name: "Totale", others:).to_svg
+  end
+
+  # La legenda dei grafici di un post: c'è quando le linee sono più di una (o dice di che social è l'unica linea).
+  def stats_legend(points)
+    platforms = PostStats.platforms(points)
+    items = platforms.size < 2 ? platforms.map { |p| [ SocialPage::PLATFORMS.fetch(p), PLATFORM_COLORS.fetch(p, TOTAL_COLOR) ] } :
+                                 [ [ "Totale", TOTAL_COLOR ], *platforms.map { |p| [ SocialPage::PLATFORMS.fetch(p), PLATFORM_COLORS.fetch(p, TOTAL_COLOR) ] } ]
+    return if items.empty?
+
+    tag.ul(class: "grafici-legenda", aria: { label: "Legenda dei grafici" }) do
+      safe_join(items.map { |name, color| tag.li { tag.span(class: "legenda-linea", style: "background: #{color}") + name } })
+    end
   end
 
   # Il dettaglio delle reazioni per tipo, dalle più numerose: [[emoji, nome, numero], …].

@@ -1307,3 +1307,125 @@ span.scaricabile { display: block; }
 .filtri-statistiche .icona-vista { padding: 0 10px; }
 .etichetta-filtro { font-size: 12px; font-weight: 500; color: var(--tenue); }
 .filtri-statistiche .filtri-azioni { margin-left: auto; }
+
+/* Piani editoriali: il piano aperto con i suoi obiettivi, la guida, l'archivio e la pagina del piano. */
+.piano-aperto h2, .riquadro-piano h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.piano-aperto h2 a, .riquadro-piano h2 a { color: var(--inchiostro); text-decoration: none; }
+.piano-aperto h2 a:hover, .riquadro-piano h2 a:hover { color: var(--blu); }
+.piano-periodo { font-size: 13px; color: var(--tenue); margin: -4px 0 12px; }
+.pagina-titolo .pill { vertical-align: middle; margin-left: 6px; }
+.guida-piani ol { margin: 6px 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.guida-piani p { font-size: 13.5px; margin: 0; }
+.titolo-sezione { font-size: 15px; margin: 26px 0 10px; }
+.elenco-piani { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.elenco-piani li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; font-size: 13.5px;
+                   background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); }
+.elenco-piani a { font-weight: 600; color: var(--inchiostro); text-decoration: none; }
+.elenco-piani a:hover { color: var(--blu); }
+.piano-esito { margin-left: auto; font-size: 12.5px; color: var(--verde); font-weight: 500; }
+.sezione-piano { margin-top: 14px; }
+.obiettivi-social + .obiettivi-social { margin-top: 18px; }
+.obiettivi-social h3 { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin: 0 0 6px; }
+.tabella-obiettivi { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; table-layout: fixed; }
+.tabella-obiettivi th:nth-child(2), .tabella-obiettivi th:nth-child(3), .tabella-obiettivi th:nth-child(4) { width: 12%; }
+.tabella-obiettivi th:nth-child(5) { width: 24%; padding-left: 20px; }
+.tabella-obiettivi td:nth-child(5) { padding-left: 20px; }
+.tabella-obiettivi th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+                        color: var(--tenue); padding: 6px 8px; border-bottom: 1px solid var(--linea); }
+.tabella-obiettivi td { padding: 8px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.tabella-obiettivi tr:last-child td { border-bottom: 0; }
+.tabella-obiettivi .numero { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.obiettivo-lettura { display: block; font-size: 11.5px; color: var(--tenue); }
+.obiettivo-motivo { display: block; font-size: 12px; color: var(--tenue); font-style: italic; margin-top: 2px; }
+.barra-obiettivo { display: inline-block; width: 110px; height: 8px; border-radius: 999px; background: var(--superficie-2);
+                   border: 1px solid var(--linea); overflow: hidden; vertical-align: middle; }
+.barra-obiettivo span { display: block; height: 100%; background: var(--blu); border-radius: 999px; }
+.obiettivo-raggiunto .barra-obiettivo span { background: var(--verde); }
+.obiettivo-fatto { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--verde); }
+.riquadro-piano { margin-top: 14px; }
+.riquadro-piano p { font-size: 13.5px; margin: 0 0 6px; }
+@media (max-width: 700px) {
+  .tabella-obiettivi { table-layout: auto; }
+  .barra-obiettivo { width: 60px; }
+}
+
+/* La preparazione di un piano: il percorso delle sei tappe, la proposta di Claude e una chat più larga. */
+.con-assistente.con-assistente-piano { grid-template-columns: minmax(0, 1fr) minmax(360px, 560px); }
+.con-assistente.con-assistente-piano.assistente-chiuso { grid-template-columns: minmax(0, 1fr) auto; }
+.tappe-piano { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tappe-piano li { display: flex; gap: 9px; align-items: flex-start; padding: 9px 11px; font-size: 13px;
+                  background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); color: var(--tenue); }
+.tappe-piano li strong { display: block; color: var(--inchiostro); font-weight: 600; }
+.tappa-dettaglio { display: block; font-size: 11.5px; }
+.tappa-numero { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 600;
+                background: var(--superficie-2); border: 1px solid var(--linea); color: var(--tenue); }
+.tappe-piano .tappa-fatta .tappa-numero { background: var(--verde-chiaro); border-color: transparent; color: var(--verde); }
+.tappe-piano .tappa-attuale { border-color: var(--blu); box-shadow: 0 0 0 1px var(--blu) inset; }
+.tappe-piano .tappa-attuale .tappa-numero { background: var(--blu); border-color: var(--blu); color: #fff; }
+.proposta-piano h2 { font-size: 15px; }
+.documento-piano { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linea); max-width: none; }
+.titolo-divergenze { font-size: 14px; margin: 16px 0 6px; }
+.proposta-in-arrivo { margin-top: 4px; }
+.conversazione-piano summary { cursor: pointer; font-size: 13.5px; font-weight: 600; }
+.msg-archivio { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--linea); font-size: 13.5px; }
+.msg-archivio > strong { display: block; font-size: 12px; color: var(--tenue); margin-bottom: 4px; }
+@media (max-width: 900px) { .tappe-piano { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Il calendario a caselle di un piano: una settimana per riga, sette giorni; accanto alla chat (poco spazio)
+   diventa un elenco dei soli giorni con caselle. */
+.calendario-piano { container-type: inline-size; }
+.titolo-calendario { font-size: 14px; margin: 18px 0 8px; }
+.calendario-conteggi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--tenue); margin: 0 0 12px; }
+.settimana-piano + .settimana-piano { margin-top: 14px; }
+.settimana-titolo { font-size: 12px; font-weight: 600; color: var(--tenue); text-transform: uppercase; letter-spacing: .03em; margin: 0 0 6px; }
+.giorni-piano { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.giorno-piano { min-height: 64px; padding: 6px; background: var(--superficie-2); border: 1px solid var(--linea); border-radius: var(--raggio);
+                display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.giorno-piano.fuori-periodo { background: transparent; border-style: dashed; opacity: .55; }
+.giorno-piano.oggi { border-color: var(--blu); }
+.giorno-data { font-size: 11.5px; color: var(--tenue); text-transform: capitalize; }
+.giorno-piano.oggi .giorno-data { color: var(--blu); font-weight: 600; }
+.casella { background: var(--superficie); border: 1px solid var(--linea); border-left: 3px solid var(--blu); border-radius: 4px;
+           padding: 6px 7px; font-size: 12px; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; scroll-margin-top: 80px; }
+.casella p { margin: 0; }
+.casella-testa { display: flex; gap: 6px; align-items: baseline; }
+.casella-testa time { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.casella-formato { color: var(--tenue); }
+.casella-social { color: var(--tenue); font-size: 11px; }
+.casella-rubrica { font-weight: 600; margin-top: 3px !important; }
+.casella-idea { margin-top: 3px !important; }
+.casella-piede { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 6px !important; }
+.casella-post { font-size: 11.5px; }
+.casella-stato { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--superficie-2); color: var(--tenue); border: 1px solid var(--linea); }
+.casella-stato-published { background: var(--verde-chiaro); color: var(--verde); border-color: transparent; }
+.casella-stato-scheduled { background: var(--blu-chiaro); color: var(--blu); border-color: transparent; }
+.casella-stato-draft { background: var(--giallo-chiaro); color: var(--giallo); border-color: transparent; }
+.casella-stato-missed { background: var(--rosso-chiaro); color: var(--rosso); border-color: transparent; }
+.casella-published { border-left-color: var(--verde); }
+.casella-scheduled { border-left-color: var(--blu); }
+.casella-draft { border-left-color: var(--giallo); }
+.casella-missed { border-left-color: var(--rosso); }
+.casella-todo { border-left-color: var(--linea-forte); }
+.casella-azioni { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.casella-scollega { display: inline; margin: 0; }
+.casella-scollega-bottone { font: inherit; font-size: 11.5px; color: var(--tenue); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.casella-collega summary { font-size: 11.5px; color: var(--blu); cursor: pointer; }
+.casella-collega form { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.casella-collega select { font: inherit; font-size: 12px; max-width: 100%; }
+@container (max-width: 940px) {
+  .giorni-piano { grid-template-columns: 1fr; }
+  .giorno-piano.senza-caselle { display: none; }
+  .giorno-piano { min-height: 0; display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: start; gap: 0 6px; }
+  .giorno-data { grid-row: 1 / span 20; padding-top: 6px; }
+  .casella { grid-column: 2; }
+  .casella + .casella { margin-top: 6px; }
+}
+.avviso-casella { background: var(--blu-chiaro); border-color: #CBDAF2; color: var(--inchiostro); }
+.casella-prepara { display: inline-block; font: inherit; font-size: 12px; font-weight: 600; color: #fff; background: var(--blu); border: 0; border-radius: 4px;
+                   padding: 2px 9px; text-decoration: none; cursor: pointer; align-self: flex-start; }
+.casella-prepara:hover { background: var(--blu-scuro); color: #fff; }
+
+/* La legenda dei grafici di un post: totale e una linea per social. */
+.grafici-legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: -2px 0 10px; padding: 0; font-size: 12.5px; color: var(--tenue); }
+.grafici-legenda li { display: flex; align-items: center; gap: 6px; }
+.legenda-linea { display: inline-block; width: 18px; height: 3px; border-radius: 2px; }

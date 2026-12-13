@@ -132,6 +132,10 @@ module PostsHelper
 
   # Gli spunti con cui si apre la chat dell'assistente, adatti a quanto il post è già pronto.
   def assistant_hints(post)
+    if post.new_record? && @plan_slot
+      return [ "Prepara #{@plan_slot.story? ? 'la storia' : 'il post'} di questa casella del piano: testo, grafiche o video, seguendo l'idea e la strategia",
+               "Che cosa ti serve da me per preparare questa casella?" ]
+    end
     return story_hints(post) if post.story?
 
     if post.title.blank? && post.body.blank?

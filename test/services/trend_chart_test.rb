@@ -95,4 +95,22 @@ class TrendChartTest < ActiveSupport::TestCase
   test "senza letture non disegna niente" do
     assert_equal "", TrendChart.new([], label: "x").to_svg
   end
+
+  test "più linee: stesso asse, una linea e i pallini per serie, tutte nel suggerimento" do
+    total = [ [ Date.new(2026, 11, 1), 100 ], [ Date.new(2026, 11, 2), 180 ], [ Date.new(2026, 11, 3), 240 ] ]
+    facebook = [ [ Date.new(2026, 11, 1), 100 ], [ Date.new(2026, 11, 2), 150 ], [ Date.new(2026, 11, 3), 190 ] ]
+    instagram = [ [ Date.new(2026, 11, 2), 30 ], [ Date.new(2026, 11, 3), 50 ] ]
+    chart = TrendChart.new(total, label: "visualizzazioni", color: "#3D4455", name: "Totale",
+                                  others: [ { name: "Facebook", points: facebook, color: "#1B5FD1" },
+                                            { name: "Instagram", points: instagram, color: "#B5399F" } ])
+    doc = svg(chart)
+    assert_equal %w[#3D4455 #1B5FD1 #B5399F], doc.css("path.tc-line").map { |path| path["stroke"] }
+    assert_equal TrendChart.new(total, label: "v").y_ticks, chart.y_ticks, "l asse arriva al valore più alto di tutte le linee"
+    tips = doc.css(".tc-hit title").map(&:text)
+    assert_equal 3, tips.size
+    assert_match "Totale 100 visualizzazioni · Facebook 100 visualizzazioni", tips.first
+    assert_no_match(/Instagram/, tips.first, "Instagram non era ancora letto")
+    assert_match "Totale 240 visualizzazioni · Facebook 190 visualizzazioni · Instagram 50 visualizzazioni", tips.last
+    assert_includes doc.css("text").map(&:text), "50", "il valore finale di Instagram"
+  end
 end

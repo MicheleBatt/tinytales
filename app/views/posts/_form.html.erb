@@ -1,9 +1,10 @@
 <%# Salvare un post già programmato o pubblicato aggiorna anche i social: intanto un velo con lo spinner.
     Lo stesso form serve per post e storie: una storia non ha il testo (data-post-kind lo dice anche alla chat con Claude). %>
 <%= form_with model: [ @organization, post ], class: "modulo", multipart: true,
-              data: { controller: "media-editor", post_kind: post.kind,
+              data: { controller: "media-editor", post_kind: post.kind, plan_slot: @plan_slot&.id,
                       busy_message: (post.persisted? && !post.draft? && !post.story? ? "Salvataggio e aggiornamento #{social_pages_phrase(post)} in corso…" : nil) } do |f| %>
   <%= hidden_field_tag :assistant_token, @assistant_token, id: nil %>
+  <%= hidden_field_tag :plan_slot_id, @plan_slot.id, id: nil if @plan_slot %>
   <%# Post o storia si sceglie alla creazione e poi non cambia: il campo c'è solo nel form di un record nuovo. %>
   <%= f.hidden_field :kind unless post.persisted? %>
   <% if post.errors.any? %>
@@ -47,7 +48,7 @@
         <legend>Pagine social</legend>
         <div class="scelte">
           <%= f.collection_check_boxes :social_page_ids, @social_pages, :id, :name do |b| %>
-            <label class="scelta" title="<%= b.object.name %>">
+            <label class="scelta" title="<%= b.object.name %>" data-platform="<%= b.object.platform %>">
               <%= b.check_box %>
               <span><%= b.object.platform_label %></span>
             </label>

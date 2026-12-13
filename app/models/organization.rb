@@ -34,6 +34,7 @@ class Organization < ApplicationRecord
   has_many :social_pages, dependent: :restrict_with_error
   has_many :posts, dependent: :restrict_with_error
   has_many :music_tracks, dependent: :restrict_with_error
+  has_many :editorial_plans, dependent: :restrict_with_error
   has_many :assistant_conversations, dependent: :destroy
   has_many :memberships, dependent: :destroy
   has_many :members, through: :memberships, source: :user

@@ -53,12 +53,24 @@ class AssistantTasksTest < ActiveSupport::TestCase
     assert_includes listing, "Promemoria Open Day"
     assert_not_includes listing, posts(:recita_san_michele).title
     assert_not_includes run_task("assistant:musica"), "Marcia della San Michele"
+    assert_includes run_task("assistant:statistiche"), "# Statistiche di «#{organizations(:creola).name}»"
+
+    plan = organizations(:creola).editorial_plans.create!(title: "Prova")
+    file = @conversation.outbox.join("piano.json")
+    file.write({ titolo: "T", inizio: Date.current.iso8601, fine: (Date.current + 9).iso8601, documento: "D",
+                 obiettivi: [ { social: "facebook", misura: "followers", obiettivo: 10 } ],
+                 calendario: [ { giorno: (Date.current + 2).iso8601, ora: "18:00", social: [ "facebook" ], formato: "foto", idea: "I" } ] }.to_json)
+    ENV["FILE"] = file.to_s
+    social_pages(:facebook).page_metrics.create!(measured_on: Date.current, followers: 5)
+    assert_match(/Proposta valida: «T»/, run_task("assistant:piano"))
+    assert_nil plan.reload.starts_on, "il controllo non salva niente"
 
     ENV["TINYTALES_ORGANIZATION_ID"] = organizations(:san_michele).id.to_s
     assert_includes run_task("assistant:posts"), posts(:recita_san_michele).title
     assert_includes run_task("assistant:musica"), "Marcia della San Michele"
   ensure
     ENV.delete("TINYTALES_ORGANIZATION_ID")
+    ENV.delete("FILE")
   end
 
   test "la pulizia cancella solo le chat senza post ferme da più del limite (30 giorni, come all'avvio dell'app)" do

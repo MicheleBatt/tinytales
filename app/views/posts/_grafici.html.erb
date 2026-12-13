@@ -16,6 +16,7 @@
         </span>
       <% end %>
     </div>
+    <%= stats_legend(points) if points.any? %>
     <% if points.any? %>
       <div class="grafici-coppia">
         <% PostStats::KINDS.each do |kind| %>

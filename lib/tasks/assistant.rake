@@ -16,6 +16,30 @@ namespace :assistant do
     end
   end
 
+  desc "Le statistiche lette dai social, pagine e contenuti pubblicati (per l'assistente)"
+  task statistiche: :environment do
+    puts StatsDigest.new(assistant_organization)
+  end
+
+  desc "Controlla la proposta di piano editoriale scritta da Claude, senza salvarla (per l'assistente): FILE=…/piano.json"
+  task piano: :environment do
+    path = Pathname(ENV.fetch("FILE", "")).expand_path
+    abort "Il file dev'essere piano.json nella cartella di lavoro della chat." unless path.basename.to_s == PlanProposal::FILE &&
+                                                                                   path.to_s.start_with?("#{AssistantConversation::OUTBOX_ROOT}/")
+    abort "File non trovato: #{path}" unless path.file?
+    plan = assistant_organization.editorial_plans.find_by(status: "preparing")
+    abort "Nessun piano in preparazione per questa organizzazione." unless plan
+
+    proposal = PlanProposal.read(plan, path)
+    if proposal.valid?
+      puts "Proposta valida: #{proposal.summary}. L'app la mostrerà alla persona alla fine della tua risposta."
+    else
+      puts "Proposta NON valida. Da correggere:"
+      proposal.errors.each { |error| puts "- #{error}" }
+      exit 1
+    end
+  end
+
   desc "Un post completo in JSON (per l'assistente): bin/rails assistant:post ID=12"
   task post: :environment do
     post = assistant_organization.posts.includes(publications: :social_page).find(ENV.fetch("ID"))

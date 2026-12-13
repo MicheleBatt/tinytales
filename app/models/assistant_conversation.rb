@@ -1,4 +1,5 @@
-# Una chat con l'assistente (Claude Code) legata a un post, o a un post non ancora salvato.
+# Una chat con l'assistente (Claude Code) legata a un post, a un post non ancora salvato, oppure a un piano editoriale
+# in preparazione (la conversazione guidata).
 #
 # I file della chat (allegati della persona, immagini create da Claude) stanno in Active Storage, collegati
 # al messaggio che li ha portati. Claude però lavora su file veri: per ogni risposta la cartella di lavoro
@@ -25,13 +26,15 @@ class AssistantConversation < ApplicationRecord
 
   belongs_to :organization
   belongs_to :post, optional: true
+  # La conversazione guidata che prepara un piano editoriale (senza post).
+  belongs_to :editorial_plan, optional: true
   # destroy (e non delete_all), così Active Storage cancella anche i file dei messaggi.
   has_many :messages, -> { order(:created_at, :id) }, class_name: "AssistantMessage", dependent: :destroy
 
   after_destroy_commit :remove_working_folders
 
   validates :token, presence: true, uniqueness: true, format: { with: /\A[a-f0-9-]{36}\z/ }
-  validate :post_of_same_organization
+  validate :post_of_same_organization, :plan_of_same_organization
 
   def self.accepted_extensions = UPLOAD_KINDS.values.flatten
 
@@ -42,7 +45,7 @@ class AssistantConversation < ApplicationRecord
   # salta quelle in cui Claude sta ancora lavorando. Restituisce i token eliminati. Gira all'avvio dell'app
   # (config/initializers/pulizia_chat.rb) e con bin/rails assistant:cleanup.
   def self.cleanup_orphans!(older_than: ORPHAN_RETENTION)
-    where(post_id: nil).where(updated_at: ...older_than.ago).filter_map do |conversation|
+    where(post_id: nil, editorial_plan_id: nil).where(updated_at: ...older_than.ago).filter_map do |conversation|
       next if ClaudeTask.live?(AssistantMessagesController.task_key(conversation.token))
 
       conversation.destroy!
@@ -156,6 +159,12 @@ class AssistantConversation < ApplicationRecord
     return unless post && post.organization_id != organization_id
 
     errors.add(:post, "è di un'altra organizzazione")
+  end
+
+  def plan_of_same_organization
+    return unless editorial_plan && editorial_plan.organization_id != organization_id
+
+    errors.add(:editorial_plan, "è di un'altra organizzazione")
   end
 
   def remove_working_folders

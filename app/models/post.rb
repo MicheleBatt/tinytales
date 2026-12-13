@@ -24,6 +24,8 @@ class Post < ApplicationRecord
   has_many :publications, dependent: :destroy
   has_many :social_pages, through: :publications
   has_one :assistant_conversation, dependent: :destroy
+  # La casella del piano editoriale che questo post realizza, se c'è.
+  has_one :plan_slot, class_name: "EditorialPlanSlot", dependent: :nullify
 
   # Immagini e video, nell'ordine in cui vanno caricati sul social.
   has_many_attached :media do |attachable|

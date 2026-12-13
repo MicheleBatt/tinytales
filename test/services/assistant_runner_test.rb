@@ -49,7 +49,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     FileUtils.rm_rf(AssistantRunner::POLICY_ROOT.join(@conversation.outbox.basename.to_s))
   end
 
-  test "non legge i segreti dell'app né quello che sta fuori da contesto, app e memoria" do
+  test "non legge i segreti dell'app né quello che sta fuori da contesto e app" do
     runner = AssistantRunner.new(@conversation)
     cmd = runner.command
     denied = cmd[(cmd.index("--disallowedTools") + 1)..]
@@ -127,7 +127,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     project = AssistantRunner.new(@conversation).claude_project_dir
     skip "serve la cartella dei progetti di Claude Code" unless project.parent.directory?
     memory_existed = project.join("memory").directory?
-    project.join("memory").mkpath # la memoria del progetto rende leggibile la cartella di Claude Code
+    project.join("memory").mkpath
     [ own, other ].each { |id| project.join(id).mkpath }
     @conversation.update!(claude_session_id: own)
     denied = AssistantRunner.new(@conversation).command.then { |cmd| cmd[(cmd.index("--disallowedTools") + 1)..] }
@@ -135,6 +135,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_includes denied, "Read(/#{project.join(other)}/**)"
     assert_not denied.any? { |rule| rule.include?(own) }
     assert_includes denied, "Read(/#{project}/*.jsonl)"
+    assert_includes denied, "Read(/#{project.join('memory')}/**)", "la memoria di Claude Code della cartella di contesto no"
 
     @conversation.update!(claude_session_id: "../memory")
     assert_nil AssistantRunner.new(@conversation).own_session_dir
@@ -144,6 +145,15 @@ class AssistantRunnerTest < ActiveSupport::TestCase
       FileUtils.rmdir(project.join("memory")) if project.join("memory").directory? && project.join("memory").empty?
       FileUtils.rmdir(project) if project.directory? && project.empty?
     end
+  end
+
+  test "Claude non riceve la memoria di Claude Code: né cartella aggiunta né memoria automatica" do
+    runner = AssistantRunner.new(@conversation)
+    cmd = runner.command
+    assert_not cmd.any? { |arg| arg.to_s.end_with?("/memory") }
+    assert_equal false, JSON.parse(cmd[cmd.index("--settings") + 1])["autoMemoryEnabled"]
+    assert_equal "1", runner.claude_env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]
+    [ AssistantRunner::INSTRUCTIONS, SuggestionRunner::INSTRUCTIONS ].each { |file| assert_no_match(/memoria del progetto/i, file.read) }
   end
 
   test "le istruzioni parlano dell'organizzazione e della sua cartella di contesto" do
@@ -327,9 +337,9 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_equal "abc-123", cmd[cmd.index("--resume") + 1]
   end
 
-  test "le trascrizioni delle sessioni non scadono, e non passano altre impostazioni" do
+  test "le trascrizioni delle sessioni non scadono, la memoria automatica è spenta, e non passano altre impostazioni" do
     cmd = AssistantRunner.new(@conversation).command
-    assert_equal({ "cleanupPeriodDays" => 36_500 }, JSON.parse(cmd[cmd.index("--settings") + 1]))
+    assert_equal({ "cleanupPeriodDays" => 36_500, "autoMemoryEnabled" => false }, JSON.parse(cmd[cmd.index("--settings") + 1]))
   end
 
   # Una cartella dei progetti finta, per non toccare quella vera di Claude Code.

@@ -10,6 +10,15 @@
 
     <h1 class="pagina-titolo"><%= noun %></h1>
 
+    <% if @plan_slot %>
+      <p class="avviso avviso-casella">
+        Realizza la casella del <strong><%= l(@plan_slot.publish_at, format: "%A %-d %B, %H:%M") %></strong> del piano
+        <%= link_to "«#{@plan_slot.editorial_plan.title}»", organization_editorial_plan_path(@organization, @plan_slot.editorial_plan, anchor: "casella-#{@plan_slot.id}") %>
+        (<%= @plan_slot.format_label.downcase %> su <%= @plan_slot.platform_labels.join(" e ") %>): al salvataggio si collega alla casella.
+        Claude conosce la casella e la strategia del piano.
+      </p>
+    <% end %>
+
     <%= render "form", post: @post %>
   </div>
 

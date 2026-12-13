@@ -8,7 +8,15 @@ module SocialPublishers
   # - le immagini Instagram le vuole da un indirizzo pubblico: l'app le carica come foto non pubblicate della pagina
   #   Facebook collegata (invisibili sulla pagina), passa a Instagram il loro indirizzo e dopo la pubblicazione le
   #   cancella. Solo JPEG, e nel feed solo proporzioni fra 4:5 e 1,91:1: le prepara InstagramImage;
-  # - i video si caricano direttamente (upload_type=resumable, su rupload.facebook.com); un video da solo esce come reel.
+  # - i video: un video da solo esce come reel. A Instagram va l'originale o, se serve, una copia (InstagramVideo).
+  #   Caricato direttamente (upload_type=resumable, su rupload.facebook.com), Instagram lo elabora mentre lo riceve e,
+  #   se ci mette più di ~30 secondi, risponde ProcessingFailedError: capita più spesso con i video lunghi e quando i
+  #   server di Meta sono carichi (prove reali del 12/12/2026). Dal 13/12/2026 c'è il deposito temporaneo su Cloudflare R2
+  #   (VideoDepot): Instagram scarica il video da un link firmato (video_url) e lo elabora con calma, senza limite di
+  #   durata. Il caricamento diretto resta solo se il deposito manca: allora l'app riprova da capo, con un contenitore
+  #   nuovo, fino a VIDEO_UPLOAD_ATTEMPTS volte, e Claude fa i video per Instagram di MAX_VIDEO_SECONDS al massimo.
+  #   Dagli indirizzi dei server di Facebook Instagram non scarica (video_url e file_url: «Blocked by fwdproxy»,
+  #   10 e 12/12/2026), da R2 sì.
   #   ATTENZIONE (prove reali del 10/12/2026): con il token della pagina il caricamento diretto risponde 500
   #   (ProcessingFailedError), e un indirizzo dei server di Facebook Instagram non lo scarica («Blocked by fwdproxy»,
   #   errore 2207076). Funziona con il token di un «utente di sistema» del portfolio business che possiede la pagina
@@ -28,6 +36,15 @@ module SocialPublishers
     VIDEO_WAIT = 300
     POLL_EVERY = 3
 
+    # Oltre i 40 secondi il caricamento diretto fallisce spesso (vedi sopra): Claude lo sa (istruzioni.md).
+    # Con il deposito temporaneo (VideoDepot) Instagram scarica il video da sé e il limite non c'è: video_seconds_limit.
+    MAX_VIDEO_SECONDS = 40
+    # Quanto aspettare che Instagram scarichi ed elabori un video dal deposito (3 minuti di video: meno di 2 minuti).
+    LINKED_VIDEO_WAIT = 900
+    # Quante volte provare a caricare un video, e quanto aspettare fra un tentativo e l'altro.
+    VIDEO_UPLOAD_ATTEMPTS = 4
+    VIDEO_RETRY_PAUSE = 10
+
     # Nei test si sostituiscono con un client finto e con un'attesa che non aspetta.
     cattr_accessor :client_builder, default: ->(page) { FacebookGraph::Client.new(page.access_token) }
     cattr_accessor :pause, default: ->(seconds) { sleep(seconds) }
@@ -36,6 +53,9 @@ module SocialPublishers
 
     # Instagram non programma: all'ora stabilita pubblica l'app.
     def self.native_schedule?(_post) = false
+
+    # Il limite di durata dei video per Instagram, o nil se non c'è (con il deposito temporaneo).
+    def self.video_seconds_limit = VideoDepot.configured? ? nil : MAX_VIDEO_SECONDS
 
     def initialize(page, client: nil)
       unless page.connected?
@@ -187,14 +207,65 @@ module SocialPublishers
       container
     end
 
-    # Il contenitore di un video, caricato direttamente su Instagram.
+    # Il contenitore di un video. Con il deposito temporaneo (VideoDepot) Instagram lo scarica da un link: va
+    # l'originale, o una copia se è fuori dalle specifiche dei reel. Senza deposito lo si carica direttamente, in una
+    # copia leggera, e se Instagram non riesce a elaborarlo in tempo (ProcessingFailedError) si riprova da capo con un
+    # contenitore nuovo (quello fallito scade da solo). La copia (InstagramVideo) si fa una volta sola nella cartella
+    # temporanea della pubblicazione e si cancella con lei; se non riesce, va l'originale.
     def video_container(file, media_type:, **params)
-      start = call { @client.post("#{@page.external_id}/media", { media_type:, upload_type: "resumable", **params.compact }) }
-      container = start.fetch("id")
-      url = start["uri"].presence || "https://rupload.facebook.com/ig-api-upload/#{FacebookGraph::Client::VERSION}/#{container}"
-      file.blob.open { |io| call { @client.upload_video(url, io, file.blob.byte_size) } }
+      if VideoDepot.configured?
+        return linked_video_container(file, video_copy(file, mode: :download), media_type:, **params)
+      end
+
+      light = video_copy(file, mode: :light)
+      attempt = 0
+      begin
+        attempt += 1
+        start = call { @client.post("#{@page.external_id}/media", { media_type:, upload_type: "resumable", **params.compact }) }
+        container = start.fetch("id")
+        url = start["uri"].presence || "https://rupload.facebook.com/ig-api-upload/#{FacebookGraph::Client::VERSION}/#{container}"
+        if light
+          File.open(light, "rb") { |io| @client.upload_video(url, io, File.size(light)) }
+        else
+          file.blob.open { |io| @client.upload_video(url, io, file.blob.byte_size) }
+        end
+      rescue FacebookGraph::Error => error
+        if error.code == "ProcessingFailedError" && attempt < VIDEO_UPLOAD_ATTEMPTS
+          Rails.logger.info("[instagram] #{file.filename}: Instagram non ha elaborato il video in tempo, tentativo #{attempt + 1}")
+          pause.call(VIDEO_RETRY_PAUSE)
+          retry
+        end
+        tries = attempt > 1 ? " Provato #{attempt} volte." : ""
+        raise PublishError, "#{error.message.sub(/\AFacebook:/, 'Instagram:')}#{tries}"
+      end
       wait_for(container, VIDEO_WAIT)
       container
+    end
+
+    # Il video nel deposito temporaneo, il link a Instagram, l'attesa che lo elabori; poi il file si cancella dal deposito.
+    def linked_video_container(file, light, media_type:, **params)
+      video_path(file, light) do |path|
+        VideoDepot.with_link(path, filename: file.filename.to_s, content_type: "video/mp4") do |url|
+          container = call { @client.post("#{@page.external_id}/media", { media_type:, video_url: url, **params.compact }) }.fetch("id")
+          wait_for(container, LINKED_VIDEO_WAIT)
+          container
+        end
+      end
+    rescue VideoDepot::Error => error
+      raise PublishError, "«#{file.filename}»: #{error.message}."
+    end
+
+    def video_path(file, light)
+      return yield(light.to_s) if light
+
+      file.blob.open { |io| yield io.path }
+    end
+
+    def video_copy(file, mode:)
+      file.blob.open { |source| InstagramVideo.prepare!(source.path, @dir.join("#{file.blob_id}.mp4"), mode:) }
+    rescue InstagramVideo::Error => error
+      Rails.logger.warn("[instagram] #{file.filename}: copia per Instagram non riuscita (#{error.message}), va l'originale")
+      nil
     end
 
     # La foto non pubblicata sulla pagina Facebook collegata, e il suo indirizzo alla risoluzione più alta.

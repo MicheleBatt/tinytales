@@ -26,6 +26,9 @@ gem "cancancan", "~> 3.6"
 # Esportazione e importazione dei post in un archivio zip [https://github.com/rubyzip/rubyzip]
 gem "rubyzip", "~> 3.4", require: "zip"
 
+# Deposito temporaneo dei video per Instagram su Cloudflare R2 (compatibile S3) [https://github.com/aws/aws-sdk-ruby]
+gem "aws-sdk-s3", "~> 1.172", require: false
+
 # Miniature delle immagini allegate (Active Storage, con ImageMagick)
 gem "image_processing", "~> 1.14"
 

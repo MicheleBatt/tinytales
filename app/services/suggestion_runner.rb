@@ -1,5 +1,5 @@
 # Claude Code in background per «Proponi con Claude»: stesso motore e stessi permessi della chat
-# (legge contesto dell'organizzazione, app e memoria; scrive solo nella cartella di lavoro; post in sola lettura con bin/assistant),
+# (legge contesto dell'organizzazione, app; scrive solo nella cartella di lavoro; post in sola lettura con bin/assistant),
 # ma con istruzioni proprie, più tempo a disposizione e senza riprendere conversazioni precedenti.
 class SuggestionRunner < AssistantRunner
   INSTRUCTIONS = Rails.root.join("lib/assistant/proposte.md")
@@ -36,7 +36,21 @@ class SuggestionRunner < AssistantRunner
 
       [Post e storie già presenti nell'app, per data]
       #{existing_posts}
+      #{"\n[Video]\n#{video_limit_note}" if video_limit_note}
     TXT
+  end
+
+  # Le bozze escono su tutte le pagine abilitate; quella di una casella del piano, sui social della casella.
+  # Senza limite (deposito temporaneo dei video) niente sezione.
+  def video_limit_note
+    return unless (seconds = SocialPublishers::Instagram.video_seconds_limit)
+
+    if organization.publishing_pages.any? { |page| page.platform == "instagram" }
+      "Le bozze escono anche su Instagram: ogni video dura al massimo #{seconds} secondi (vedi «Durata»). " \
+        "Fa eccezione solo una proposta per una casella del piano che non esce su Instagram."
+    else
+      "Instagram non è fra le pagine abilitate: il limite dei #{seconds} secondi non vale."
+    end
   end
 
   private

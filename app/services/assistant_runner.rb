@@ -7,11 +7,12 @@ require "open3"
 #   { type: "done", error: }      fine della risposta
 #
 # Claude conosce l'organizzazione dal suo contesto (Organization#context_urls), un elenco di siti, cartelle e file:
-# - le cartelle e i file: può leggerli tutti, sottocartelle comprese; parte dalla prima cartella
-#   (così carica anche memoria e convenzioni del progetto, se ci sono);
+# - le cartelle e i file: può leggerli tutti, sottocartelle comprese; parte dalla prima cartella, ma
+#   la memoria di Claude Code di quella cartella invece no (dall'11/12/2026): l'organizzazione si conosce solo da ciò
+#   che vive nell'app (contesto, istruzioni, profilo, regole d'oro, statistiche), uguale per tutte;
 # - i siti: può leggerne le pagine con WebFetch anche a internet spento (solo quei siti), e l'app gli scarica
 #   foto e video (bin/assistant sito).
-# Può leggere solo contesto, app e memoria (non i segreti dell'app: chiavi e credenziali);
+# Può leggere solo contesto e app (non i segreti dell'app: chiavi e credenziali);
 # può scrivere solo nella cartella di lavoro della chat;
 # da Bash può usare solo ImageMagick (con regole che gli permettono di leggere le stesse cartelle
 # e di scrivere solo nella cartella di lavoro) e i comandi `bin/assistant`: quelli di sola lettura sui post
@@ -49,7 +50,8 @@ class AssistantRunner
   ORGANIZATION_ENV = "TINYTALES_ORGANIZATION_ID"
   # L'unica impostazione passata a Claude Code: le trascrizioni delle sessioni non scadono (circa 100 anni),
   # così una chat si può riprendere anche dopo mesi. Di suo Claude Code le cancella dopo 30 giorni.
-  CLAUDE_SETTINGS = { cleanupPeriodDays: 36_500 }.to_json
+  # Niente memoria automatica di Claude Code: né letta all'avvio né scritta (vedi sopra).
+  CLAUDE_SETTINGS = { cleanupPeriodDays: 36_500, autoMemoryEnabled: false }.to_json
   # Quando la sessione di Claude è andata persa, Claude riceve gli ultimi messaggi della chat (tagliati se lunghi).
   HISTORY_MESSAGES = 30
   HISTORY_CHARS = 3_000
@@ -87,12 +89,6 @@ class AssistantRunner
     project_dir_for(folder).join("#{session_id}.jsonl")
   end
 
-  # La memoria del progetto della cartella di contesto, se c'è.
-  def memory_dir
-    dir = claude_project_dir.join("memory")
-    dir if context_folders.any? && dir.directory?
-  end
-
   # I siti dell'elenco, con e senza «www.». Le regole di Claude Code valgono per il nome esatto:
   # «ioleggoperche.it» non apre «www.ioleggoperche.it». Le righe che non sono un nome di sito si scartano.
   def self.trusted_sites(path = TRUSTED_SITES)
@@ -123,7 +119,6 @@ class AssistantRunner
             "--append-system-prompt", system_prompt,
             "--add-dir", Rails.root.to_s, "--add-dir", @conversation.outbox.to_s ]
     cmd += context_folders.drop(1).flat_map { |folder| [ "--add-dir", folder.to_s ] } # le altre cartelle di contesto
-    cmd += [ "--add-dir", memory_dir.to_s ] if memory_dir
     cmd += [ "--resume", @conversation.claude_session_id ] if @conversation.claude_session_id.present?
     cmd + [ "--allowedTools", *allowed, "--disallowedTools", *denied ]
   end
@@ -142,7 +137,7 @@ class AssistantRunner
   def claude_env
     Bundler.unbundled_env
            .select { |key, _| ENV_KEEP.include?(key) || ENV_KEEP_PREFIXES.any? { |prefix| key.start_with?(prefix) } }
-           .merge("MAGICK_CONFIGURE_PATH" => imagemagick_policy.to_s,
+           .merge("MAGICK_CONFIGURE_PATH" => imagemagick_policy.to_s, "CLAUDE_CODE_DISABLE_AUTO_MEMORY" => "1",
                   ORGANIZATION_ENV => organization.id.to_s)
   end
 
@@ -154,9 +149,10 @@ class AssistantRunner
     claude_project_dir.join(id) if id.match?(/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/)
   end
 
-  # Le cartelle e i file che Claude può leggere: contesto, app (tranne i segreti), memoria del progetto.
+  # Le cartelle e i file che Claude può leggere: contesto, app (tranne i segreti) e la cartella della sessione di questa
+  # chat. La memoria di Claude Code della cartella di contesto no: resta fuori, come le altre sessioni.
   def readable_roots
-    [ *context_folders, *context_files, Rails.root, memory_dir ].compact.map(&:to_s).uniq
+    [ *context_folders, *context_files, Rails.root, own_session_dir ].compact.map(&:to_s).uniq
   end
 
   # Tutto ciò che sta fuori dalle cartelle leggibili: i divieti valgono anche per Grep e Glob, che altrimenti
@@ -214,7 +210,28 @@ class AssistantRunner
       organization: organization.name, context: context_description, organization_section:,
       context_site_summary:, context_site_section:, golden_rules: GoldenRules.text, # le regole d'oro, uguali per chat, proposte e analisi
       video_languages:, # i linguaggi video, mescolati una volta per avvio
-      kind_section: } # post o storia: che cosa si sta preparando in questa chat
+      kind_section:, # post o storia: che cosa si sta preparando in questa chat
+      **instagram_video_values }
+  end
+
+  # Il limite di durata dei video per Instagram, nei testi delle istruzioni. Senza il deposito temporaneo (VideoDepot)
+  # Instagram rifiuta i video che ci mette troppo a elaborare: allora vale il limite; con il deposito, niente.
+  INSTAGRAM_VIDEO_RULE = <<~MD.strip
+    **Instagram: al massimo %<seconds>d secondi, sempre.** Se il contenuto esce anche su Instagram, ogni suo
+    video dura al massimo %<seconds>d secondi, transizioni e dissolvenza finale comprese: Instagram rifiuta i
+    video più lunghi, e il post non esce. È un limite tecnico e vale più di ogni durata indicata qui sopra o nei linguaggi
+    video: una sequenza di foto mira allora a 34–39 secondi, con meno scene (5–6) e la stessa calma, non con scene più corte.
+    Se il contenuto non esce su Instagram, il limite non vale e restano le durate di sopra. Se esce su Instagram te lo dice
+    la richiesta, nella riga «Video». Prima di proporre il video controllane la durata vera (per esempio con `ffprobe`).
+  MD
+
+  def instagram_video_values
+    seconds = SocialPublishers::Instagram.video_seconds_limit
+    return { instagram_video_rule: "", instagram_video_cap: "", instagram_story_cap: "" } unless seconds
+
+    { instagram_video_rule: format(INSTAGRAM_VIDEO_RULE, seconds:),
+      instagram_video_cap: " (#{seconds} se il contenuto esce anche su Instagram: vedi «Durata»)",
+      instagram_story_cap: ", #{seconds} se esce anche su Instagram" }
   end
 
   # Post o storia: quello del post della chat, oppure (per un record nuovo) quello del form, che arriva con lo stato.
@@ -239,7 +256,7 @@ class AssistantRunner
       Questa pagina crea o modifica una **storia**, non un post. Una storia:
       - **non ha testo**: non usare mai `proposta:testo`. Tutto ciò che va letto sta dentro le immagini e i video;
       - è fatta di una o più **immagini o video verticali 9:16 (1080×1920)**, che sui social escono uno dopo l'altro,
-        nell'ordine degli allegati: le immagini restano per qualche secondo (circa 5), un video dura **al massimo 60 secondi**.
+        nell'ordine degli allegati: le immagini restano per qualche secondo (circa 5), un video dura **al massimo 60 secondi**[[limite instagram]].
         Di solito bastano 1–4 parti, e ogni parte porta una sola idea;
       - resta visibile **24 ore** e **non si programma**: la persona la pubblica con «Pubblica Ora» il giorno previsto
         (con `proposta:data` indichi quel giorno e l'ora migliore);
@@ -255,7 +272,11 @@ class AssistantRunner
     TXT
   }.freeze
 
-  def kind_section = KIND_SECTIONS.fetch(kind)
+  # Il limite di Instagram cambia con il deposito temporaneo (VideoDepot): si mette qui, non nella costante.
+  def kind_section
+    seconds = SocialPublishers::Instagram.video_seconds_limit
+    KIND_SECTIONS.fetch(kind).sub("[[limite instagram]]", seconds ? " (#{seconds} se la storia esce anche su Instagram)" : "")
+  end
 
   # Una volta sola per runner: chat e proposte (che rileggono la sezione Video) vedono lo stesso ordine.
   def video_languages
@@ -287,7 +308,7 @@ class AssistantRunner
         - logo completo, con il nome ed eventualmente il payoff: #{image_description(organization.logo)}
         #{images_advice}
 
-      #{profile_section}### Istruzioni specifiche di «#{organization.name}»
+      #{profile_section}#{plan_section}### Istruzioni specifiche di «#{organization.name}»
 
       Le ha scritte chi gestisce l'app. Valgono più del profilo comunicativo e delle istruzioni generali.
       Restano fermi in ogni caso i limiti su cosa puoi leggere, scrivere ed eseguire, le regole d'oro
@@ -295,6 +316,48 @@ class AssistantRunner
 
       #{specific}
     MD
+  end
+
+  # Il piano editoriale in corso, se c'è: chat e proposte restano libere, ma coerenti con la sua strategia.
+  def plan_section
+    plan = organization.editorial_plans.find_by(status: "active")
+    return "" unless plan&.document
+
+    days = plan.measured_period ? "giorno #{plan.days_elapsed} di #{plan.duration_days}" : "inizia il #{plan.starts_on}"
+    "### Piano editoriale in corso: «#{plan.title}» (dal #{plan.starts_on} al #{plan.ends_on}, #{days})\n\n" \
+      "L'hai preparato tu con chi gestisce l'app, che l'ha approvato: il suo scopo è far crescere l'organizzazione sui social. " \
+      "Ciò che prepari (argomenti, formati, giorni e orari) segua la sua strategia, quando la richiesta della persona " \
+      "non dice altro; se una richiesta va contro il piano, fallo notare in breve.\n\n" \
+      "#{plan.document.gsub(/^#/, '####')}\n\n" \
+      "#### Il calendario del piano, da oggi in poi\n\n#{plan_calendar(plan)}\n\n"
+  end
+
+  # Le caselle da oggi alla fine del piano, con il loro numero e lo stato: quelle «da preparare» aspettano un contenuto.
+  def plan_calendar(plan)
+    slots = plan.slots.includes(:post).where(publish_at: Time.current.beginning_of_day..).limit(80).to_a
+    return "Nessuna casella rimasta." if slots.empty?
+
+    slots.map do |slot|
+      linked = slot.post ? "post id #{slot.post_id} (#{slot.state_label.downcase})" : slot.state_label.downcase
+      "- casella #{slot.id}: #{slot.describe} → #{linked}"
+    end.join("\n")
+  end
+
+  # La casella del piano che il post di questa chat realizza: quella del post salvato, o (per un post nuovo,
+  # aperto da «Prepara» nella casella) quella che arriva con lo stato del form.
+  def plan_slot
+    slot = @conversation.try(:post)&.plan_slot ||
+           (EditorialPlanSlot.joins(:editorial_plan).find_by(id: @form_state[:plan_slot], editorial_plans: { organization_id: organization.id }) if @form_state[:plan_slot].present?)
+    slot if slot&.editorial_plan&.active?
+  end
+
+  def plan_slot_section
+    slot = plan_slot
+    return "" unless slot
+
+    "[Casella del piano editoriale «#{slot.editorial_plan.title}» che questo contenuto realizza]\n" \
+      "casella #{slot.id}: #{slot.describe}\n" \
+      "Segui idea, formato, social e orario della casella, dentro la strategia del piano; se la persona chiede altro, decide lei.\n"
   end
 
   def profile_section
@@ -430,17 +493,30 @@ class AssistantRunner
       #{story? ? "Storia" : "Post"}: #{@conversation.post_id ? "id #{@conversation.post_id}" : "nuov#{story? ? 'a' : 'o'}, non ancora salvat#{story? ? 'a' : 'o'}"} · stato: #{s[:status].presence || "bozza"}
       Titolo: #{s[:title]}
       Data e ora di pubblicazione: #{s[:publish_at].presence || "non impostata"}
-      Pagine social: #{Array(s[:pages]).join(", ").presence || "nessuna"}
+      Pagine social: #{Array(s[:pages]).join(", ").presence || "nessuna"}#{"\n#{video_limit_line}" if video_limit_line}
       File già allegati, in ordine: #{media}#{"\nNuovi file scelti, da caricare: #{new_files}" if new_files}
       Note:
       #{s[:notes].presence || "(nessuna)"}
       #{story? ? "Testo: nessuno (una storia non ha testo)" : "Testo del post:\n<<<\n#{s[:body]}\n>>>"}
+      #{plan_slot_section}
       #{attachments_section(attachments)}
       #{internet_section}
       #{history}
       [Messaggio]
       #{message}
     TXT
+  end
+
+  # La durata massima dei video di questo contenuto, se c'è: senza il deposito temporaneo Instagram rifiuta quelli
+  # lunghi (vedi istruzioni.md, «Durata»). Con il deposito nessuna riga.
+  def video_limit_line
+    return unless (seconds = SocialPublishers::Instagram.video_seconds_limit)
+
+    if Array(@form_state[:pages]).any? { |page| page.to_s.downcase.start_with?("instagram") }
+      "Video: al massimo #{seconds} secondi, perché esce anche su Instagram"
+    else
+      "Video: Instagram non è fra le pagine scelte, il limite dei #{seconds} secondi non vale"
+    end
   end
 
   def internet_section

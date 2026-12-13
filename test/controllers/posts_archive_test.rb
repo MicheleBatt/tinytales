@@ -9,12 +9,16 @@ class PostsArchiveTest < ActionDispatch::IntegrationTest
     @projects = Pathname(Dir.mktmpdir("progetti-claude"))
     AssistantRunner.claude_projects = @projects
     @downloads = Pathname(Dir.mktmpdir("archivi"))
+    # L'esportazione scrive in tmp/archivi e cancella solo gli archivi di più di un'ora prima, ma qui l'ora è spostata
+    # indietro: gli archivi dei test si tolgono alla fine di ogni test.
+    @archives_before = Rails.root.join("tmp", "archivi").glob("*.zip")
   end
 
   teardown do
     AssistantRunner.claude_projects = AssistantRunner::CLAUDE_PROJECTS
     FileUtils.rm_rf(@projects)
     FileUtils.rm_rf(@downloads)
+    (Rails.root.join("tmp", "archivi").glob("*.zip") - @archives_before).each(&:delete)
   end
 
   # Il post «La nostra mensa» con due immagini, statistiche su Facebook e una chat con Claude (file e trascrizione).

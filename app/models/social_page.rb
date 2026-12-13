@@ -14,6 +14,8 @@ class SocialPage < ApplicationRecord
   has_many :posts, through: :publications
   # Le statistiche della pagina giorno per giorno (follower, visualizzazioni…), per i grafici della scheda dell'organizzazione.
   has_many :page_metrics, class_name: "SocialPageMetric", dependent: :delete_all
+  # Gli obiettivi dei piani editoriali su questa pagina: finché ce ne sono, la pagina non si cancella.
+  has_many :editorial_plan_goals, dependent: :restrict_with_error
 
   # Il token per pubblicare sulla pagina: cifrato nel database, non compare mai nei log.
   encrypts :access_token

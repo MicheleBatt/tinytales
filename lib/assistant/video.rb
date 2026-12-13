@@ -84,8 +84,10 @@ module Assistant
     # Comando ffmpeg completo, come lista di argomenti (nessuna shell di mezzo).
     def command(target = output)
       [ FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *@inputs,
-        "-filter_complex", @graph, "-map", "[v]", *(@audio ? [ "-map", "[a]", "-c:a", "aac", "-b:a", "160k" ] : []),
-        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", FPS.to_s,
+        "-filter_complex", @graph, "-map", "[v]", *(@audio ? [ "-map", "[a]", "-c:a", "aac", "-b:a", "192k" ] : []),
+        # Qualità alta (crf 17): Facebook ricomprime parecchio e parte meglio da un originale ricco; per Instagram
+        # al momento della pubblicazione si fa una copia più leggera (InstagramVideo).
+        "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", "-r", FPS.to_s,
         "-movflags", "+faststart", "-t", num(@total), "-f", "mp4", "file:#{target}" ]
     end
 

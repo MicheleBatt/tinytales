@@ -1,0 +1,66 @@
+<%# La conversazione guidata con Claude che prepara il piano: la stessa chat dei post (controller assistant), legata
+    al piano. A ogni risposta finita si ricarica la parte della pagina con tappe e proposta. Locals: plan, token, messages. %>
+<aside class="assistente assistente-piano" data-controller="assistant"
+       data-assistant-url-value="<%= organization_assistant_messages_path(@organization) %>"
+       data-assistant-token-value="<%= token %>"
+       data-assistant-plan-id-value="<%= plan.id %>"
+       data-assistant-refresh-frame-value="piano-preparazione"
+       data-assistant-refresh-url-value="<%= organization_editorial_plan_path(@organization, plan) %>"
+       data-assistant-file-url-value="<%= organization_assistant_file_path(@organization, token:, name: "__NOME__") %>"
+       data-assistant-events-url-value="<%= organization_assistant_events_path(@organization, token) %>"
+       data-assistant-stop-url-value="<%= organization_stop_assistant_path(@organization, token) %>"
+       data-assistant-running-value="<%= ClaudeTask.live?(AssistantMessagesController.task_key(token)) %>">
+  <button type="button" class="assistente-apri" data-assistant-target="opener" data-action="assistant#open" hidden>
+    ✦ Claude
+  </button>
+
+  <section class="assistente-pannello" data-assistant-target="panel" aria-label="Claude"
+           data-action="dragover->assistant#dragOver dragleave->assistant#dragLeave drop->assistant#drop">
+    <header class="assistente-testa">
+      <div>
+        <h2>Claude</h2>
+        <span class="assistente-sotto">Prepara il piano con te · legge statistiche, post e contesto</span>
+      </div>
+      <button type="button" class="assistente-chiudi" data-action="assistant#close" aria-label="Chiudi la chat con Claude">×</button>
+    </header>
+
+    <div class="assistente-messaggi" data-assistant-target="messages" aria-live="polite">
+      <div class="assistente-intro" data-assistant-target="intro" <%= "hidden" if messages.any? %>>
+        <p>Prepariamo insieme il piano, in sei tappe. Comincio io con la <strong>diagnosi</strong>: leggo i numeri delle pagine
+           e dei contenuti e ti dico da dove partiamo. Poi ti faccio poche domande alla volta.
+           Tu porti i fatti e i vincoli; io propongo la strategia, e ti dico chiaramente se una scelta rischia di non funzionare.
+           Puoi allegarmi documenti (un calendario, un programma) con <strong>«📎 Allega»</strong>.</p>
+        <div class="assistente-spunti">
+          <button type="button" class="spunto" data-action="assistant#suggest">Iniziamo: fai la diagnosi</button>
+        </div>
+      </div>
+
+      <% messages.each do |message| %>
+        <div class="msg msg-<%= message.role %>" data-assistant-target="stored" data-raw="<%= message.content %>"
+             data-attachments="<%= message.attachments.to_json %>">
+          <div class="msg-corpo"><%= simple_format(message.content) %></div>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="assistente-scrivi">
+      <ul class="allegati-scelti" data-assistant-target="pending" aria-label="File da allegare" hidden></ul>
+      <label for="assistente-input" class="nascosto-visivo">Messaggio per Claude</label>
+      <textarea id="assistente-input" rows="3" data-assistant-target="input" data-action="keydown->assistant#keydown"
+                placeholder="Scrivi a Claude… (Invio per mandare, Maiusc+Invio per andare a capo)"></textarea>
+      <div class="assistente-azioni">
+        <input type="file" multiple class="nascosto-visivo" tabindex="-1" aria-hidden="true"
+               accept="<%= AssistantConversation.accepted_extensions.join(',') %>,text/plain,image/*,video/*,application/pdf"
+               data-assistant-target="fileInput" data-action="change->assistant#filesChosen">
+        <button type="button" class="bottone bottone-secondario bottone-allega" data-assistant-target="attach"
+                data-action="assistant#chooseFiles" title="Allega testi, PDF, immagini o video (anche trascinandoli qui)">📎 Allega</button>
+        <button type="button" class="bottone bottone-secondario bottone-internet" aria-pressed="false"
+                data-assistant-target="internet" data-action="assistant#toggleInternet"
+                title="Solo per il prossimo messaggio: Claude può cercare sul web e leggere le pagine dei siti fidati (config/siti_fidati.yml)">🌐 Internet</button>
+        <span class="assistente-stato" data-assistant-target="status"></span>
+        <button type="button" class="bottone bottone-secondario" data-assistant-target="stop" data-action="assistant#stop" hidden>Interrompi</button>
+        <button type="button" class="bottone" data-assistant-target="send" data-action="assistant#send">Invia</button>
+      </div>
+    </div>
+  </section>
+</aside>

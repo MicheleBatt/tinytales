@@ -114,9 +114,10 @@ class PostsReportTest < ActiveSupport::TestCase
     assert_includes html, %(<a href="#scheda-1">6</a>)
     assert_includes html, "Scheda 4 di 4"
     assert_includes html, "https://www.facebook.com/1234_999"
-    assert_includes html, %(<tr class="mese"><td colspan="6">Ottobre 2026</td></tr>)
+    assert_includes html, %(<tr class="mese"><td colspan="7">Ottobre 2026</td></tr>)
     assert_not_includes html, "Manca la data della festa.", "le note di lavoro intere non finiscono nel report"
     assert_equal 4, html.scan(%(<section class="scheda")).size
+    assert_equal 4 * 2 + 1, html.scan(%(class="tipo tipo-post")).size, "un badge Post in ogni riga dell'indice e in ogni scheda, più la legenda"
   end
 
   test "le pagine dell'indice si ricavano dal primo PDF" do

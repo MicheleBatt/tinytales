@@ -96,7 +96,8 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     card = Nokogiri::HTML(printed.last).css(".scheda").find { |section| section.at_css("h2").text == @post.title }
     assert_equal [ "VISUALIZZAZIONI", "PERSONE RAGGIUNTE", "REAZIONI", "CONDIVISIONI" ], card.css(".statistica .etichetta").map { |e| e.text.strip }
     assert_equal [ "👍 19", "❤️ 2" ], card.css(".statistica .tipi span").map(&:text)
-    assert_equal 4, card.css(".grafici svg.trend-chart").size
+    assert_equal 4, card.css(".grafici .altezza-0 svg.trend-chart").size
+    assert_equal 5, card.css(".grafico").first.css("svg.trend-chart").size, "ogni grafico in 5 altezze, lo script sceglie quale mostrare"
     assert_equal [ "anche private o poi cancellate" ], card.css(".statistica .didascalia").map { |e| e.text.strip }
   ensure
     PostsReport.printer = nil
@@ -211,7 +212,7 @@ class PostMetricsControllerTest < ActionDispatch::IntegrationTest
     card = html.css(".scheda").find { |section| section.at_css("h2").text == @post.title }
     assert_equal [ "VISUALIZZAZIONI", "PERSONE RAGGIUNTE" ], card.css(".statistica .etichetta").map { |e| e.text.strip }
     assert_equal [ "1.500", "410" ], card.css(".statistica strong").map(&:text)
-    assert_equal 2, card.css(".grafici svg.trend-chart").size
+    assert_equal 2, card.css(".grafici .altezza-0 svg.trend-chart").size
     other = html.css(".scheda").find { |section| section.at_css("h2").text == posts(:mensa).title }
     assert_empty other.css(".statistiche, .grafici")
   ensure

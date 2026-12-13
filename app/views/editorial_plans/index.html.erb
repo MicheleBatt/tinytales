@@ -1,0 +1,49 @@
+<% content_for :title, "Piani editoriali · TinyTales" %>
+
+<div class="titolo-con-azione pagina-testa">
+  <div>
+    <h1 class="pagina-titolo">Piani editoriali</h1>
+    <p class="pagina-sotto">Una strategia a tempo, preparata con Claude, per far crescere la pagina sui social: più persone raggiunte, più seguito</p>
+  </div>
+  <div class="azioni-testa">
+    <% if @open_plan.nil? && can?(:edit_content, @organization) %>
+      <%= button_to "Prepara un nuovo piano", organization_editorial_plans_path(@organization), class: "bottone bottone-principale" %>
+    <% end %>
+  </div>
+</div>
+
+<% if @open_plan %>
+  <%= render "editorial_plans/piano", plan: @open_plan, organization: @organization %>
+<% else %>
+  <section class="riquadro guida-piani">
+    <h2>Nessun piano in corso</h2>
+    <p>Un piano si prepara in una conversazione guidata con Claude, in sei tappe:</p>
+    <ol>
+      <li><strong>Diagnosi:</strong> Claude legge i numeri delle pagine e dei contenuti e dice da dove si parte.</li>
+      <li><strong>Fatti e risorse:</strong> eventi in arrivo, foto e video disponibili, tempo e persone.</li>
+      <li><strong>Durata e obiettivi:</strong> Claude propone quanti giorni e quali numeri raggiungere, social per social.</li>
+      <li><strong>Strategia:</strong> argomenti, formati, ritmo, tono e che cosa serve da voi.</li>
+      <li><strong>Revisione:</strong> le tue osservazioni.</li>
+      <li><strong>Proposta finale:</strong> il piano da approvare. All'avvio si salva il punto di partenza.</li>
+    </ol>
+    <p class="aiuto">Un piano alla volta. Durante il piano la chat dei post e «Proponi con Claude» restano disponibili.</p>
+  </section>
+<% end %>
+
+<h2 class="titolo-sezione">Archivio</h2>
+<% if @closed_plans.empty? %>
+  <p class="vuoto">Ancora nessun piano concluso o annullato.</p>
+<% else %>
+  <ul class="elenco-piani">
+    <% @closed_plans.each do |plan| %>
+      <li id="<%= dom_id(plan) %>">
+        <%= link_to plan.title, organization_editorial_plan_path(@organization, plan) %>
+        <%= plan_status_pill(plan) %>
+        <span class="vuoto"><%= plan_period(plan) %></span>
+        <% if plan.completed? && plan.goals.any? %>
+          <span class="piano-esito"><%= plan.goals.count(&:reached?) %> obiettivi raggiunti su <%= plan.goals.size %></span>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

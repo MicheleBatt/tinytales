@@ -115,19 +115,26 @@ class PostsController < ApplicationController
   end
 
   # «Nuovo post» e «Nuova storia» aprono lo stesso form: ?tipo=storia lo apre per una storia, senza il testo.
+  # Da una casella del piano editoriale in corso (?casella=ID) il form parte già compilato con tipo, titolo, data,
+  # social e idea della casella, e il post al salvataggio si collega alla casella.
   def new
     # Un post nuovo esce di solito su tutte le pagine collegate (Facebook e, se c'è, Instagram): le proponiamo già selezionate.
     @post = @organization.posts.new(kind: params[:tipo] == "storia" ? "story" : "post",
                                     social_pages: @social_pages.select(&:connected?))
+    @plan_slot = open_plan_slot(params[:casella])
+    fill_from_slot(@post, @plan_slot) if @plan_slot
   end
 
   # Ogni post nasce bozza: lo stato si cambia solo con i pulsanti della pagina del post.
   # Post o storia si sceglie qui, una volta per tutte (post[kind]): dopo non si cambia più.
   def create
     @post = @organization.posts.new(post_params.merge(kind: chosen_kind, status: :draft, user: current_user))
+    @plan_slot = open_plan_slot(params[:plan_slot_id])
+    @plan_slot = nil if @plan_slot && @plan_slot.kind != @post.kind
 
     if @post.save
       @organization.assistant_conversations.where(token: params[:assistant_token].to_s, post_id: nil).update_all(post_id: @post.id)
+      @plan_slot&.update!(post: @post)
       redirect_to [ @organization, @post ], notice: @post.story? ? "Storia creata." : "Post creato.", status: :see_other
     else
       discard_media_changes
@@ -377,6 +384,22 @@ class PostsController < ApplicationController
   end
 
   # Post o storia, dal campo nascosto del form di creazione (post[kind]). Nient'altro che questi due valori.
+  # Una casella ancora senza post del piano in corso dell'organizzazione.
+  def open_plan_slot(id)
+    return if id.blank?
+
+    plan = @organization.editorial_plans.find_by(status: "active")
+    plan&.slots&.find_by(id:, post_id: nil)
+  end
+
+  def fill_from_slot(post, slot)
+    post.kind = slot.kind
+    post.title = slot.post_title
+    post.publish_at = slot.publish_at if slot.publish_at > Time.current
+    post.social_pages = @social_pages.select { |page| page.connected? && slot.platforms.include?(page.platform) }
+    post.notes = "Dal piano editoriale «#{slot.editorial_plan.title}»#{", rubrica «#{slot.rubric}»" if slot.rubric}:\n#{slot.idea}"
+  end
+
   def chosen_kind
     params.dig(:post, :kind).to_s == "story" ? "story" : "post"
   end

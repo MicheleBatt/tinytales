@@ -1,7 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 import { followEvents } from "claude_events"
 
-// La chat con l'assistente (Claude Code) nelle pagine di creazione e modifica di un post.
+// La chat con l'assistente (Claude Code) nelle pagine di creazione e modifica di un post, e nella preparazione
+// di un piano editoriale (planId): lì, a ogni risposta finita, si ricarica la parte della pagina con la proposta
+// (refreshFrame), e il blocco ```tappa con cui Claude chiude le risposte non si mostra.
 // Manda il messaggio insieme allo stato attuale del form, mostra la risposta mentre arriva
 // e trasforma i blocchi ```proposta:…``` in riquadri con il pulsante «Applica al form».
 const FIELDS = {
@@ -106,7 +108,8 @@ function typeInto(element, text, onDone = () => {}) {
 export default class extends Controller {
   static targets = ["panel", "opener", "messages", "intro", "stored", "input", "send", "stop", "status",
                     "pending", "fileInput", "attach", "internet"]
-  static values = { url: String, token: String, postId: String, fileUrl: String, eventsUrl: String, stopUrl: String, running: Boolean }
+  static values = { url: String, token: String, postId: String, planId: String, refreshFrame: String, refreshUrl: String,
+                    fileUrl: String, eventsUrl: String, stopUrl: String, running: Boolean }
 
   connect() {
     this.idlePlaceholder = this.inputTarget.placeholder
@@ -389,9 +392,19 @@ export default class extends Controller {
     if (!ctx.raw.trim() && !ctx.reply.querySelector(".msg-errore")) ctx.body.textContent = "(nessuna risposta)"
     this.working?.remove()
     this.controller = null
+    this.refreshPlan()
     this.setBusy(false)
     this.scrollToEnd()
     this.inputTarget.focus()
+  }
+
+  // Piano editoriale: la tappa e la proposta possono essere cambiate, e la loro parte della pagina si ricarica.
+  refreshPlan() {
+    if (!this.refreshFrameValue) return
+    const frame = document.getElementById(this.refreshFrameValue)
+    if (!frame) return
+    if (frame.getAttribute("src")) frame.reload()
+    else frame.src = this.refreshUrlValue
   }
 
   // Ferma Claude sul server: la risposta si chiude con quello che ha scritto finora.
@@ -419,6 +432,7 @@ export default class extends Controller {
     files.forEach((file) => data.append("files[]", file, file.name))
     data.append("token", this.tokenValue)
     if (this.postIdValue) data.append("post_id", this.postIdValue)
+    if (this.planIdValue) data.append("plan_id", this.planIdValue)
     data.append("form_state", JSON.stringify(this.formState()))
     return data
   }
@@ -432,12 +446,17 @@ export default class extends Controller {
     const figures = [...form.querySelectorAll(".galleria-ordinabile figure:not(.da-rimuovere)")]
     return {
       kind: form.dataset.postKind,
+      plan_slot: form.dataset.planSlot,
       title: value(FIELDS.titolo.selector),
       body: value(FIELDS.testo.selector),
       notes: value(FIELDS.note.selector),
       publish_at: value(FIELDS.data.selector),
       status: form.querySelector(".stato-fisso .pill")?.textContent.trim(),
-      pages: [...form.querySelectorAll("input[name='post[social_page_ids][]']:checked")].map((c) => c.closest("label")?.title || c.value),
+      // Il social e il nome della pagina («instagram: …»): Claude ne ha bisogno, per esempio per la durata dei video.
+      pages: [...form.querySelectorAll("input[name='post[social_page_ids][]']:checked")].map((c) => {
+        const label = c.closest("label")
+        return label?.dataset.platform ? `${label.dataset.platform}: ${label.title}` : (label?.title || c.value)
+      }),
       // Nell'ordine della galleria; i file nuovi, non ancora salvati, anche a parte.
       media: figures.map((figure) => name(figure) + ("nuovo" in figure.dataset ? " (nuovo, da salvare)" : "")),
       new_files: figures.filter((figure) => "nuovo" in figure.dataset).map(name)
@@ -515,6 +534,7 @@ export default class extends Controller {
       const info = (newline >= 0 ? part.slice(0, newline) : part).trim()
       const content = newline >= 0 ? part.slice(newline + 1).replace(/\n$/, "") : ""
       const closed = index < parts.length - 1
+      if (info === "tappa") return // il segno della tappa del piano: serve all'app, non a chi legge
       const kind = info.match(/^proposta:(\w+)/)?.[1]
       // Una storia non ha il campo del testo: una proposta di testo resta un semplice blocco, senza «Applica».
       const applicable = kind && FIELDS[kind] && (kind !== "testo" || this.postForm()?.querySelector(FIELDS.testo.selector))

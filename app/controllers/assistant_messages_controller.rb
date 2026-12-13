@@ -8,8 +8,11 @@
 class AssistantMessagesController < ApplicationController
   include OrganizationScoped
 
-  # Nei test si sostituisce con un finto, per non lanciare Claude Code.
+  class PlanClosed < StandardError; end
+
+  # Nei test si sostituiscono con dei finti, per non lanciare Claude Code.
   cattr_accessor :runner_class, default: AssistantRunner
+  cattr_accessor :plan_runner_class, default: PlanRunner
 
   def self.task_key(token) = "chat-#{token}"
 
@@ -36,6 +39,8 @@ class AssistantMessagesController < ApplicationController
     render json: { error: error.message }, status: :unprocessable_content
   rescue ActiveRecord::RecordInvalid
     render json: { error: "Questa chat appartiene a un'altra organizzazione." }, status: :unprocessable_content
+  rescue PlanClosed
+    render json: { error: "Il piano non è più in preparazione: la conversazione è chiusa." }, status: :unprocessable_content
   end
 
   def events
@@ -72,13 +77,16 @@ class AssistantMessagesController < ApplicationController
     end
 
     # Internet solo per questo messaggio, e solo se la persona l'ha acceso.
-    runner = runner_class.new(conversation, form_state: form_state, internet: params[:internet] == "1")
+    plan = conversation.editorial_plan
+    runner = (plan ? plan_runner_class : runner_class).new(conversation, form_state: form_state, internet: params[:internet] == "1")
     post = conversation.post
+    label = if plan then "Claude sta preparando il piano editoriale «#{plan.title}»"
+    elsif post then "Claude sta rispondendo nella chat di «#{post.title}»"
+    else "Claude sta rispondendo nella chat di #{form_state['kind'] == 'story' ? 'una nuova storia' : 'un nuovo post'}"
+    end
+    url = plan ? organization_editorial_plan_path(@organization, plan) : (post && edit_organization_post_path(@organization, post))
     task = ClaudeTask.start(self.class.task_key(conversation.token),
-                            kind: "chat", organization_id: @organization.id,
-                            label: post ? "Claude sta rispondendo nella chat di «#{post.title}»" :
-                                          "Claude sta rispondendo nella chat di #{form_state['kind'] == 'story' ? 'una nuova storia' : 'un nuovo post'}",
-                            url: post && edit_organization_post_path(@organization, post)) do |job|
+                            kind: "chat", organization_id: @organization.id, label:, url:) do |job|
       reply_work(job, conversation, runner, message, attachments, known)
     end
     if task
@@ -109,7 +117,9 @@ class AssistantMessagesController < ApplicationController
   end
 
   # La risposta di Claude, con le immagini nuove o modificate nella cartella di lavoro; poi la cartella si svuota.
+  # Nella conversazione di un piano, prima si leggono la tappa e la proposta di piano (PlanConversation).
   def save_reply(conversation, reply, known)
+    reply = PlanConversation.after_reply(conversation.editorial_plan, reply, conversation.outbox) if conversation.editorial_plan
     message = conversation.messages.new(role: "assistant", content: reply.presence || "_(nessuna risposta)_")
     if reply.present? || conversation.outbox.children.any?
       message.save!
@@ -120,8 +130,16 @@ class AssistantMessagesController < ApplicationController
     conversation.clear_outbox!
   end
 
-  # La conversazione si riconosce dal token, fra quelle dell'organizzazione; per un post salvato si lega al post.
+  # La conversazione si riconosce dal token, fra quelle dell'organizzazione; per un post salvato si lega al post,
+  # per un piano editoriale in preparazione al piano.
   def find_conversation
+    if params[:plan_id].present?
+      plan = @organization.editorial_plans.find(params[:plan_id])
+      raise PlanClosed unless plan.preparing?
+
+      return plan.assistant_conversation || @organization.assistant_conversations.create!(token: params.require(:token), editorial_plan: plan)
+    end
+
     post = @organization.posts.find_by(id: params[:post_id]) if params[:post_id].present?
     conversation = post&.assistant_conversation ||
                    @organization.assistant_conversations.find_or_create_by!(token: params.require(:token))

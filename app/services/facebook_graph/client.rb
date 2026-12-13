@@ -118,6 +118,10 @@ module FacebookGraph
         message = error["error_user_msg"].presence || error["message"].presence || "errore sconosciuto"
         raise Error.new("Facebook: #{message}", code: error["code"], subcode: error["error_subcode"])
       end
+      # Il server dei caricamenti (rupload.facebook.com) spiega l'errore in debug_info, non in error.
+      if body.is_a?(Hash) && (debug = body["debug_info"]).is_a?(Hash) && debug["message"].present?
+        raise Error.new("Facebook: #{debug['message']} (#{debug['type'].presence || "HTTP #{response.code}"}).", code: debug["type"])
+      end
       raise Error, "Facebook ha risposto con l'errore HTTP #{response.code}." unless response.is_a?(Net::HTTPSuccess)
 
       body

@@ -33,6 +33,9 @@
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; font: 9.5pt/1.45 var(--sans); color: var(--inchiostro); }
+  /* Gli script che adattano testo e allegati misurano la pagina prima della stampa, sullo schermo: lì la pagina deve
+     essere larga quanto in stampa (A4 meno i margini), altrimenti il testo va a capo di meno e poi in stampa sborda. */
+  @media screen { body { width: 182mm; } }
   a { color: inherit; text-decoration: none; }
   p { margin: 0 0 2mm; }
   h1 { font: 700 19pt/1.2 var(--serif); color: var(--accento); margin: 0 0 1.5mm; }
@@ -45,6 +48,14 @@
   .stato-published { color: var(--pubblicato); background: var(--pubblicato-fondo); }
   .stato-scheduled { color: var(--programmato); background: var(--programmato-fondo); }
   .stato-draft { color: var(--bozza); background: var(--bozza-fondo); }
+  /* Post o storia: lo stesso badge dell'app, con l'icona (quadratino blu per il post, anello colorato per la storia). */
+  .tipo { display: inline-flex; align-items: center; gap: 1.2mm; font: 700 7.5pt/1 var(--sans); padding: .8mm 1.8mm .8mm 1.2mm;
+          border-radius: 3mm; border: .25mm solid; white-space: nowrap; vertical-align: middle; }
+  .tipo-icona { width: 2.4mm; height: 2.4mm; flex: none; }
+  .tipo-post { color: #1E4E9C; border-color: #C3D4EF; background: #EEF4FD; }
+  .tipo-post .tipo-icona { border-radius: .6mm; background: linear-gradient(135deg, #4F86D9, #2563C9); }
+  .tipo-story { color: #8A2F7A; border-color: #E4BFDC; background: #FBF1F8; }
+  .tipo-story .tipo-icona { border-radius: 50%; background: conic-gradient(#F5A623, #E1306C, #8A3AB9, #F5A623); }
   mark { background: #FCE7A1; color: inherit; padding: 0 .5mm; font-weight: 700; }
 
   /* ---------- frontespizio ---------- */
@@ -87,6 +98,7 @@
   .indice .num { width: 8mm; text-align: right; color: var(--chiaro); }
   .indice .quando { width: 34mm; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .indice .col-stato { width: 25mm; }
+  .indice .col-tipo { width: 17mm; }
   .indice .titolo a { font-weight: 700; }
   .indice .segno { width: 24mm; text-align: right; color: var(--avviso); font-weight: 700; font-size: 7.5pt; white-space: nowrap; }
   .indice .pag { width: 10mm; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: pre; }
@@ -159,6 +171,13 @@
   .grafico-icona { display: flex; align-items: center; justify-content: center; width: 5.5mm; height: 5.5mm; border-radius: 50%;
                    background: var(--programmato-fondo); color: #2456A6; }
   .grafico svg { display: block; height: auto; }
+  /* Ogni grafico è disegnato in più altezze (data-livello 0 = la più grande): se ne vede una sola, quella scelta dallo script. */
+  .grafico .altezza { display: none; }
+  .grafici[data-livello="0"] .altezza-0, .grafici[data-livello="1"] .altezza-1, .grafici[data-livello="2"] .altezza-2,
+  .grafici[data-livello="3"] .altezza-3, .grafici[data-livello="4"] .altezza-4 { display: block; }
+  .grafici-legenda { list-style: none; display: flex; gap: 4mm; margin: 0.5mm 0 1.5mm; padding: 0; font-size: 7.5pt; color: var(--tenue); }
+  .grafici-legenda li { display: flex; align-items: center; gap: 1.5mm; }
+  .legenda-linea { display: inline-block; width: 5mm; height: 0.7mm; border-radius: 1mm; }
   .grafici .nota { font-size: 7.5pt; color: var(--tenue); margin: 1.5mm 0 0; }
   .statistiche-avviso { flex: 0 0 100%; font-size: 7.4pt; color: var(--tenue); margin: 1mm 0 0; }
 </style>
@@ -236,17 +255,20 @@
     <span><span class="stato stato-scheduled">Programmato</span> uscirà da solo alla data indicata</span>
     <span><span class="stato stato-draft">Bozza</span> in preparazione, data provvisoria</span>
     <span><strong style="color: var(--avviso)">⚠ da completare</strong> manca qualcosa</span>
+    <span><%= kind_badge(Post.new(kind: "post")) %> post con testo</span>
+    <span><%= kind_badge(Post.new(kind: "story")) %> storia, visibile 24 ore</span>
   </div>
   <table class="indice">
-    <tr><td class="num"></td><td colspan="4" class="titolo"><a href="#premessa">Premessa</a></td><td class="pag"><a href="#premessa"><%= page_of.("premessa") %></a></td></tr>
+    <tr><td class="num"></td><td colspan="5" class="titolo"><a href="#premessa">Premessa</a></td><td class="pag"><a href="#premessa"><%= page_of.("premessa") %></a></td></tr>
     <% cards.chunk_while { |a, b| @report.month_label(a.post) == @report.month_label(b.post) }.each do |month| %>
-      <tr class="mese"><td colspan="6"><%= @report.month_label(month.first.post) %></td></tr>
+      <tr class="mese"><td colspan="7"><%= @report.month_label(month.first.post) %></td></tr>
       <% month.each do |card| %>
         <tr>
           <td class="num"><%= card.number %></td>
           <td class="quando"><%= @report.short_date(card.post) %></td>
           <td class="col-stato"><span class="stato stato-<%= card.post.status %>"><%= status_label(card.post.status) %></span></td>
-          <td class="titolo"><a href="#<%= card.anchor %>"><%= "Storia · " if card.post.story? %><%= card.post.title %></a></td>
+          <td class="col-tipo"><%= kind_badge(card.post) %></td>
+          <td class="titolo"><a href="#<%= card.anchor %>"><%= card.post.title %></a></td>
           <td class="segno"><%= "⚠ da completare" if card.provisional? %></td>
           <td class="pag"><a href="#<%= card.anchor %>"><%= page_of.(card.anchor) %></a></td>
         </tr>
@@ -262,8 +284,8 @@
   <section class="scheda" id="<%= card.anchor %>">
     <div class="scheda-testa">
       <div>
-        <div class="scheda-num">Scheda <%= card.number %> di <%= @report.total %></div>
-        <h2><%= "Storia · " if post.story? %><%= post.title %></h2>
+        <div class="scheda-num">Scheda <%= card.number %> di <%= @report.total %> <%= kind_badge(post) %></div>
+        <h2><%= post.title %></h2>
       </div>
       <div class="quando-scheda <%= 'provvisoria' if post.draft? %>">
         <span class="stato stato-<%= post.status %>"><%= status_label(post.status) %></span>
@@ -358,7 +380,7 @@
       </div>
     </div>
     <% if points.any? %>
-      <div class="grafici">
+      <div class="grafici" data-livello="0">
         <div class="grafici-testa">
           <div class="etichetta">ANDAMENTO NEL TEMPO</div>
           <span class="periodo">
@@ -366,12 +388,15 @@
                   "#{points.size} giorni di lettura, dal #{l(points.first.day, format: '%-d %b')} al #{l(points.last.day, format: '%-d %b %Y')}" %>
           </span>
         </div>
+        <%= stats_legend(points) %>
         <div class="grafici-coppia">
           <% PostStats::KINDS.each do |kind| %>
             <% next if points.none? { |point| point.public_send(kind) } %>
             <figure class="grafico">
               <figcaption><span class="grafico-icona"><%= stats_icon(kind) %></span><%= PostStatsHelper::STATS_LABELS.fetch(kind) %></figcaption>
-              <%= stats_chart(points, kind, width: 330, height: 92) %>
+              <% [ 92, 84, 77, 71, 66 ].each_with_index do |height, level| %>
+                <div class="altezza altezza-<%= level %>"><%= stats_chart(points, kind, width: 330, height:) %></div>
+              <% end %>
             </figure>
           <% end %>
         </div>
@@ -388,9 +413,13 @@
   // Ogni scheda sta in una pagina. Si sistema a immagini caricate (Chrome stampa dopo l'evento «load»):
   // - testo lungo: il carattere si riduce quanto basta (fino a 7 pt), poi il testo viene troncato con un avviso;
   // - allegati: se non entrano nella colonna, si abbassa l'altezza massima delle immagini, che restano proporzionate.
+  // Prima di tutto, se testo o allegati non entrano, si abbassano i grafici quanto serve (fino a 66 px su 92).
   const overflows = (element) => element.scrollHeight > element.clientHeight + 1
 
   function fitText(box) {
+    // L'altezza che il riquadro ha qui, sullo schermo, diventa esplicita: in stampa Chrome non restringe il riquadro
+    // nella colonna, e senza questo il testo coprirebbe i grafici.
+    box.style.maxHeight = `${box.clientHeight + 1}px`
     let size = 9.5
     while (overflows(box) && size > 7) {
       size -= 0.25
@@ -409,7 +438,16 @@
     }
   }
 
+  function fitCharts(card) {
+    const charts = card.querySelector(".grafici")
+    if (!charts) return
+    const crowded = () => [...card.querySelectorAll(".testo, .colonna-allegati")].some(overflows)
+    let level = 0
+    while (crowded() && level < 4) charts.dataset.livello = ++level
+  }
+
   window.addEventListener("load", () => {
+    document.querySelectorAll(".scheda").forEach(fitCharts)
     document.querySelectorAll(".scheda .testo").forEach(fitText)
     document.querySelectorAll(".scheda .colonna-allegati").forEach(fitAttachments)
   })

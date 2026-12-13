@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -45,10 +45,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   create_table "assistant_conversations", force: :cascade do |t|
     t.string "claude_session_id"
     t.datetime "created_at", null: false
+    t.bigint "editorial_plan_id"
     t.bigint "organization_id", null: false
     t.bigint "post_id"
     t.string "token", null: false
     t.datetime "updated_at", null: false
+    t.index ["editorial_plan_id"], name: "index_assistant_conversations_on_editorial_plan_id", unique: true
     t.index ["organization_id"], name: "index_assistant_conversations_on_organization_id"
     t.index ["post_id"], name: "index_assistant_conversations_on_post_id", unique: true
     t.index ["token"], name: "index_assistant_conversations_on_token", unique: true
@@ -62,7 +64,63 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
     t.string "role", null: false
     t.datetime "updated_at", null: false
     t.index ["assistant_conversation_id"], name: "index_assistant_messages_on_assistant_conversation_id"
-    t.check_constraint "role::text = ANY (ARRAY['user'::character varying, 'assistant'::character varying]::text[])", name: "assistant_messages_role_valid"
+    t.check_constraint "role::text = ANY (ARRAY['user'::character varying::text, 'assistant'::character varying::text])", name: "assistant_messages_role_valid"
+  end
+
+  create_table "editorial_plan_goals", force: :cascade do |t|
+    t.decimal "baseline", precision: 12, scale: 2
+    t.datetime "created_at", null: false
+    t.bigint "editorial_plan_id", null: false
+    t.decimal "final", precision: 12, scale: 2
+    t.string "metric", null: false
+    t.text "rationale"
+    t.bigint "social_page_id", null: false
+    t.decimal "target", precision: 12, scale: 2, null: false
+    t.datetime "updated_at", null: false
+    t.index ["editorial_plan_id", "social_page_id", "metric"], name: "index_editorial_plan_goals_unique", unique: true
+    t.index ["editorial_plan_id"], name: "index_editorial_plan_goals_on_editorial_plan_id"
+    t.index ["social_page_id"], name: "index_editorial_plan_goals_on_social_page_id"
+    t.check_constraint "metric::text = ANY (ARRAY['followers'::character varying::text, 'page_visits'::character varying::text, 'page_views'::character varying::text, 'page_reach'::character varying::text, 'page_engagements'::character varying::text, 'content_views'::character varying::text, 'content_reach'::character varying::text, 'content_reactions'::character varying::text, 'content_shares'::character varying::text])", name: "editorial_plan_goals_metric_valid"
+  end
+
+  create_table "editorial_plan_slots", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "editorial_plan_id", null: false
+    t.string "format", null: false
+    t.text "idea", null: false
+    t.string "platforms", default: [], null: false, array: true
+    t.bigint "post_id"
+    t.datetime "publish_at", null: false
+    t.string "rubric"
+    t.datetime "updated_at", null: false
+    t.index ["editorial_plan_id", "publish_at"], name: "index_editorial_plan_slots_on_editorial_plan_id_and_publish_at"
+    t.index ["editorial_plan_id"], name: "index_editorial_plan_slots_on_editorial_plan_id"
+    t.index ["post_id"], name: "index_editorial_plan_slots_on_post_id", unique: true
+    t.check_constraint "cardinality(platforms) > 0", name: "editorial_plan_slots_with_platforms"
+    t.check_constraint "format::text = ANY (ARRAY['foto'::character varying, 'album'::character varying, 'video'::character varying, 'testo'::character varying, 'storia'::character varying]::text[])", name: "editorial_plan_slots_format_valid"
+  end
+
+  create_table "editorial_plans", force: :cascade do |t|
+    t.datetime "approved_at"
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.text "deviations"
+    t.text "document"
+    t.date "ends_on"
+    t.bigint "organization_id", null: false
+    t.integer "stage", default: 1, null: false
+    t.date "starts_on"
+    t.string "status", default: "preparing", null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["organization_id"], name: "index_editorial_plans_on_organization_id"
+    t.index ["organization_id"], name: "index_editorial_plans_one_open_per_organization", unique: true, where: "((status)::text = ANY (ARRAY[('preparing'::character varying)::text, ('active'::character varying)::text]))"
+    t.index ["user_id"], name: "index_editorial_plans_on_user_id"
+    t.check_constraint "(status::text = ANY (ARRAY['preparing'::character varying::text, 'cancelled'::character varying::text])) OR starts_on IS NOT NULL AND ends_on IS NOT NULL", name: "editorial_plans_dates_when_started"
+    t.check_constraint "ends_on IS NULL OR starts_on IS NULL OR ends_on >= starts_on", name: "editorial_plans_dates_in_order"
+    t.check_constraint "stage >= 1 AND stage <= 6", name: "editorial_plans_stage_valid"
+    t.check_constraint "status::text = ANY (ARRAY['preparing'::character varying::text, 'active'::character varying::text, 'completed'::character varying::text, 'cancelled'::character varying::text])", name: "editorial_plans_status_valid"
   end
 
   create_table "memberships", force: :cascade do |t|
@@ -74,7 +132,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
     t.index ["organization_id", "user_id"], name: "index_memberships_on_organization_id_and_user_id", unique: true
     t.index ["organization_id"], name: "index_memberships_on_organization_id"
     t.index ["user_id"], name: "index_memberships_on_user_id"
-    t.check_constraint "role::text = ANY (ARRAY['guest'::character varying, 'editor'::character varying]::text[])", name: "memberships_role_check"
+    t.check_constraint "role::text = ANY (ARRAY['guest'::character varying::text, 'editor'::character varying::text])", name: "memberships_role_check"
   end
 
   create_table "music_tracks", force: :cascade do |t|
@@ -136,9 +194,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
     t.index ["status"], name: "index_posts_on_status"
     t.index ["user_id"], name: "index_posts_on_user_id"
     t.check_constraint "kind::text <> 'story'::text OR body = ''::text", name: "posts_story_without_body"
-    t.check_constraint "kind::text = ANY (ARRAY['post'::character varying, 'story'::character varying]::text[])", name: "posts_kind_valid"
-    t.check_constraint "origin::text = ANY (ARRAY['tinytales'::character varying, 'facebook'::character varying, 'instagram'::character varying]::text[])", name: "posts_origin_valid"
-    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'scheduled'::character varying, 'published'::character varying]::text[])", name: "posts_status_valid"
+    t.check_constraint "kind::text = ANY (ARRAY['post'::character varying::text, 'story'::character varying::text])", name: "posts_kind_valid"
+    t.check_constraint "origin::text = ANY (ARRAY['tinytales'::character varying::text, 'facebook'::character varying::text, 'instagram'::character varying::text])", name: "posts_origin_valid"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'scheduled'::character varying::text, 'published'::character varying::text])", name: "posts_status_valid"
     t.check_constraint "user_id IS NOT NULL OR origin::text <> 'tinytales'::text", name: "posts_user_unless_imported"
   end
 
@@ -224,9 +282,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "assistant_conversations", "editorial_plans", on_delete: :cascade
   add_foreign_key "assistant_conversations", "organizations"
   add_foreign_key "assistant_conversations", "posts", on_delete: :cascade
   add_foreign_key "assistant_messages", "assistant_conversations", on_delete: :cascade
+  add_foreign_key "editorial_plan_goals", "editorial_plans", on_delete: :cascade
+  add_foreign_key "editorial_plan_goals", "social_pages"
+  add_foreign_key "editorial_plan_slots", "editorial_plans", on_delete: :cascade
+  add_foreign_key "editorial_plan_slots", "posts", on_delete: :nullify
+  add_foreign_key "editorial_plans", "organizations"
+  add_foreign_key "editorial_plans", "users", on_delete: :nullify
   add_foreign_key "memberships", "organizations"
   add_foreign_key "memberships", "users", on_delete: :cascade
   add_foreign_key "music_tracks", "organizations"

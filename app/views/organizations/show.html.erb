@@ -110,6 +110,8 @@
   <%= render "membri", organization: @organization, memberships: @memberships %>
 </div>
 
+<%= render "piano_editoriale", organization: @organization %>
+
 <%# Le statistiche si vedono subito con le letture salvate; poi il browser le chiede aggiornate dai social. %>
 <div data-controller="stats-refresh" data-stats-refresh-url-value="<%= organization_social_stats_path(@organization) %>">
   <%= render "statistiche_social", organization: @organization %>

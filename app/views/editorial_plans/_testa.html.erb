@@ -1,0 +1,21 @@
+<%# Briciole, titolo, stato, periodo e «Annulla il piano». Locals: plan. %>
+<nav class="briciole"><%= link_to "Piani editoriali", organization_editorial_plans_path(@organization) %> › <%= plan.title %></nav>
+
+<div class="titolo-con-azione pagina-testa">
+  <div>
+    <h1 class="pagina-titolo"><%= plan.title %> <%= plan_status_pill(plan) %></h1>
+    <p class="pagina-sotto"><%= plan.preparing? ? "In preparazione con Claude" : plan_period(plan) %>
+      <% if plan.approved_at %> · approvato il <%= l(plan.approved_at.to_date, format: "%-d %B %Y") %><% end %>
+      <% if plan.closed_at %> · <%= plan.completed? ? "concluso" : "annullato" %> il <%= l(plan.closed_at.to_date, format: "%-d %B %Y") %><% end %>
+    </p>
+  </div>
+  <div class="azioni-testa">
+    <% if plan.open? && can?(:edit_content, @organization) %>
+      <%= button_to "Annulla il piano", cancel_organization_editorial_plan_path(@organization, plan), method: :patch,
+                    class: "bottone bottone-pericolo",
+                    form: { data: { turbo_confirm: "Il piano resterà nell'archivio come annullato, e potrai prepararne un altro. " \
+                                                    "I post già creati restano.",
+                                    confirm_title: "Annullare il piano?", confirm_button: "Annulla il piano", confirm_tone: "pericolo" } } %>
+    <% end %>
+  </div>
+</div>

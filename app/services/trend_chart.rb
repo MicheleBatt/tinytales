@@ -13,6 +13,11 @@
 # - sopra ogni pallino il suo valore: l'ultimo e il primo sempre, gli altri quando c'è posto senza accavallarsi.
 # Al passaggio del mouse una linea guida e il suggerimento con data e valore di ogni lettura.
 #
+# Più linee: others aggiunge altre serie sullo stesso asse (per esempio Facebook e Instagram accanto al totale di un
+# post). La serie principale tiene la sfumatura e i valori sopra i pallini; le altre hanno linea e pallini del loro
+# colore, il valore solo sull'ultima lettura (se c'è posto) e tutte compaiono nel suggerimento. La legenda sta
+# fuori dal disegno, nella pagina.
+#
 # width e height sono le misure del disegno: conviene sceglierle vicine a quelle con cui sarà mostrato,
 # così le scritte restano della loro grandezza.
 class TrendChart
@@ -32,20 +37,28 @@ class TrendChart
   INK = "#1D2230"
   SURFACE = "#FFFFFF"
 
+  Series = Data.define(:name, :points, :color)
+
   # points: [[Date, Integer], …] in ordine di data. label: che cosa si conta, al plurale («visualizzazioni»).
-  def initialize(points, label:, width: 520, height: 180, color: "#2456A6")
+  # name: il nome della serie principale nel suggerimento, quando ci sono altre serie.
+  # others: [{ name:, points:, color: }, …], le altre linee.
+  def initialize(points, label:, width: 520, height: 180, color: "#2456A6", name: nil, others: [])
     @points = points
     @label = label
     @width = width
     @height = height
     @color = color
+    @name = name
+    @others = others.map { |other| Series.new(**other.slice(:name, :points, :color)) }.reject { |other| other.points.empty? }
   end
 
   def to_svg
     return "".html_safe if @points.empty?
 
     layout
-    parts = [ style, grid, x_axis, area, line, markers, value_labels, hover ].join
+    # Le altre linee sopra la principale: dove coincidono (un social a zero) si vede il colore del social.
+    parts = [ style, grid, x_axis, area, line, *@others.map { |other| line(other.points, other.color) },
+              markers, *@others.map { |other| markers(other.points, other.color) }, value_labels, hover ].join
     (%(<svg class="trend-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 #{@width} #{@height}" ) +
       %(width="100%" role="img" aria-label="#{h(summary)}">#{parts}</svg>)).html_safe
   end
@@ -75,15 +88,18 @@ class TrendChart
     return if @layout_done
 
     @layout_done = true
-    @days = @points.map(&:first)
+    all_points = @points + @others.flat_map(&:points)
+    @days = all_points.map(&:first).uniq.sort
     @values = @points.map(&:last)
-    @y_ticks = nice_ticks(@values.max)
+    # Le tacche verticali stanno ad almeno 15 px l'una dall'altra: nei grafici bassi sono meno (fino a una sola, oltre lo zero).
+    @y_ticks = nice_ticks(all_points.map(&:last).max, ((@height - 46) / 15).clamp(1, 4))
     @y_max = @y_ticks.last
 
     y_label_width = @y_ticks.map { |tick| text_width(self.class.number(tick, compact: true)) }.max
     @left = y_label_width + 10
     # A destra il posto per il valore sopra l'ultimo pallino, centrato; in alto quello per il valore sul pallino più alto.
-    @right = [ text_width(self.class.number(@values.last), bold: true) / 2 + 4, 16 ].max
+    last_values = [ @values.last, *@others.map { |other| other.points.last.last } ]
+    @right = [ last_values.map { |value| text_width(self.class.number(value), bold: true) / 2 + 4 }.max, 16 ].max
     @top = 22
     @bottom = 24
     @plot_w = @width - @left - @right
@@ -104,10 +120,10 @@ class TrendChart
 
   def y(value) = @baseline - value.to_f / @y_max * @plot_h
 
-  def nice_ticks(max)
+  def nice_ticks(max, intervals = 4)
     return [ 0, 1 ] if max.to_i <= 0
 
-    raw = max / 4.0
+    raw = max / intervals.to_f
     magnitude = 10**Math.log10(raw).floor
     multiples = magnitude >= 10 ? [ 1, 2, 2.5, 5, 10 ] : [ 1, 2, 5, 10 ] # 2,5 solo dove resta un numero intero (25, 250…)
     step = multiples.map { |m| m * magnitude }.find { |s| s >= raw }
@@ -174,13 +190,13 @@ class TrendChart
     end.join
   end
 
-  def coords = @points.map { |day, value| "#{fmt(x(day))},#{fmt(y(value))}" }
+  def coords(points = @points) = points.map { |day, value| "#{fmt(x(day))},#{fmt(y(value))}" }
 
   def area
     return "" if @points.size < 2
 
-    first_x = fmt(x(@days.first))
-    last_x = fmt(x(@days.last))
+    first_x = fmt(x(@points.first.first))
+    last_x = fmt(x(@points.last.first))
     # Sfumatura dal colore della linea (in alto) al trasparente (sulla base); id unico, perché nella pagina ci sono più grafici.
     id = "tc-sfumatura-#{SecureRandom.hex(4)}"
     %(<defs><linearGradient id="#{id}" x1="0" y1="0" x2="0" y2="1">) +
@@ -189,19 +205,19 @@ class TrendChart
       %(<path d="M#{first_x},#{@baseline} L#{curve} L#{last_x},#{@baseline} Z" fill="url(##{id})"/>)
   end
 
-  def line
-    return "" if @points.size < 2
+  def line(points = @points, color = @color)
+    return "" if points.size < 2
 
-    %(<path class="tc-line" d="M#{curve}" fill="none" stroke="#{@color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>)
+    %(<path class="tc-line" d="M#{curve(points)}" fill="none" stroke="#{color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>)
   end
 
   # Il tracciato della linea, senza la «M» iniziale: dal primo punto, un arco di Bézier per ogni tratto.
   # Pendenze come la curva «monotoneX» di d3 (Steffen, 1990): dove la serie cambia verso la curva è piatta,
   # altrimenti la pendenza è limitata, così la linea non esce mai dall'intervallo fra due valori vicini.
-  def curve
-    xs = @points.map { |day, _| x(day) }
-    ys = @points.map { |_, value| y(value) }
-    return coords.join(" L") if xs.size < 3
+  def curve(points = @points)
+    xs = points.map { |day, _| x(day) }
+    ys = points.map { |_, value| y(value) }
+    return coords(points).join(" L") if xs.size < 3
 
     tangents = monotone_tangents(xs, ys)
     segments = (0...(xs.size - 1)).map do |i|
@@ -231,16 +247,16 @@ class TrendChart
 
   def sign(value) = value <=> 0
 
-  def dot(day, value, radius = 4)
-    %(<circle cx="#{fmt(x(day))}" cy="#{fmt(y(value))}" r="#{radius}" fill="#{@color}" stroke="#{SURFACE}" stroke-width="2"/>)
+  def dot(day, value, radius = 4, color = @color)
+    %(<circle cx="#{fmt(x(day))}" cy="#{fmt(y(value))}" r="#{radius}" fill="#{color}" stroke="#{SURFACE}" stroke-width="2"/>)
   end
 
-  def marked_points
-    spaced = @days.each_cons(2).all? { |a, b| x(b) - x(a) >= MARKER_GAP }
-    @points.size <= MARKERS_UP_TO && spaced ? @points : [ @points.last ]
+  def marked_points(points = @points)
+    spaced = points.map(&:first).each_cons(2).all? { |a, b| x(b) - x(a) >= MARKER_GAP }
+    points.size <= MARKERS_UP_TO && spaced ? points : [ points.last ]
   end
 
-  def markers = marked_points.map { |day, value| dot(day, value) }.join
+  def markers(points = @points, color = @color) = marked_points(points).map { |day, value| dot(day, value, 4, color) }.join
 
   # Il valore sopra ogni pallino, con un alone del colore di fondo perché resti leggibile anche dove passa la linea.
   # Si sceglie prima l'ultimo, poi il primo, poi gli altri da sinistra: chi si accavallerebbe a uno già scelto resta fuori
@@ -260,9 +276,32 @@ class TrendChart
       next if boxes.any? { |other| overlap?(box, other) }
 
       boxes << box
-      %(<text x="#{fmt(cx)}" y="#{fmt(baseline)}" text-anchor="middle" font-size="#{FONT}" font-weight="#{last ? 600 : 500}" ) +
-        %(fill="#{last ? INK : TEXT}" stroke="#{SURFACE}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">#{label}</text>)
+      value_text(cx, baseline, label, last)
+    end.join + other_value_labels(boxes)
+  end
+
+  # Delle altre linee solo il valore dell'ultima lettura, se non si accavalla a uno già scritto né all'ultimo pallino
+  # di un'altra linea.
+  def other_value_labels(boxes)
+    ends = [ @points.last, *@others.map { |other| other.points.last } ]
+    @others.filter_map do |other|
+      dots = ends.reject { |point| point.equal?(other.points.last) }.map { |day, value| [ x(day) - 5, y(value) - 5, x(day) + 5, y(value) + 5 ] }
+      day, value = other.points.last
+      label = self.class.number(value)
+      half = text_width(label) / 2.0
+      cx = x(day).clamp(@left - 3 + half, @width - half - 1)
+      baseline = y(value) - 8
+      box = [ cx - half - VALUE_GAP / 2.0, baseline - FONT, cx + half + VALUE_GAP / 2.0, baseline + 3 ]
+      next if (boxes + dots).any? { |taken| overlap?(box, taken) }
+
+      boxes << box
+      value_text(cx, baseline, label, false)
     end.join
+  end
+
+  def value_text(cx, baseline, label, strong)
+    %(<text x="#{fmt(cx)}" y="#{fmt(baseline)}" text-anchor="middle" font-size="#{FONT}" font-weight="#{strong ? 600 : 500}" ) +
+      %(fill="#{strong ? INK : TEXT}" stroke="#{SURFACE}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">#{label}</text>)
   end
 
   def overlap?(a, b) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
@@ -270,15 +309,23 @@ class TrendChart
   # Una fascia verticale per lettura (fino a metà strada dalle vicine): al passaggio del mouse mostra la guida e il suggerimento.
   def hover
     xs = @days.map { |day| x(day) }
-    @points.each_with_index.map do |(day, value), i|
+    series = [ Series.new(name: @name, points: @points, color: @color), *@others ]
+    values = series.map { |one| one.points.to_h }
+    @days.each_with_index.map do |day, i|
       from = i.zero? ? @left : (xs[i - 1] + xs[i]) / 2.0
       to = i == xs.size - 1 ? @left + @plot_w : (xs[i] + xs[i + 1]) / 2.0
       from, to = @left, @left + @plot_w if xs.size == 1
-      tip = "#{I18n.l(day, format: '%a %-d %b %Y')} · #{self.class.number(value)} #{@label}"
+      present = series.each_index.select { |s| values[s].key?(day) }
+      numbers = present.map do |s|
+        number = "#{self.class.number(values[s][day])} #{@label}"
+        @others.any? && series[s].name ? "#{series[s].name} #{number}" : number
+      end
+      tip = "#{I18n.l(day, format: '%a %-d %b %Y')} · #{numbers.join(' · ')}"
       %(<g class="tc-hit"><title>#{h(tip)}</title>) +
         %(<rect x="#{fmt(from)}" y="#{@top}" width="#{fmt([ to - from, 1 ].max)}" height="#{@plot_h}" fill="transparent"/>) +
         %(<line class="tc-guide" x1="#{fmt(xs[i])}" x2="#{fmt(xs[i])}" y1="#{@top}" y2="#{@baseline}" stroke="#{AXIS}" stroke-width="1"/>) +
-        %(<circle class="tc-guide" cx="#{fmt(xs[i])}" cy="#{fmt(y(value))}" r="5" fill="#{@color}" stroke="#{SURFACE}" stroke-width="2"/></g>)
+        present.map { |s| %(<circle class="tc-guide" cx="#{fmt(xs[i])}" cy="#{fmt(y(values[s][day]))}" r="5" fill="#{series[s].color}" stroke="#{SURFACE}" stroke-width="2"/>) }.join +
+        "</g>"
     end.join
   end
 

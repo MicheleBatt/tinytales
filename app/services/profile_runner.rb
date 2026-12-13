@@ -1,5 +1,5 @@
 # Claude Code in background per «✦ Analizza il contesto con Claude»: stesso motore e stessi permessi della chat
-# (legge contesto, app e memoria; scrive solo nella cartella di lavoro; sito e Facebook con bin/assistant),
+# (legge contesto, app; scrive solo nella cartella di lavoro; sito e Facebook con bin/assistant),
 # con istruzioni proprie, più tempo, e senza il profilo attuale, perché l'analisi riparta da zero.
 class ProfileRunner < AssistantRunner
   INSTRUCTIONS = Rails.root.join("lib/assistant/analisi.md")

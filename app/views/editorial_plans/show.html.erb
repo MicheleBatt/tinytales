@@ -1,0 +1,59 @@
+<% content_for :title, "#{@plan.title} · TinyTales" %>
+
+<% if @plan.preparing? %>
+  <%# In preparazione: a sinistra il percorso e la proposta, a destra la conversazione guidata con Claude. %>
+  <% content_for :wide, true %>
+  <div class="con-assistente con-assistente-piano">
+    <div class="con-assistente-principale">
+      <%= render "editorial_plans/testa", plan: @plan %>
+      <%= render "editorial_plans/preparazione", plan: @plan %>
+    </div>
+    <%= render "editorial_plans/assistente", plan: @plan, token: @assistant_token, messages: @assistant_messages %>
+  </div>
+<% else %>
+  <% content_for :wide, true if @plan.slots.any? %>
+  <%= render "editorial_plans/testa", plan: @plan %>
+
+  <% if @plan.active? || @plan.completed? %>
+    <section class="riquadro sezione-piano">
+      <h2><%= @plan.completed? ? "Risultati" : "Obiettivi e andamento" %></h2>
+      <% if @plan.active? && @plan.measured_period.nil? %>
+        <p class="aiuto">Il piano inizia il <%= l(@plan.starts_on, format: "%-d %B %Y") %>: l'andamento si vedrà da quel giorno.</p>
+      <% end %>
+      <%= render "editorial_plans/obiettivi", plan: @plan %>
+    </section>
+  <% end %>
+
+  <% if @plan.slots.any? %>
+    <section class="riquadro sezione-piano">
+      <h2>Il calendario</h2>
+      <%= render "editorial_plans/calendario", plan: @plan %>
+    </section>
+  <% end %>
+
+  <% if @plan.document %>
+    <section class="riquadro sezione-piano">
+      <h2>Il piano</h2>
+      <div class="testo-markdown"><%= SimpleMarkdown.to_html(@plan.document) %></div>
+    </section>
+  <% end %>
+
+  <% if @plan.deviations %>
+    <section class="riquadro sezione-piano">
+      <h2>Scelte che si discostano dalla raccomandazione di Claude</h2>
+      <div class="testo-markdown"><%= SimpleMarkdown.to_html(@plan.deviations) %></div>
+    </section>
+  <% end %>
+
+  <% if @assistant_messages.any? %>
+    <details class="riquadro sezione-piano conversazione-piano">
+      <summary>La conversazione di preparazione con Claude (<%= pluralize(@assistant_messages.size, "messaggio", plural: "messaggi") %>)</summary>
+      <% @assistant_messages.each do |message| %>
+        <div class="msg-archivio">
+          <strong><%= message.role == "user" ? "Tu" : "Claude" %></strong>
+          <div class="testo-markdown"><%= SimpleMarkdown.to_html(message.content) %></div>
+        </div>
+      <% end %>
+    </details>
+  <% end %>
+<% end %>

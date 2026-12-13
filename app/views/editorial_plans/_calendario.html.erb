@@ -1,0 +1,76 @@
+<%# Il calendario a caselle di un piano: settimana per settimana, ogni giorno con i suoi contenuti previsti.
+    Nel piano in corso ogni casella mostra il suo stato e si collega al post che la realizza. Quando lo spazio è poco
+    (per esempio accanto alla chat) diventa un elenco dei soli giorni con caselle. Locals: plan. %>
+<% slots = plan.slots.includes(:post).to_a %>
+<% if slots.any? %>
+  <% live = plan.active? || plan.completed? %>
+  <% editable = plan.active? && can?(:edit_content, @organization) %>
+  <% candidates = Hash.new { |hash, kind| hash[kind] = EditorialPlanSlot.candidate_posts(plan, kind).to_a } %>
+  <% by_day = slots.group_by { |slot| slot.publish_at.to_date } %>
+  <div class="calendario-piano">
+    <% if live %>
+      <% counts = slots.group_by(&:state).transform_values(&:size) %>
+      <p class="calendario-conteggi">
+        <%= pluralize(slots.size, "casella", plural: "caselle") %>:
+        <% EditorialPlanSlot::STATES.each do |state, label| %>
+          <% next unless counts[state] %>
+          <span class="casella-stato casella-stato-<%= state %>"><%= counts[state] %> <%= label.downcase %></span>
+        <% end %>
+      </p>
+    <% end %>
+
+    <% (plan.starts_on.beginning_of_week..plan.ends_on.end_of_week).each_slice(7).with_index(1) do |week, number| %>
+      <section class="settimana-piano">
+        <h3 class="settimana-titolo">Settimana <%= number %> · <%= l(week.first, format: "%-d %b") %> – <%= l(week.last, format: "%-d %b") %></h3>
+        <ol class="giorni-piano">
+          <% week.each do |day| %>
+            <% day_slots = by_day[day] || [] %>
+            <li class="giorno-piano<%= ' fuori-periodo' unless plan.period.cover?(day) %><%= ' senza-caselle' if day_slots.empty? %><%= ' oggi' if day == Date.current %>">
+              <span class="giorno-data"><%= l(day, format: "%a %-d") %></span>
+              <% day_slots.each do |slot| %>
+                <article class="casella<%= " casella-#{slot.state}" if live %>" id="casella-<%= slot.id %>">
+                  <p class="casella-testa">
+                    <time datetime="<%= slot.publish_at.iso8601 %>"><%= slot.publish_at.strftime("%H:%M") %></time>
+                    <span class="casella-formato"><%= slot.format_label %></span>
+                  </p>
+                  <p class="casella-social"><%= slot.platform_labels.join(" · ") %></p>
+                  <% if slot.rubric %><p class="casella-rubrica"><%= slot.rubric %></p><% end %>
+                  <p class="casella-idea"><%= slot.idea %></p>
+                  <% if live %>
+                    <p class="casella-piede">
+                      <span class="casella-stato casella-stato-<%= slot.state %>"><%= slot.state_label %></span>
+                      <% if slot.post %>
+                        <%= link_to slot.post.title, organization_post_path(@organization, slot.post), class: "casella-post" %>
+                      <% end %>
+                    </p>
+                    <% if editable %>
+                      <div class="casella-azioni">
+                        <% if slot.post %>
+                          <%= button_to "Scollega", unlink_organization_editorial_plan_slot_path(@organization, plan, slot), method: :patch,
+                                        class: "casella-scollega-bottone", form: { class: "casella-scollega" } %>
+                        <% else %>
+                          <%= link_to "Prepara", new_organization_post_path(@organization, casella: slot.id), class: "casella-prepara" %>
+                          <% options = candidates[slot.kind] %>
+                          <% if options.any? %>
+                            <details class="casella-collega">
+                              <summary>Collega un post</summary>
+                              <%= form_with url: link_organization_editorial_plan_slot_path(@organization, plan, slot), method: :patch do |f| %>
+                                <%= f.select :post_id, options.map { |post| [ "#{post.title}#{" · #{l(post.publish_at, format: '%-d %b %H:%M')}" if post.publish_at}", post.id ] },
+                                             { include_blank: "Scegli…" }, aria: { label: "Post da collegare" } %>
+                                <%= f.submit "Collega", class: "casella-prepara" %>
+                              <% end %>
+                            </details>
+                          <% end %>
+                        <% end %>
+                      </div>
+                    <% end %>
+                  <% end %>
+                </article>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
+      </section>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,17 @@
+<%# Il riquadro di un piano in preparazione o in corso, nell'elenco dei piani. Locals: plan, organization. %>
+<section class="riquadro piano-aperto" id="<%= dom_id(plan) %>">
+  <div class="riquadro-testa">
+    <h2><%= link_to plan.title, organization_editorial_plan_path(organization, plan) %> <%= plan_status_pill(plan) %></h2>
+    <%= link_to plan.preparing? ? "Continua la preparazione" : "Apri il piano", organization_editorial_plan_path(organization, plan),
+                class: "bottone bottone-piccolo #{plan.preparing? ? 'bottone-principale' : 'bottone-secondario'}" %>
+  </div>
+  <p class="piano-periodo"><%= plan_period(plan) %>
+    <% if plan.active? && plan.measured_period %>
+      · <strong><%= pluralize(plan.days_elapsed, "giorno trascorso", plural: "giorni trascorsi") %></strong>,
+      <%= pluralize(plan.days_left, "giorno", plural: "giorni") %> alla fine
+    <% elsif plan.active? %>
+      · inizia il <%= l(plan.starts_on, format: "%-d %B") %>
+    <% end %>
+  </p>
+  <%= render "editorial_plans/obiettivi", plan: %>
+</section>

@@ -44,6 +44,17 @@ Rails.application.routes.draw do
       post :autofill, path: "compila", on: :collection
     end
 
+    # I piani editoriali: il piano in corso con il suo andamento, la preparazione di uno nuovo e l'archivio.
+    resources :editorial_plans, path: "piani-editoriali", only: %i[index show create] do
+      patch :approve, path: "approva", on: :member
+      patch :cancel, path: "annulla", on: :member
+      # Le caselle del calendario: si collegano al post che le realizza (o si scollegano).
+      resources :slots, path: "caselle", controller: "editorial_plan_slots", only: [] do
+        patch :link, path: "collega", on: :member
+        patch :unlink, path: "scollega", on: :member
+      end
+    end
+
     # La chat con l'assistente nelle pagine di creazione e modifica dei post.
     post "assistente/messaggi", to: "assistant_messages#create", as: :assistant_messages
     get "assistente/:token/eventi", to: "assistant_messages#events", as: :assistant_events

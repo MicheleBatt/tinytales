@@ -1,15 +1,16 @@
-# Le statistiche di un post, sommate su tutte le sue pubblicazioni (oggi solo Facebook, domani anche altri social).
+# Le statistiche di un post, sommate su tutte le sue pubblicazioni (Facebook e Instagram).
 #
 # - Totals: i totali all'ultima lettura (visualizzazioni, persone raggiunte, reazioni con il dettaglio per tipo,
 #   condivisioni, e quando sono stati letti). Reazioni e condivisioni sono nil se nessuna lettura le ha
 #   (quelle salvate prima del 26/11/2026).
 # - Point: i totali in un giorno di lettura, per i grafici dell'andamento. In un giorno in cui un social non è stato
-#   letto vale la sua ultima lettura precedente.
+#   letto vale la sua ultima lettura precedente. by_platform ha le stesse misure social per social
+#   ({ "facebook" => { views:, reach:, reactions:, shares: }, … }), per le linee dei singoli social nei grafici.
 #
 # Le persone raggiunte su più social si sommano: chi vede il post su due social conta due volte.
 module PostStats
   Totals = Data.define(:views, :reach, :reactions, :reactions_by_type, :shares, :measured_at)
-  Point = Data.define(:day, :views, :reach, :reactions, :reactions_by_type, :shares, :measured_at)
+  Point = Data.define(:day, :views, :reach, :reactions, :reactions_by_type, :shares, :measured_at, :by_platform)
 
   # Le misure che si mostrano, nell'ordine delle pagine.
   KINDS = %i[views reach reactions shares].freeze
@@ -27,18 +28,26 @@ module PostStats
 
   # { post_id => [Point, …] } in ordine di giorno, per i post indicati che hanno almeno una lettura.
   def self.series(post_ids)
-    metrics = PublicationMetric.joins(:publication).where(publications: { post_id: post_ids })
-                               .select("publication_metrics.*, publications.post_id AS post_id").order(:measured_on)
+    metrics = PublicationMetric.joins(publication: :social_page).where(publications: { post_id: post_ids })
+                               .select("publication_metrics.*, publications.post_id AS post_id, social_pages.platform AS platform")
+                               .order(:measured_on)
     metrics.group_by(&:post_id).transform_values do |of_post|
       last = {}
       of_post.group_by(&:measured_on).map do |day, of_day|
         of_day.each { |metric| last[metric.publication_id] = metric }
-        Point.new(day:, **sums(last.values))
+        by_platform = last.values.group_by(&:platform).transform_values { |of_platform| sums(of_platform).slice(*KINDS) }
+        Point.new(day:, **sums(last.values), by_platform:)
       end
     end
   end
 
-  def self.totals_of(point) = point && Totals.new(**point.to_h.except(:day))
+  def self.totals_of(point) = point && Totals.new(**point.to_h.except(:day, :by_platform))
+
+  # I social che hanno letture nei punti, nell'ordine di SocialPage::PLATFORMS.
+  def self.platforms(points)
+    found = points.flat_map { |point| point.by_platform.keys }.uniq
+    SocialPage::PLATFORMS.keys & found
+  end
 
   # Le misure sommate sulle letture dei vari social. Reazioni e condivisioni contano solo le letture che le hanno.
   def self.sums(metrics)

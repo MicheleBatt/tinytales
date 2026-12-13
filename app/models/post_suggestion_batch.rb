@@ -86,6 +86,7 @@ class PostSuggestionBatch
     raise InvalidProposal, "«#{title}»: tipo mancante o non valido (\"post\" o \"storia\")" if raw["tipo"].present? && kind.nil?
 
     kind ||= "post"
+    slot_id = plan_slot_for(raw["casella"], kind, title)&.id
     files = Array(raw["file"]).filter_map { |path| import_file(path) }.uniq.first(10)
     raise InvalidProposal, "«#{title}»: una storia senza immagini né video" if kind == "story" && files.empty?
 
@@ -98,8 +99,9 @@ class PostSuggestionBatch
       "notes" => raw["note"].to_s.strip,
       "reason" => raw["motivo"].to_s.strip,
       "publish_at" => publish_at.iso8601,
-      "files" => files
-    }
+      "files" => files,
+      "slot_id" => slot_id
+    }.compact
     list << proposal
     proposal
   end
@@ -164,9 +166,26 @@ class PostSuggestionBatch
 
   private
 
-  # Le bozze sono sulle pagine social abilitate dell'organizzazione (Facebook e, se c'è, Instagram), con i file della proposta.
+  # La casella del piano in corso che la proposta dice di realizzare: deve esistere, essere ancora senza post
+  # ed essere dello stesso tipo (post o storia).
+  def plan_slot_for(value, kind, title)
+    return if value.blank?
+
+    slot = organization.editorial_plans.find_by(status: "active")&.slots&.find_by(id: value.to_s[/\A\d+\z/])
+    raise InvalidProposal, "«#{title}»: la casella #{value} non è nel calendario del piano in corso" unless slot
+    raise InvalidProposal, "«#{title}»: la casella #{value} ha già un post" if slot.post_id
+    raise InvalidProposal, "«#{title}»: la casella #{value} è #{slot.story? ? 'una storia' : 'un post'}" if slot.kind != kind
+
+    slot
+  end
+
+  # Le bozze sono sulle pagine social abilitate dell'organizzazione (Facebook e, se c'è, Instagram), con i file della
+  # proposta; quella che realizza una casella del piano esce sui social della casella, e si collega alla casella
+  # (se nel frattempo non ne ha già un altro).
   def create_post(proposal, user:)
+    slot = EditorialPlanSlot.find_by(id: proposal["slot_id"], post_id: nil) if proposal["slot_id"]
     pages = organization.publishing_pages
+    pages = pages.select { |page| slot.platforms.include?(page.platform) }.presence || pages if slot
     post = organization.posts.new(user:, kind: proposal["kind"] == "story" ? "story" : "post", title: proposal["title"], body: proposal["body"].to_s,
                                   notes: proposal["notes"].presence, publish_at: Time.zone.parse(proposal["publish_at"]),
                                   status: :draft, social_pages: pages)
@@ -174,6 +193,7 @@ class PostSuggestionBatch
       { io: path.open, filename: path.basename.to_s, content_type: Marcel::MimeType.for(path) }
     end
     post.save!
+    slot&.update!(post:)
     post
   end
 

@@ -35,6 +35,18 @@ class PostStatsTest < ActiveSupport::TestCase
                  PostStats.totals_of(points.last).to_h.values_at(:views, :reach)
   end
 
+  test "ogni punto ha anche le misure social per social, con le letture precedenti nei giorni senza lettura" do
+    read(@facebook, 100, 40, 20)
+    read(@instagram, 30, 10, 22)
+    read(@facebook, 150, 50, 23)
+
+    points = PostStats.series([ @post.id ])[@post.id]
+    assert_equal [ { "facebook" => 100 }, { "facebook" => 100, "instagram" => 30 }, { "facebook" => 150, "instagram" => 30 } ],
+                 points.map { |point| point.by_platform.transform_values { |values| values[:views] } }
+    assert_equal %w[facebook instagram], PostStats.platforms(points)
+    assert_equal %w[facebook], PostStats.platforms(points.first(1))
+  end
+
   test "l'aumento dall'ultimo giorno letto prima; niente con una lettura sola o se il totale scende" do
     read(@facebook, 100, 40, 20)
     assert_nil PostStats.change(PostStats.series([ @post.id ])[@post.id], :views)

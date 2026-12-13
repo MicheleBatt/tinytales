@@ -1,0 +1,19 @@
+<%# La sintesi del piano editoriale nella scheda dell'organizzazione: quello in preparazione o in corso, con il link
+    alla pagina dei piani. Locals: organization. %>
+<% plan = organization.editorial_plans.still_open.includes(goals: :social_page).first %>
+<section class="riquadro riquadro-piano">
+  <div class="riquadro-testa">
+    <h2>Piano editoriale <% if plan %><%= plan_status_pill(plan) %><% end %></h2>
+    <%= link_to "Piani editoriali", organization_editorial_plans_path(organization), class: "bottone bottone-piccolo bottone-secondario" %>
+  </div>
+  <% if plan.nil? %>
+    <p class="vuoto">Nessun piano in corso. Un piano è una strategia a tempo, preparata con Claude, per far crescere la pagina sui social.</p>
+  <% elsif plan.preparing? %>
+    <p><%= link_to plan.title, organization_editorial_plan_path(organization, plan) %>: in preparazione con Claude.</p>
+  <% else %>
+    <p><%= link_to plan.title, organization_editorial_plan_path(organization, plan) %> · <%= plan_period(plan) %>
+      <% if plan.measured_period %>· <%= pluralize(plan.days_left, "giorno", plural: "giorni") %> alla fine<% end %></p>
+    <% reached = plan.goals.count(&:reached?) %>
+    <p class="aiuto"><%= reached %> obiettivi raggiunti su <%= plan.goals.size %> finora.</p>
+  <% end %>
+</section>
