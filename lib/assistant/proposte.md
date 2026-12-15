@@ -29,8 +29,23 @@ piccoli, di profilo o sullo sfondo. Se ce ne sono di riconoscibili:
   ogni volto con un ritaglio: nessuno deve restare riconoscibile, né lo sguardo né i lineamenti. Se uno lo è ancora,
   aumenta la sfocatura o allarga appena quell'ovale e rifallo, sempre senza arrivare alla testa intera;
 - in alternativa scegli un'altra foto, oppure ritagliala in modo che i volti restino fuori;
-- un **video** con volti riconoscibili non si può oscurare: non usarlo (né come allegato né come scena),
-  al massimo ricava da lui un fotogramma (`fotogramma`) e trattalo come una foto;
+- un **video** con volti riconoscibili si usa solo dopo averli oscurati **fotogramma per fotogramma** con
+  `%{assistant_bin} oscura-video %{outbox}/_oscura.json`, da una ricetta JSON come
+  `{ "video": "/percorso/concerto.mp4", "da": 57, "durata": 20, "uscita": "coro-oscurato.mp4" }`
+  (`da` e `durata` in secondi; il file `uscita` finisce nella cartella di lavoro). Il comando trova da solo
+  i volti in ogni fotogramma, anche piccoli e lontani, li sfoca con lo stesso piccolo ovale delle foto e tiene l'audio
+  originale. Ci mette qualche secondo per ogni secondo di video: lancialo con un tempo massimo di 10 minuti, e per
+  spezzoni di più di 2 minuti in background, aspettando che finisca.
+  Il riconoscimento automatico può sbagliare, quindi **controlla sempre il risultato**: `fotogrammi` con 16 fotogrammi,
+  poi `fotogramma` sui tratti che il comando segnala come ricostruiti e su ogni momento dubbio, ingrandendo i volti con
+  un ritaglio. Se un volto resta riconoscibile anche per un attimo, aggiungilo a mano con `"aggiungi"` e rifai:
+  zone in frazioni del fotogramma (0–1, dall'angolo in alto a sinistra) e secondi dall'inizio dello spezzone, come
+  `"aggiungi": [ { "x": 0.31, "y": 0.40, "larghezza": 0.04, "altezza": 0.06, "da": 3, "a": 4.5 } ]` (senza `da` e `a`,
+  per tutto lo spezzone). Se vengono sfocati per sbaglio volti dipinti o di statue, toglili con `"escludi"`, con le stesse
+  zone (se l'inquadratura si muove, indica anche i tempi). Se non riesci a coprire tutti i volti, non usare lo spezzone,
+  o ricavane solo un fotogramma (`fotogramma`) da trattare come una foto. Il video oscurato si usa poi come allegato o come
+  scena di un video montato da te (anche con il suo audio, vedi «Video»); nella risposta (o nelle note della proposta)
+  scrivi che i volti sono stati oscurati in automatico e chiedi alla persona di riguardare il video prima di pubblicarlo;
 - nelle note della proposta scrivi che hai oscurato dei volti.
 Vanno benissimo persone di spalle, lontane, sfocate, o dettagli come mani e lavori. Questa regola vale anche per le
 foto che proponi «così come sono»: con un volto riconoscibile non si propongono mai senza oscurarlo.

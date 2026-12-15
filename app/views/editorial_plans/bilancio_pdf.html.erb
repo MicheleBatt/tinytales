@@ -1,0 +1,215 @@
+<%# Il bilancio di un piano editoriale concluso, da stampare in PDF con Chrome (PlanReport). Assigns: @report. %>
+<% plan = @report.plan %>
+<% organization = @report.organization %>
+<% footer = "Bilancio del piano «#{plan.title}» · #{organization.name}" %>
+<% dash = ->(value) { value.nil? ? "—" : plan_value(value) } %>
+<% counts = @report.slot_counts %>
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Bilancio · <%= plan.title %> · <%= organization.name %></title>
+<style>
+  /* Lo stesso aspetto degli altri report (statistiche delle pagine, report dei post). */
+  :root { --inchiostro: #1E2430; --tenue: #5F6B7A; --chiaro: #8A94A3; --linea: #D9DEE5; --fondo: #F5F7FA; --accento: #1F3A5F;
+          --verde: #1F6B45; --verde-chiaro: #E5F2EA; --rosso: #A3461B; --rosso-chiaro: #F8EBE4;
+          --serif: "Noto Serif", "DejaVu Serif", serif; --sans: "Lato", "Noto Sans", "Noto Color Emoji", sans-serif; }
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+    <%# Nel CSS le entità HTML non valgono: il testo va com'è, senza i caratteri che potrebbero chiudere la regola. %>
+    @bottom-left { content: "<%= raw footer.gsub(/["\\<>{};\n]/, "") %>"; font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
+    @bottom-right { content: "Pagina " counter(page) " di " counter(pages); font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 9.5pt/1.45 var(--sans); color: var(--inchiostro); }
+  p { margin: 0 0 2mm; }
+  .intestazione { display: flex; align-items: center; gap: 5mm; padding-bottom: 4mm; border-bottom: .5mm solid var(--accento); }
+  .intestazione img { width: 18mm; height: 18mm; object-fit: contain; }
+  .intestazione strong { display: block; font: 700 12pt/1.25 var(--serif); color: var(--accento); }
+  .intestazione span { color: var(--tenue); font-size: 9pt; }
+  .occhiello { font: 700 7.5pt/1 var(--sans); letter-spacing: .2em; color: var(--chiaro); margin: 7mm 0 2.5mm; }
+  h1 { font: 700 21pt/1.15 var(--serif); color: var(--accento); margin: 0 0 1.5mm; }
+  .sottotitolo { font-size: 10.5pt; color: var(--tenue); margin-bottom: 1mm; }
+  .generato { font-size: 8pt; color: var(--chiaro); margin-bottom: 6mm; }
+  h2 { font: 700 8pt/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accento);
+       margin: 7mm 0 3mm; padding-bottom: 1.5mm; border-bottom: .35mm solid var(--accento); break-after: avoid; }
+  h2.nuova-pagina { break-before: page; margin-top: 0; }
+  h3 { font: 700 10pt/1.3 var(--sans); margin: 4mm 0 2mm; break-after: avoid; }
+
+  .riepilogo { display: grid; grid-template-columns: repeat(3, 1fr); border: .25mm solid var(--linea); }
+  .riepilogo div { padding: 3.5mm 4mm 3mm; border-left: .25mm solid var(--linea); }
+  .riepilogo div:first-child { border-left: 0; }
+  .riepilogo strong { display: block; font: 700 19pt/1 var(--serif); color: var(--accento); margin: 1.5mm 0 1mm; }
+  .riepilogo .nome { font: 700 7pt/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); }
+  .riepilogo .dettaglio { font-size: 8pt; color: var(--tenue); }
+
+  table.dati { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  table.dati th { font: 700 7pt/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--tenue);
+                  text-align: right; padding: 1.5mm; border-bottom: .35mm solid var(--accento); vertical-align: bottom; }
+  table.dati th.testo, table.dati td.testo { text-align: left; }
+  table.dati td { text-align: right; padding: 1.3mm 1.5mm; border-bottom: .2mm solid var(--linea); font-variant-numeric: tabular-nums; vertical-align: top; }
+  table.dati tr { break-inside: avoid; }
+  table.dati thead { display: table-header-group; }
+  .lettura { display: block; font-size: 7.5pt; color: var(--tenue); }
+  .esito { display: inline-block; font: 700 7.5pt/1 var(--sans); padding: 1mm 2mm; border-radius: 3mm; white-space: nowrap; }
+  .esito.si { background: var(--verde-chiaro); color: var(--verde); }
+  .esito.no { background: var(--rosso-chiaro); color: var(--rosso); }
+  .esito.nd { background: var(--fondo); color: var(--tenue); }
+  .nota { font-size: 7.5pt; line-height: 1.35; color: var(--tenue); margin: 1.5mm 0 0; }
+
+  .grafici { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4mm; }
+  .grafico { margin: 0; border: .25mm solid var(--linea); border-radius: 1.5mm; padding: 3mm 3.5mm 2mm; break-inside: avoid; }
+  .grafico figcaption { font-weight: 700; font-size: 9.5pt; margin-bottom: 2mm; }
+  .grafico svg { display: block; width: 100%; height: auto; }
+  .grafico svg text { font-family: var(--sans); }
+  .legenda-grafici { display: flex; gap: 5mm; font-size: 8pt; color: var(--tenue); margin: 0 0 3mm; }
+  .legenda-grafici i { display: inline-block; width: 6mm; height: .8mm; vertical-align: middle; margin-right: 1.5mm; border-radius: .4mm; }
+
+  .testo-claude { font: 10pt/1.55 var(--serif); }
+  /* I titoli del markdown: «#» diventa h3, «##» h4, «###» h5 (SimpleMarkdown). */
+  .testo-claude h3, .testo-claude h4 { font: 700 11.5pt/1.3 var(--serif); color: var(--accento); margin: 5mm 0 2mm; break-after: avoid; }
+  .testo-claude h5 { font: 700 10pt/1.3 var(--serif); margin: 3mm 0 1.5mm; break-after: avoid; }
+  .testo-claude ul, .testo-claude ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+  .testo-claude li { margin-bottom: 1mm; }
+  .testo-claude p { margin-bottom: 2.5mm; }
+  .vuoto-testo { color: var(--chiaro); font-style: italic; }
+  .stato { font-size: 7.5pt; white-space: nowrap; }
+  .idea { color: var(--tenue); font-size: 8pt; }
+  .elenco { margin: 0; padding-left: 5mm; }
+</style>
+</head>
+<body>
+  <div class="intestazione">
+    <% if (logo = @report.logo_data_url) %><img src="<%= logo %>" alt=""><% end %>
+    <div>
+      <strong><%= organization.name %></strong>
+      <% if organization.description %><span><%= organization.description %></span><% end %>
+    </div>
+  </div>
+
+  <div class="occhiello">BILANCIO DEL PIANO EDITORIALE</div>
+  <h1><%= plan.title %></h1>
+  <p class="sottotitolo"><%= plan_period(plan).upcase_first %></p>
+  <p class="generato">Approvato il <%= l(plan.approved_at.to_date, format: "%-d %B %Y") %> · concluso il <%= l(plan.closed_at.to_date, format: "%-d %B %Y") %> ·
+    documento generato il <%= l(@report.generated_at, format: "%-d %B %Y alle %H.%M") %></p>
+
+  <h2>In breve</h2>
+  <div class="riepilogo">
+    <div>
+      <span class="nome">Obiettivi raggiunti</span>
+      <strong><%= @report.reached_goals.size %> su <%= @report.measurable_goals.size %></strong>
+      <span class="dettaglio"><%= (missing = @report.goals.size - @report.measurable_goals.size).positive? ? "#{missing} non misurabili" : "misurabili" %></span>
+    </div>
+    <div>
+      <span class="nome">Contenuti pubblicati</span>
+      <strong><%= counts["published"] || 0 %> su <%= @report.rows.size %></strong>
+      <span class="dettaglio">caselle del calendario</span>
+    </div>
+    <div>
+      <span class="nome">Revisioni di Claude</span>
+      <strong><%= @report.reviews.count(&:done?) %></strong>
+      <span class="dettaglio">durante il piano</span>
+    </div>
+  </div>
+
+  <h2>Gli obiettivi</h2>
+  <% @report.goals_by_page.each do |page, goals| %>
+    <h3><%= page.platform_label %> · <%= page.name %></h3>
+    <table class="dati">
+      <thead><tr><th class="testo">Misura</th><th>Partenza</th><th>Obiettivo</th><th>Risultato</th><th>Variazione</th><th>Esito</th></tr></thead>
+      <tbody>
+        <% goals.each do |goal| %>
+          <% change = goal.final && goal.baseline && goal.baseline.positive? ? ((goal.final - goal.baseline) / goal.baseline * 100).round : nil %>
+          <tr>
+            <td class="testo"><%= goal.label %><span class="lettura"><%= goal.reading %></span></td>
+            <td><%= dash.(goal.baseline) %></td>
+            <td><%= dash.(goal.target) %></td>
+            <td><strong><%= dash.(goal.final) %></strong></td>
+            <td><%= change ? "#{change.positive? ? '+' : ''}#{change} %" : "—" %></td>
+            <td>
+              <% if goal.final.nil? %><span class="esito nd">Non misurabile</span>
+              <% elsif goal.reached?(goal.final) %><span class="esito si">✓ Raggiunto</span>
+              <% else %><span class="esito no">Non raggiunto</span><% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+  <p class="nota">La partenza è la stessa misura nei <%= plan.duration_days %> giorni prima dell'inizio; il risultato, quella nei giorni del piano.
+    La variazione è rispetto alla partenza.</p>
+
+  <% charts = @report.charts %>
+  <% if charts.any? %>
+    <h2>L'andamento delle pagine</h2>
+    <p class="legenda-grafici">
+      <span><i style="background: <%= PlanReport::BEFORE_COLOR %>"></i>prima del piano (periodo di confronto)</span>
+      <span><i style="background: #1F3A5F"></i>durante il piano</span>
+    </p>
+    <div class="grafici">
+      <% charts.each do |chart| %>
+        <figure class="grafico">
+          <figcaption><%= chart.title %> · <%= chart.page.platform_label %></figcaption>
+          <% others = chart.before.any? ? [ { name: "Prima del piano", points: chart.before, color: PlanReport::BEFORE_COLOR } ] : [] %>
+          <%= TrendChart.new(chart.points, label: chart.label, width: 420, height: 175, color: "#1F3A5F", name: "Durante il piano", others:).to_svg %>
+        </figure>
+      <% end %>
+    </div>
+  <% end %>
+
+  <h2 class="nuova-pagina">Il bilancio di Claude</h2>
+  <% if plan.final_report.present? %>
+    <div class="testo-claude"><%= SimpleMarkdown.to_html(plan.final_report) %></div>
+  <% else %>
+    <p class="vuoto-testo">Il bilancio di Claude non è ancora pronto: qui sotto i numeri del piano.</p>
+  <% end %>
+
+  <h2 class="nuova-pagina">Il calendario, contenuto per contenuto</h2>
+  <p class="nota" style="margin: 0 0 3mm;">
+    <% EditorialPlanSlot::STATES.each do |state, label| %><% next unless counts[state] %><%= label %>: <%= counts[state] %> · <% end %>
+    i numeri sono i totali dalla pubblicazione all'ultima lettura.</p>
+  <table class="dati">
+    <thead><tr><th class="testo">Giorno</th><th class="testo">Contenuto</th><th class="testo">Stato</th><th>Visualizz.</th><th>Persone</th><th>Reazioni</th><th>Condiv.</th></tr></thead>
+    <tbody>
+      <% @report.rows.each do |row| %>
+        <% slot = row.slot %>
+        <% sum = ->(name) { values = row.figures.values.filter_map { |f| f[name] }; values.any? ? values.sum : nil } %>
+        <tr>
+          <td class="testo" style="white-space: nowrap;"><%= l(slot.publish_at, format: "%a %-d %b, %H.%M") %></td>
+          <td class="testo"><strong><%= slot.post&.title.presence || slot.format_label %></strong> · <%= slot.platform_labels.join(" e ") %>
+            <span class="lettura idea"><%= slot.idea.truncate(140, separator: " ") %></span></td>
+          <td class="testo stato"><%= slot.state_label %></td>
+          <td><%= dash.(sum.("visualizzazioni")) %></td>
+          <td><%= dash.(sum.("persone")) %></td>
+          <td><%= dash.(sum.("reazioni")) %></td>
+          <td><%= dash.(sum.("condivisioni")) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <p class="nota">Con più social, i numeri sono la somma. Le persone raggiunte su social diversi possono essere in parte le stesse.</p>
+
+  <% reviews = @report.reviews %>
+  <% if reviews.any? %>
+    <h2>Le revisioni durante il piano</h2>
+    <ul class="elenco">
+      <% reviews.each do |review| %>
+        <li><%= l(review.created_at.to_date, format: "%-d %B") %> · <%= review.trigger_label %> · giorni dal <%= l(review.covered_from, format: "%-d %b") %>
+          al <%= l(review.covered_to, format: "%-d %b") %><%= " · non riuscita" if review.failed? %></li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <% if plan.deviations.present? %>
+    <h2>Scelte che si sono discostate dalla raccomandazione di Claude</h2>
+    <div class="testo-claude"><%= SimpleMarkdown.to_html(plan.deviations) %></div>
+  <% end %>
+
+  <% if plan.document.present? %>
+    <h2 class="nuova-pagina">Appendice: la strategia del piano</h2>
+    <div class="testo-claude"><%= SimpleMarkdown.to_html(plan.document) %></div>
+  <% end %>
+</body>
+</html>

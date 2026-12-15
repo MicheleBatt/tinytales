@@ -1,0 +1,4 @@
+# Le librerie Python per oscurare i volti nei video (lib/assistant/volti/oscura_volti.py).
+# Le installa bin/setup nell'ambiente .venv del progetto.
+opencv-python-headless>=4.10,<6
+numpy>=1.26

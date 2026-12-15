@@ -1,0 +1,134 @@
+<%# Il piano in corso: andamento, revisioni di Claude, modifiche proposte (da applicare o scartare), calendario, strategia.
+    È un turbo-frame che la chat ricarica a ogni risposta finita: una revisione può portare modifiche nuove.
+    Locals: plan. %>
+<%= turbo_frame_tag "piano-in-corso", target: "_top" do %>
+  <% editor = can?(:edit_content, @organization) %>
+
+  <section class="riquadro sezione-piano">
+    <h2>Obiettivi e andamento</h2>
+    <% if plan.measured_period.nil? %>
+      <p class="aiuto">Il piano inizia il <%= l(plan.starts_on, format: "%-d %B %Y") %>: l'andamento si vedrà da quel giorno.</p>
+    <% end %>
+    <%= render "editorial_plans/obiettivi", plan: %>
+  </section>
+
+  <% revision = plan.pending_revision %>
+  <% if revision %>
+    <section class="riquadro sezione-piano modifiche-piano" id="modifiche">
+      <div class="riquadro-testa">
+        <h2>Modifiche proposte da Claude</h2>
+        <% if editor %>
+          <div class="azioni-modifiche">
+            <%= button_to "Scarta", discard_changes_organization_editorial_plan_path(@organization, plan), method: :delete,
+                          class: "bottone bottone-secondario", form: { data: { turbo_frame: "_top" } } %>
+            <% if revision.valid? %>
+              <%= button_to "Applica le modifiche", apply_changes_organization_editorial_plan_path(@organization, plan), method: :patch,
+                            class: "bottone bottone-principale", form: { data: { turbo_frame: "_top" } } %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+      <p class="aiuto">Proposte il <%= l(plan.pending_changes_at, format: "%-d %B alle %H:%M") %>: <%= revision.summary %>.
+        Il perché te lo spiega Claude nella chat. Gli obiettivi e le date non cambiano.</p>
+      <% unless revision.valid? %>
+        <p class="avviso avviso-errore">Nel frattempo il calendario è cambiato e queste modifiche non si possono più applicare:
+          <%= revision.errors.join(" ") %> Chiedi a Claude di aggiornarle, oppure scartale.</p>
+      <% end %>
+      <% changes = revision.changes %>
+      <ul class="elenco-modifiche">
+        <% changes.added.each do |slot| %>
+          <li class="modifica modifica-nuova">
+            <span class="modifica-tipo">Nuova</span>
+            <span><strong><%= l(slot[:publish_at], format: "%a %-d %b, %H:%M") %></strong> ·
+              <%= EditorialPlanSlot::FORMATS.fetch(slot[:format], [ slot[:format] ]).first %> ·
+              <%= slot[:platforms].map { |p| SocialPage::PLATFORMS.fetch(p, p) }.join(" e ") %>
+              <% if slot[:rubric] %> · <em><%= slot[:rubric] %></em><% end %><br><%= slot[:idea] %></span>
+          </li>
+        <% end %>
+        <% changes.changed.each do |slot, values, fields| %>
+          <li class="modifica modifica-cambiata">
+            <span class="modifica-tipo">Cambia</span>
+            <span><strong><%= l(slot.publish_at, format: "%a %-d %b, %H:%M") %></strong> · <%= slot.format_label %> ·
+              <%= slot.idea.truncate(90, separator: " ") %>
+              <ul class="campi-modificati">
+                <% fields.each do |field| %>
+                  <li><%= PlanRevision::FIELD_LABELS.fetch(field) %>:
+                    <del><%= slot_field_text(slot, field) %></del> → <%= slot_field_text(values, field) %>
+                  </li>
+                <% end %>
+              </ul>
+            </span>
+          </li>
+        <% end %>
+        <% changes.removed.each do |slot| %>
+          <li class="modifica modifica-tolta">
+            <span class="modifica-tipo">Tolta</span>
+            <span><del><strong><%= l(slot.publish_at, format: "%a %-d %b, %H:%M") %></strong> · <%= slot.format_label %> ·
+              <%= slot.idea %></del></span>
+          </li>
+        <% end %>
+      </ul>
+      <% if changes.document %>
+        <details class="modifica-documento">
+          <summary>La strategia riscritta (il documento del piano dopo le modifiche)</summary>
+          <div class="testo-markdown"><%= SimpleMarkdown.to_html(revision.document) %></div>
+        </details>
+      <% end %>
+      <% if changes.deviations %>
+        <details class="modifica-documento">
+          <summary>Le scelte divergenti dopo le modifiche</summary>
+          <div class="testo-markdown"><%= revision.deviations ? SimpleMarkdown.to_html(revision.deviations) : "Nessuna." %></div>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="riquadro sezione-piano revisioni-piano">
+    <div class="riquadro-testa">
+      <h2>Le revisioni di Claude</h2>
+      <% if editor && plan.reviewable? %>
+        <%= button_to "Chiedi una revisione adesso", review_organization_editorial_plan_path(@organization, plan),
+                      class: "bottone bottone-secondario", form: { data: { turbo_frame: "_top" } } %>
+      <% end %>
+    </div>
+    <% reviews = plan.reviews.to_a %>
+    <% if reviews.any? %>
+      <ol class="elenco-revisioni">
+        <% reviews.reverse_each do |review| %>
+          <li class="revisione revisione-<%= review.status %>">
+            <strong><%= l(review.created_at, format: "%-d %B") %></strong> ·
+            <%= review.trigger_label %> · giorni dal <%= l(review.covered_from, format: "%-d %b") %> al <%= l(review.covered_to, format: "%-d %b") %>
+            <% if review.running? %> · <em>Claude ci sta lavorando…</em>
+            <% elsif review.failed? %> · <span class="revisione-errore">non riuscita<%= ": #{review.error}" if review.error %></span>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="aiuto">Ancora nessuna revisione.</p>
+    <% end %>
+    <% if (next_day = plan.next_review_on) %>
+      <p class="aiuto">La prossima revisione automatica: <%= l(next_day, format: "%A %-d %B") %>, appena l'app è accesa.
+        Le revisioni le trovi nella chat del piano, con le modifiche che Claude propone.</p>
+    <% end %>
+  </section>
+
+  <section class="riquadro sezione-piano">
+    <h2>Il calendario</h2>
+    <%= render "editorial_plans/calendario", plan: %>
+  </section>
+
+  <% if plan.document %>
+    <section class="riquadro sezione-piano">
+      <h2>Il piano</h2>
+      <div class="testo-markdown"><%= SimpleMarkdown.to_html(plan.document) %></div>
+    </section>
+  <% end %>
+
+  <% if plan.deviations %>
+    <section class="riquadro sezione-piano">
+      <h2>Scelte che si discostano dalla raccomandazione di Claude</h2>
+      <div class="testo-markdown"><%= SimpleMarkdown.to_html(plan.deviations) %></div>
+    </section>
+  <% end %>
+<% end %>

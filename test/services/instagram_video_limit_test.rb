@@ -51,7 +51,7 @@ class InstagramVideoLimitTest < ActiveSupport::TestCase
 
     system = AssistantRunner.new(@conversation).system_prompt
     assert_no_match(/Instagram: al massimo|se il contenuto esce anche su Instagram: vedi/, system)
-    assert_includes system, "Il video intero dura al massimo 60 secondi."
+    assert_includes system, "Per la durata del video intero\n  vedi «Durata»; il massimo tecnico è 15 minuti"
     assert_no_match(/se la storia esce anche su Instagram/, AssistantRunner.new(@conversation, form_state: { kind: "story" }).system_prompt)
 
     request = AssistantRunner.new(@conversation, form_state: { pages: [ "instagram: scuola" ] }).prompt("Fai un video")

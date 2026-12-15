@@ -1,10 +1,13 @@
-<%# La conversazione guidata con Claude che prepara il piano: la stessa chat dei post (controller assistant), legata
-    al piano. A ogni risposta finita si ricarica la parte della pagina con tappe e proposta. Locals: plan, token, messages. %>
+<%# La chat con Claude del piano: la stessa chat dei post (controller assistant), legata al piano. In preparazione è la
+    conversazione guidata; durante il piano ci sono le revisioni e le richieste di modifiche. A ogni risposta finita si
+    ricarica la parte della pagina che può cambiare (tappe e proposta, oppure modifiche e calendario).
+    Locals: plan, token, messages. %>
+<% frame = plan.preparing? ? "piano-preparazione" : "piano-in-corso" %>
 <aside class="assistente assistente-piano" data-controller="assistant"
        data-assistant-url-value="<%= organization_assistant_messages_path(@organization) %>"
        data-assistant-token-value="<%= token %>"
        data-assistant-plan-id-value="<%= plan.id %>"
-       data-assistant-refresh-frame-value="piano-preparazione"
+       data-assistant-refresh-frame-value="<%= frame %>"
        data-assistant-refresh-url-value="<%= organization_editorial_plan_path(@organization, plan) %>"
        data-assistant-file-url-value="<%= organization_assistant_file_path(@organization, token:, name: "__NOME__") %>"
        data-assistant-events-url-value="<%= organization_assistant_events_path(@organization, token) %>"
@@ -19,20 +22,26 @@
     <header class="assistente-testa">
       <div>
         <h2>Claude</h2>
-        <span class="assistente-sotto">Prepara il piano con te · legge statistiche, post e contesto</span>
+        <span class="assistente-sotto"><%= plan.preparing? ? "Prepara il piano con te" : "Segue il piano con te" %> · legge statistiche, post e contesto</span>
       </div>
       <button type="button" class="assistente-chiudi" data-action="assistant#close" aria-label="Chiudi la chat con Claude">×</button>
     </header>
 
     <div class="assistente-messaggi" data-assistant-target="messages" aria-live="polite">
       <div class="assistente-intro" data-assistant-target="intro" <%= "hidden" if messages.any? %>>
-        <p>Prepariamo insieme il piano, in sei tappe. Comincio io con la <strong>diagnosi</strong>: leggo i numeri delle pagine
-           e dei contenuti e ti dico da dove partiamo. Poi ti faccio poche domande alla volta.
-           Tu porti i fatti e i vincoli; io propongo la strategia, e ti dico chiaramente se una scelta rischia di non funzionare.
-           Puoi allegarmi documenti (un calendario, un programma) con <strong>«📎 Allega»</strong>.</p>
-        <div class="assistente-spunti">
-          <button type="button" class="spunto" data-action="assistant#suggest">Iniziamo: fai la diagnosi</button>
-        </div>
+        <% if plan.preparing? %>
+          <p>Prepariamo insieme il piano, in sei tappe. Comincio io con la <strong>diagnosi</strong>: leggo i numeri delle pagine
+             e dei contenuti e ti dico da dove partiamo. Poi ti faccio poche domande alla volta.
+             Tu porti i fatti e i vincoli; io propongo la strategia, e ti dico chiaramente se una scelta rischia di non funzionare.
+             Puoi allegarmi documenti (un calendario, un programma) con <strong>«📎 Allega»</strong>.</p>
+          <div class="assistente-spunti">
+            <button type="button" class="spunto" data-action="assistant#suggest">Iniziamo: fai la diagnosi</button>
+          </div>
+        <% else %>
+          <p>Il piano è in corso. Ogni <%= EditorialPlan::REVIEW_EVERY %> giorni faccio da solo una <strong>revisione</strong>:
+             guardo i numeri, ti dico che cosa funziona e che cosa no, e se serve propongo modifiche al calendario e alla
+             strategia, che applichi tu. Puoi anche scrivermi qui: un fatto nuovo, un contenuto da spostare, un dubbio.</p>
+        <% end %>
       </div>
 
       <% messages.each do |message| %>

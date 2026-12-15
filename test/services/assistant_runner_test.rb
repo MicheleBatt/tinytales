@@ -210,6 +210,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "circa il 25% della larghezza", "il %% del modello diventa %"
     assert_not_includes prompt, "a meno di dirlo esplicitamente"
     assert_includes prompt, "### Profilo comunicativo di «#{creola.name}»\n\nNon c'è ancora"
+    assert_match %r{i caratteri delle grafiche e dei video: prendili dal sito dell'organizzazione, se c'è \(\S+bin/assistant sito aspetto\)}, prompt
 
     creola.update_columns(communication_profile: "# Profilo\n\n## Tono di voce\nGioioso e tenero.", profile_analyzed_at: Time.zone.local(2026, 11, 30, 16))
     prompt = AssistantRunner.new(@conversation.reload).system_prompt

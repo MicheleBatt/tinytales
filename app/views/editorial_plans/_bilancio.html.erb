@@ -1,0 +1,31 @@
+<%# Il bilancio finale di un piano concluso: il testo di Claude (o a che punto è), il PDF e, per chi modifica,
+    «Scrivi il bilancio» / «Rifai il bilancio». Locals: plan. %>
+<% review = plan.final_review %>
+<% editor = can?(:edit_content, @organization) %>
+<section class="riquadro sezione-piano bilancio-piano" id="bilancio">
+  <div class="riquadro-testa">
+    <h2>Il bilancio di Claude</h2>
+    <div class="azioni-modifiche">
+      <%= link_to "⤓ Scarica il bilancio in PDF", final_report_pdf_organization_editorial_plan_path(@organization, plan),
+                  class: "bottone bottone-secondario", data: { turbo: false } %>
+      <% if editor && !review&.running? %>
+        <%= button_to plan.final_report.present? ? "Rifai il bilancio" : "Scrivi il bilancio", final_report_organization_editorial_plan_path(@organization, plan),
+                      class: "bottone bottone-secondario",
+                      form: (plan.final_report.present? ? { data: { turbo_confirm: "Claude riscriverà il bilancio con i numeri di oggi, partendo da quello attuale.",
+                                                                    confirm_title: "Rifare il bilancio?", confirm_button: "Rifai il bilancio" } } : {}) %>
+      <% end %>
+    </div>
+  </div>
+  <% if review&.running? %>
+    <p class="aiuto">Claude sta scrivendo il bilancio con i numeri di oggi: ricarica la pagina fra qualche minuto.</p>
+  <% elsif plan.final_report.present? %>
+    <p class="aiuto">Scritto il <%= l(plan.final_report_at, format: "%-d %B %Y") %>. Le lezioni restano a Claude per il prossimo piano.</p>
+    <div class="testo-markdown"><%= SimpleMarkdown.to_html(plan.final_report) %></div>
+  <% elsif review&.failed? %>
+    <p class="avviso avviso-errore">Il bilancio non è riuscito<%= ": #{review.error}" if review.error %>.<%= " Puoi chiederlo di nuovo." if editor %></p>
+  <% elsif review %>
+    <p class="aiuto">Claude ha risposto senza salvare il bilancio: guarda la conversazione qui sotto<%= ", e chiedilo di nuovo" if editor %>.</p>
+  <% else %>
+    <p class="aiuto">Claude lo scrive da solo nei minuti dopo la chiusura del piano, appena l'app è accesa.</p>
+  <% end %>
+</section>

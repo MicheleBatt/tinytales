@@ -10,6 +10,18 @@
     </div>
     <%= render "editorial_plans/assistente", plan: @plan, token: @assistant_token, messages: @assistant_messages %>
   </div>
+<% elsif @plan.active? %>
+  <%# In corso: a sinistra andamento, revisioni, modifiche proposte e calendario; a destra la chat del piano con Claude. %>
+  <% content_for :wide, true %>
+  <div class="con-assistente con-assistente-piano">
+    <div class="con-assistente-principale">
+      <%= render "editorial_plans/testa", plan: @plan %>
+      <%= render "editorial_plans/in_corso", plan: @plan %>
+    </div>
+    <% if can?(:edit_content, @organization) %>
+      <%= render "editorial_plans/assistente", plan: @plan, token: @assistant_token, messages: @assistant_messages %>
+    <% end %>
+  </div>
 <% else %>
   <% content_for :wide, true if @plan.slots.any? %>
   <%= render "editorial_plans/testa", plan: @plan %>
@@ -22,6 +34,10 @@
       <% end %>
       <%= render "editorial_plans/obiettivi", plan: @plan %>
     </section>
+  <% end %>
+
+  <% if @plan.completed? %>
+    <%= render "editorial_plans/bilancio", plan: @plan %>
   <% end %>
 
   <% if @plan.slots.any? %>
@@ -47,7 +63,7 @@
 
   <% if @assistant_messages.any? %>
     <details class="riquadro sezione-piano conversazione-piano">
-      <summary>La conversazione di preparazione con Claude (<%= pluralize(@assistant_messages.size, "messaggio", plural: "messaggi") %>)</summary>
+      <summary>La conversazione con Claude (<%= pluralize(@assistant_messages.size, "messaggio", plural: "messaggi") %>)</summary>
       <% @assistant_messages.each do |message| %>
         <div class="msg-archivio">
           <strong><%= message.role == "user" ? "Tu" : "Claude" %></strong>

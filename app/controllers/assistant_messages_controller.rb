@@ -14,7 +14,7 @@ class AssistantMessagesController < ApplicationController
   cattr_accessor :runner_class, default: AssistantRunner
   cattr_accessor :plan_runner_class, default: PlanRunner
 
-  def self.task_key(token) = "chat-#{token}"
+  def self.task_key(token) = AssistantReply.task_key(token)
 
   def create
     message = params[:message].to_s.strip
@@ -40,7 +40,7 @@ class AssistantMessagesController < ApplicationController
   rescue ActiveRecord::RecordInvalid
     render json: { error: "Questa chat appartiene a un'altra organizzazione." }, status: :unprocessable_content
   rescue PlanClosed
-    render json: { error: "Il piano non è più in preparazione: la conversazione è chiusa." }, status: :unprocessable_content
+    render json: { error: "Il piano è chiuso: la conversazione si può solo rileggere." }, status: :unprocessable_content
   end
 
   def events
@@ -80,15 +80,12 @@ class AssistantMessagesController < ApplicationController
     plan = conversation.editorial_plan
     runner = (plan ? plan_runner_class : runner_class).new(conversation, form_state: form_state, internet: params[:internet] == "1")
     post = conversation.post
-    label = if plan then "Claude sta preparando il piano editoriale «#{plan.title}»"
+    label = if plan then "Claude sta #{plan.preparing? ? 'preparando' : 'lavorando al'} piano editoriale «#{plan.title}»"
     elsif post then "Claude sta rispondendo nella chat di «#{post.title}»"
     else "Claude sta rispondendo nella chat di #{form_state['kind'] == 'story' ? 'una nuova storia' : 'un nuovo post'}"
     end
     url = plan ? organization_editorial_plan_path(@organization, plan) : (post && edit_organization_post_path(@organization, post))
-    task = ClaudeTask.start(self.class.task_key(conversation.token),
-                            kind: "chat", organization_id: @organization.id, label:, url:) do |job|
-      reply_work(job, conversation, runner, message, attachments, known)
-    end
+    task = AssistantReply.start(conversation, runner, message:, attachments:, known:, label:, url:)
     if task
       render json: { started: true, events: organization_assistant_events_path(@organization, conversation.token) }
     else
@@ -96,46 +93,12 @@ class AssistantMessagesController < ApplicationController
     end
   end
 
-  # La risposta, nel thread di ClaudeTask. La fine si annuncia solo dopo aver salvato la risposta e i suoi file,
-  # così chi la riceve trova già tutto al suo posto.
-  def reply_work(job, conversation, runner, message, attachments, known)
-    job.runner = runner
-    reply = +""
-    done = nil
-    runner.run(message, attachments:) do |event|
-      if event[:type] == "done"
-        done = event
-      else
-        reply << event[:text] if event[:type] == "delta"
-        job.emit(event)
-      end
-    end
-  ensure
-    reply << "\n\n_(risposta interrotta)_" if job.stopped? && reply.present?
-    ClaudeTask.app { save_reply(conversation, reply, known) }
-    job.emit(done || { type: "done", error: (job.stopped? ? nil : "Claude si è fermato prima di finire.") })
-  end
-
-  # La risposta di Claude, con le immagini nuove o modificate nella cartella di lavoro; poi la cartella si svuota.
-  # Nella conversazione di un piano, prima si leggono la tappa e la proposta di piano (PlanConversation).
-  def save_reply(conversation, reply, known)
-    reply = PlanConversation.after_reply(conversation.editorial_plan, reply, conversation.outbox) if conversation.editorial_plan
-    message = conversation.messages.new(role: "assistant", content: reply.presence || "_(nessuna risposta)_")
-    if reply.present? || conversation.outbox.children.any?
-      message.save!
-      conversation.collect_outbox!(message, known || {})
-      message.destroy if reply.blank? && message.files.reload.none? # niente da conservare
-    end
-  ensure
-    conversation.clear_outbox!
-  end
-
   # La conversazione si riconosce dal token, fra quelle dell'organizzazione; per un post salvato si lega al post,
-  # per un piano editoriale in preparazione al piano.
+  # per un piano editoriale in preparazione o in corso al piano.
   def find_conversation
     if params[:plan_id].present?
       plan = @organization.editorial_plans.find(params[:plan_id])
-      raise PlanClosed unless plan.preparing?
+      raise PlanClosed unless plan.open?
 
       return plan.assistant_conversation || @organization.assistant_conversations.create!(token: params.require(:token), editorial_plan: plan)
     end

@@ -24,14 +24,27 @@ namespace :assistant do
   desc "Controlla la proposta di piano editoriale scritta da Claude, senza salvarla (per l'assistente): FILE=…/piano.json"
   task piano: :environment do
     path = Pathname(ENV.fetch("FILE", "")).expand_path
-    abort "Il file dev'essere piano.json nella cartella di lavoro della chat." unless path.basename.to_s == PlanProposal::FILE &&
-                                                                                   path.to_s.start_with?("#{AssistantConversation::OUTBOX_ROOT}/")
+    abort "Il file dev'essere piano.json o bilancio.md nella cartella di lavoro della chat." unless
+      [ PlanProposal::FILE, PlanFinalReport::FILE ].include?(path.basename.to_s) && path.to_s.start_with?("#{AssistantConversation::OUTBOX_ROOT}/")
     abort "File non trovato: #{path}" unless path.file?
-    plan = assistant_organization.editorial_plans.find_by(status: "preparing")
-    abort "Nessun piano in preparazione per questa organizzazione." unless plan
+    if path.basename.to_s == PlanFinalReport::FILE
+      errors = PlanFinalReport.check(path.read)
+      if errors.empty?
+        puts "Bilancio valido. L'app lo salverà alla fine della tua risposta."
+      else
+        puts "Bilancio NON valido. Da correggere:"
+        errors.each { |error| puts "- #{error}" }
+        exit 1
+      end
+      next
+    end
+    plan = assistant_organization.editorial_plans.still_open.first
+    abort "Nessun piano in preparazione o in corso per questa organizzazione." unless plan
 
-    proposal = PlanProposal.read(plan, path)
-    if proposal.valid?
+    proposal = plan.active? ? PlanRevision.read(plan, path) : PlanProposal.read(plan, path)
+    if proposal.valid? && plan.active?
+      puts "Modifiche valide: #{proposal.summary}. L'app le mostrerà alla persona alla fine della tua risposta, da applicare o scartare."
+    elsif proposal.valid?
       puts "Proposta valida: #{proposal.summary}. L'app la mostrerà alla persona alla fine della tua risposta."
     else
       puts "Proposta NON valida. Da correggere:"
@@ -99,6 +112,19 @@ namespace :assistant do
     puts video.summary
   rescue KeyError
     abort "Indica la ricetta: bin/rails assistant:video RICETTA=/percorso/_video.json"
+  rescue Assistant::Video::Error => e
+    abort "Errore: #{e.message}"
+  end
+
+  desc "Oscura i volti di uno spezzone video: bin/rails assistant:oscura_video RICETTA=/percorso/_oscura.json"
+  task oscura_video: :environment do
+    # Le stesse cartelle ammesse per i video: contesto, allegati dei post, cartella di lavoro.
+    VideoSetup.apply!(assistant_organization)
+    blur = Assistant::FaceBlur.new(ENV.fetch("RICETTA"))
+    blur.render!
+    puts blur.summary
+  rescue KeyError
+    abort "Indica la ricetta: bin/rails assistant:oscura_video RICETTA=/percorso/_oscura.json"
   rescue Assistant::Video::Error => e
     abort "Errore: #{e.message}"
   end

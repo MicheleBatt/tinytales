@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -83,6 +83,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
     t.check_constraint "metric::text = ANY (ARRAY['followers'::character varying::text, 'page_visits'::character varying::text, 'page_views'::character varying::text, 'page_reach'::character varying::text, 'page_engagements'::character varying::text, 'content_views'::character varying::text, 'content_reach'::character varying::text, 'content_reactions'::character varying::text, 'content_shares'::character varying::text])", name: "editorial_plan_goals_metric_valid"
   end
 
+  create_table "editorial_plan_reviews", force: :cascade do |t|
+    t.bigint "assistant_message_id"
+    t.date "covered_from", null: false
+    t.date "covered_to", null: false
+    t.datetime "created_at", null: false
+    t.bigint "editorial_plan_id", null: false
+    t.text "error"
+    t.string "status", default: "running", null: false
+    t.string "trigger", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["editorial_plan_id"], name: "index_editorial_plan_reviews_on_editorial_plan_id"
+    t.index ["user_id"], name: "index_editorial_plan_reviews_on_user_id"
+    t.check_constraint "covered_to >= covered_from", name: "editorial_plan_reviews_dates_in_order"
+    t.check_constraint "status::text = ANY (ARRAY['running'::character varying, 'done'::character varying, 'failed'::character varying]::text[])", name: "editorial_plan_reviews_status_valid"
+    t.check_constraint "trigger::text = ANY (ARRAY['auto'::character varying, 'manual'::character varying, 'final'::character varying]::text[])", name: "editorial_plan_reviews_trigger_valid"
+  end
+
   create_table "editorial_plan_slots", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "editorial_plan_id", null: false
@@ -107,7 +125,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
     t.text "deviations"
     t.text "document"
     t.date "ends_on"
+    t.text "final_report"
+    t.datetime "final_report_at"
     t.bigint "organization_id", null: false
+    t.jsonb "pending_changes"
+    t.datetime "pending_changes_at"
     t.integer "stage", default: 1, null: false
     t.date "starts_on"
     t.string "status", default: "preparing", null: false
@@ -288,6 +310,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_090000) do
   add_foreign_key "assistant_messages", "assistant_conversations", on_delete: :cascade
   add_foreign_key "editorial_plan_goals", "editorial_plans", on_delete: :cascade
   add_foreign_key "editorial_plan_goals", "social_pages"
+  add_foreign_key "editorial_plan_reviews", "assistant_messages", on_delete: :nullify
+  add_foreign_key "editorial_plan_reviews", "editorial_plans", on_delete: :cascade
+  add_foreign_key "editorial_plan_reviews", "users", on_delete: :nullify
   add_foreign_key "editorial_plan_slots", "editorial_plans", on_delete: :cascade
   add_foreign_key "editorial_plan_slots", "posts", on_delete: :nullify
   add_foreign_key "editorial_plans", "organizations"

@@ -3,8 +3,8 @@ require "open3"
 
 module Assistant
   # Monta un video per i social a partire da una «ricetta» JSON che Claude scrive nella cartella di lavoro
-  # della chat: scene fatte di immagini (o spezzoni di video), con movimenti, scritte che entrano in scena,
-  # transizioni e musica. Le grafiche e le scritte Claude le prepara con ImageMagick; qui si animano.
+  # della chat: scene fatte di immagini (o spezzoni di video, anche con il loro audio), con movimenti, scritte che
+  # entrano in scena, transizioni e musica. Le grafiche e le scritte Claude le prepara con ImageMagick; qui si animano.
   #
   # Claude non usa mai ffmpeg direttamente: ffmpeg può leggere da internet e da qualsiasi file (anche
   # attraverso i filtri) e scrivere ovunque. Il comando lo costruisce questa classe, con valori controllati:
@@ -26,14 +26,19 @@ module Assistant
 
     FORMATS = { "verticale" => [ 1080, 1920 ], "4:5" => [ 1080, 1350 ], "quadrato" => [ 1080, 1080 ] }.freeze
     FPS = 30
-    MAX_TOTAL = 60
+    # Nessun limite nostro alla durata: solo quelli dei social. 15 minuti è il massimo di un reel di Instagram; una storia
+    # («storia»: true nella ricetta) dura al massimo 60 secondi, su Facebook e su Instagram (decisione di Michele del
+    # 15/12/2026: la durata ideale di 50–60 secondi è una raccomandazione per Claude, non un limite dello strumento).
+    MAX_TOTAL = 15 * 60
+    STORY_MAX = 60
     MAX_SCENES = 20
     MAX_LAYERS = 6
     SCENE_DURATION = (0.5..15)
+    VIDEO_SCENE_DURATION = (0.5..MAX_TOTAL) # uno spezzone (un coro, un saluto) può durare quanto il video intero
     # Transizioni e movimenti predefiniti lenti: chi guarda deve avere il tempo di vedere ogni foto.
     DEFAULT_TRANSITION = 1.4
     DEFAULT_ZOOM = 0.08
-    TIMEOUT = 300
+    TIMEOUT = 300 # il minimo; per i video lunghi cresce con la durata (vedi timeout)
 
     MOVEMENTS = %w[fermo zoom-avanti zoom-indietro scorri-sinistra scorri-destra scorri-su scorri-giu].freeze
     FITS = %w[riempi contieni].freeze
@@ -97,7 +102,7 @@ module Assistant
     # così un video a metà non finisce mai fra i file proposti.
     def render!
       partial = File.join(outbox, "_montaggio-#{File.basename(output)}")
-      self.class.execute(command(partial))
+      self.class.execute(command(partial), self.class.timeout(@total))
       File.rename(partial, output)
       output
     ensure
@@ -107,10 +112,17 @@ module Assistant
     def summary
       size = File.size(output) / 1024.0 / 1024
       "Video creato: #{output}\n#{width}×#{height}, #{num_it(@total)} s, #{@scenes.size} scene, " \
-        "#{@audio ? "musica #{@music_title}" : 'senza audio'}, #{format('%.1f', size).tr('.', ',')} MB.\n" \
+        "#{sound_summary}, #{format('%.1f', size).tr('.', ',')} MB.\n" \
         "Per controllarlo: #{File.join(APP_ROOT, 'bin/assistant')} fotogrammi #{output}" +
         (@ignored_fade_in ? "\nNota: la «dissolvenza_iniziale» non si usa e l'ho tolta: il video parte già sulla prima scena, " \
                             "così l'anteprima sui social non è nera. Non metterla nelle prossime ricette." : "")
+    end
+
+    def sound_summary
+      parts = []
+      parts << "audio originale di #{@scene_sounds.size == 1 ? '1 spezzone' : "#{@scene_sounds.size} spezzoni"}" if @voices
+      parts << "musica #{@music_title}#{' (si abbassa sotto le voci)' if @voices}" if @music_title
+      parts.empty? ? "senza audio" : parts.join(", ")
     end
 
     # --- Controllo del video finito -------------------------------------------------------------------
@@ -184,8 +196,14 @@ module Assistant
       [ "-protocol_whitelist", "file", "-f", demuxer, *extra, "-i", "file:#{path}" ]
     end
 
-    def self.probe_duration(path)
-      ext = File.extname(path).downcase
+    # Se il file ha una traccia audio (`ext` per i file di Active Storage, senza estensione sul disco).
+    def self.audio?(path, ext = File.extname(path).downcase)
+      out, status = Open3.capture2e(FFPROBE, "-v", "error", "-protocol_whitelist", "file", "-f", VIDEOS.fetch(ext),
+                                    "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", "file:#{path}")
+      status.success? && !out.strip.empty?
+    end
+
+    def self.probe_duration(path, ext = File.extname(path).downcase)
       out, status = Open3.capture2e(FFPROBE, "-v", "error", "-protocol_whitelist", "file", "-f", VIDEOS.fetch(ext),
                                     "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", "file:#{path}")
       value = Float(out.strip, exception: false)
@@ -194,14 +212,18 @@ module Assistant
       value
     end
 
+    # Il tempo massimo per montare un video di `seconds` secondi: il montaggio va a circa un secondo per secondo
+    # di video su questo computer, con un ampio margine.
+    def self.timeout(seconds) = [ TIMEOUT, (seconds * 3).ceil ].max
+
     # Esegue ffmpeg con un tempo massimo; in caso di errore riporta le ultime righe dei suoi messaggi.
-    def self.execute(cmd)
+    def self.execute(cmd, timeout = TIMEOUT)
       Open3.popen2e(*cmd, pgroup: true) do |stdin, output, wait|
         stdin.close
         reader = Thread.new { output.read }
-        unless wait.join(TIMEOUT)
+        unless wait.join(timeout)
           Process.kill("KILL", -wait.pid) rescue nil
-          raise Error, "ffmpeg ci ha messo più di #{TIMEOUT / 60} minuti: prova un video più corto o più semplice."
+          raise Error, "ffmpeg ci ha messo più di #{timeout / 60} minuti: prova un video più corto o più semplice."
         end
         log = reader.value.to_s
         raise Error, "ffmpeg non è riuscito a montare il video:\n#{log.lines.last(8).join}" unless wait.value.success?
@@ -248,10 +270,16 @@ module Assistant
 
       streams = @scenes.each_with_index.map { |scene, i| build_scene(scene, i) }
       video = join_scenes(streams)
-      raise Error, "Il video dura #{num_it(@total)} s: il massimo è #{MAX_TOTAL} s." if @total > MAX_TOTAL
+      story = @recipe.fetch("storia", false)
+      raise Error, "«storia»: true se il video è per una storia, altrimenti false (o niente)." unless [ true, false ].include?(story)
+      if story && @total > STORY_MAX
+        raise Error, "Il video dura #{num_it(@total)} s: in una storia un video dura al massimo #{STORY_MAX} s, su Facebook e su Instagram."
+      end
+      raise Error, "Il video dura #{num_it(@total)} s: il massimo è #{MAX_TOTAL / 60} minuti (i reel di Instagram)." if @total > MAX_TOTAL
 
       finish(video)
-      @audio = build_music(@recipe["musica"]) if @recipe["musica"]
+      music = build_music(@recipe["musica"]) if @recipe["musica"]
+      @audio = build_audio(music)
       @graph = @filters.join(";")
     end
 
@@ -264,19 +292,24 @@ module Assistant
       label = "Scena #{i + 1}"
       raise Error, "#{label}: dev'essere un oggetto JSON." unless scene.is_a?(Hash)
 
-      d = number(scene["durata"], "#{label}, «durata»", SCENE_DURATION)
+      d = number(scene["durata"], "#{label}, «durata»", scene["video"] ? VIDEO_SCENE_DURATION : SCENE_DURATION)
       movement = choice(scene.fetch("movimento", "fermo"), MOVEMENTS, "#{label}, «movimento»")
       fit = choice(scene.fetch("adattamento", "riempi"), FITS, "#{label}, «adattamento»")
       zoom = number(scene.fetch("intensita", DEFAULT_ZOOM), "#{label}, «intensita»", (0.02..0.4))
 
       index =
         if scene["immagine"] && !scene["video"]
+          raise Error, "#{label}: «audio» vale solo per le scene con un «video»." if scene.key?("audio")
+
           path = readable(scene["immagine"], IMAGES, "#{label}, «immagine»")
           add_input([ "-loop", "1", "-framerate", FPS.to_s, "-t", num(d), *input_args_for(path) ])
         elsif scene["video"] && !scene["immagine"]
           path = readable(scene["video"], VIDEOS, "#{label}, «video»")
           from = number(scene.fetch("da", 0), "#{label}, «da»", (0..3600))
-          add_input([ "-ss", num(from), "-t", num(d), *input_args_for(path) ])
+          add_input([ "-ss", num(from), "-t", num(d), *input_args_for(path) ]).tap do |input|
+            sound = scene_audio(scene, path, input, label)
+            (@scene_sounds ||= {})[i] = sound if sound
+          end
         else
           raise Error, "#{label}: serve «immagine» oppure «video» (uno solo dei due)."
         end
@@ -293,7 +326,20 @@ module Assistant
       raise Error, "#{label}, «livelli»: una lista di al massimo #{MAX_LAYERS} immagini." unless layers.is_a?(Array) && layers.size <= MAX_LAYERS
 
       layers.each_with_index.reduce("b#{i}") { |current, (layer, j)| build_layer(layer, current, i, j, d, label) }
-        .then { |last| { label: last, duration: d, transition: transition(scene, i, label) } }
+        .then { |last| { label: last, duration: d, transition: transition(scene, i, label), index: i } }
+    end
+
+    # L'audio originale di uno spezzone, se la ricetta lo chiede («audio»: true), con il suo «volume».
+    def scene_audio(scene, path, input, label)
+      wanted = scene.fetch("audio", false)
+      raise Error, "#{label}, «audio»: true per tenere l'audio originale dello spezzone, false per toglierlo." unless [ true, false ].include?(wanted)
+      if scene.key?("volume") && !wanted
+        raise Error, "#{label}, «volume»: vale solo con «audio»: true."
+      end
+      return unless wanted
+      raise Error, "#{label}, «audio»: lo spezzone non ha audio." unless self.class.audio?(path, @extensions.fetch(path))
+
+      { input:, volume: number(scene.fetch("volume", 1.0), "#{label}, «volume»", (0.05..2)) }
     end
 
     # La tela su cui si muove la «telecamera»: più grande del video nella direzione dello scorrimento.
@@ -381,8 +427,14 @@ module Assistant
         default: !spec.key?("durata") }
     end
 
+    # Unisce le scene. Se almeno uno spezzone tiene il suo audio, si costruisce in parallelo la traccia delle voci:
+    # l'audio degli spezzoni, silenzio nelle altre scene, e nelle transizioni una dissolvenza incrociata lunga
+    # quanto quella delle immagini, così suono e immagine restano allineati.
     def join_scenes(streams)
+      sounds = @scene_sounds || {}
+      voices = sounds.any? ? streams.map { |scene| scene_sound(scene, sounds[scene[:index]]) } : nil
       current = streams.first[:label]
+      current_sound = voices&.first
       @total = streams.first[:duration]
       streams.each_cons(2).with_index(1) do |(previous, scene), i|
         out = "j#{i}"
@@ -394,14 +446,31 @@ module Assistant
           end
 
           @filters << "[#{current}][#{scene[:label]}]xfade=transition=#{t[:type]}:duration=#{num(t[:duration])}:offset=#{num(@total - t[:duration])}[#{out}]"
+          @filters << "[#{current_sound}][#{voices[i]}]acrossfade=d=#{num(t[:duration])}:c1=tri:c2=tri[ja#{i}]" if voices
           @total += scene[:duration] - t[:duration]
         else
           @filters << "[#{current}][#{scene[:label]}]concat=n=2:v=1:a=0,settb=1/#{FPS}[#{out}]"
+          @filters << "[#{current_sound}][#{voices[i]}]concat=n=2:v=0:a=1[ja#{i}]" if voices
           @total += scene[:duration]
         end
         current = out
+        current_sound = "ja#{i}" if voices
       end
+      @voices = current_sound
       current
+    end
+
+    # La traccia audio di una scena, lunga esattamente quanto la scena: l'audio dello spezzone (completato con
+    # il silenzio se finisce prima) oppure silenzio.
+    def scene_sound(scene, sound)
+      i, d = scene[:index], num(scene[:duration])
+      @filters << if sound
+                    "[#{sound[:input]}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo," \
+                      "volume=#{num(sound[:volume])},apad,atrim=duration=#{d},asetpts=PTS-STARTPTS[sa#{i}]"
+                  else
+                    "anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,atrim=duration=#{d},asetpts=PTS-STARTPTS[sa#{i}]"
+                  end
+      "sa#{i}"
     end
 
     # Niente dissolvenza iniziale, mai: il primo fotogramma è quello che si vede sui social prima che il video parta,
@@ -413,6 +482,28 @@ module Assistant
       chain << "fade=t=out:st=#{num([ @total - fade_out, 0 ].max)}:d=#{num(fade_out)}" if fade_out.positive?
       chain << "format=yuv420p"
       @filters << "[#{video}]#{chain.join(',')}[v]"
+    end
+
+    # La traccia audio finale [a]: la musica, l'audio degli spezzoni o tutti e due. Con tutti e due, la musica
+    # si abbassa da sola quando nello spezzone c'è suono (sidechaincompress) e torna su quando finisce, così le voci
+    # si sentono sempre. Restituisce false se il video è muto.
+    def build_audio(music)
+      unless @voices
+        @filters << "[m]anull[a]" if music
+        return !!music
+      end
+
+      fade = [ [ @recipe.fetch("dissolvenza_finale", 0.8).to_f, 0.3 ].max, @total / 2 ].min
+      # loudnorm porta gli spezzoni (registrati col telefono, spesso bassi) a un volume ben udibile.
+      voices = "[#{@voices}]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
+      if music
+        @filters << "#{voices},asplit=2[vc][vk]"
+        @filters << "[m][vk]sidechaincompress=threshold=0.02:ratio=12:attack=30:release=600[md]"
+        @filters << "[vc][md]amix=inputs=2:duration=first:normalize=0,afade=t=out:st=#{num(@total - fade)}:d=#{num(fade)}[a]"
+      else
+        @filters << "#{voices},afade=t=out:st=#{num(@total - fade)}:d=#{num(fade)}[a]"
+      end
+      true
     end
 
     def build_music(spec)
@@ -430,7 +521,7 @@ module Assistant
       # loudnorm porta tutti i brani allo stesso volume percepito, così «volume» vale allo stesso modo per tutti.
       @filters << "[#{index}:a]atrim=duration=#{num(@total)},asetpts=PTS-STARTPTS,loudnorm=I=-18:TP=-2:LRA=11," \
                   "aresample=48000,volume=#{num(volume)}," \
-                  "afade=t=in:st=0:d=0.3,afade=t=out:st=#{num(@total - fade)}:d=#{num(fade)}[a]"
+                  "afade=t=in:st=0:d=0.3,afade=t=out:st=#{num(@total - fade)}:d=#{num(fade)}[m]"
       true
     end
 

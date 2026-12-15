@@ -1371,6 +1371,25 @@ span.scaricabile { display: block; }
 .msg-archivio > strong { display: block; font-size: 12px; color: var(--tenue); margin-bottom: 4px; }
 @media (max-width: 900px) { .tappe-piano { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* Il piano in corso: le modifiche proposte da Claude (come differenze, da applicare o scartare) e le revisioni. */
+.modifiche-piano { border-left: 3px solid var(--blu); }
+.modifiche-piano h2, .revisioni-piano h2 { font-size: 15px; }
+.azioni-modifiche { display: flex; gap: 8px; flex-wrap: wrap; }
+.elenco-modifiche { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.modifica { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; font-size: 13px; line-height: 1.45;
+            border: 1px solid var(--linea); border-radius: var(--raggio); background: var(--superficie); }
+.modifica-tipo { flex: none; min-width: 58px; text-align: center; font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+                 text-transform: uppercase; padding: 2px 6px; border-radius: 999px; }
+.modifica-nuova .modifica-tipo { background: var(--verde-chiaro); color: var(--verde); }
+.modifica-cambiata .modifica-tipo { background: var(--blu-chiaro); color: var(--blu); }
+.modifica-tolta .modifica-tipo { background: var(--rosso-chiaro); color: var(--rosso); }
+.modifica del { color: var(--tenue); }
+.campi-modificati { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; }
+.modifica-documento { margin-top: 10px; font-size: 13px; }
+.modifica-documento summary { cursor: pointer; font-weight: 600; }
+.elenco-revisioni { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+.revisione-errore { color: var(--rosso); }
+
 /* Il calendario a caselle di un piano: una settimana per riga, sette giorni; accanto alla chat (poco spazio)
    diventa un elenco dei soli giorni con caselle. */
 .calendario-piano { container-type: inline-size; }

@@ -36,3 +36,6 @@
 
 # Impostazioni dell'editor (RubyMine/IntelliJ).
 /.idea/
+
+# Ambiente Python per oscurare i volti nei video (lo prepara bin/setup).
+/.venv/

@@ -13,6 +13,18 @@ module EditorialPlansHelper
   end
 
   # «dal 14 dicembre 2026 al 10 gennaio 2027 · 28 giorni», oppure «date da definire».
+  # Un campo di una casella (EditorialPlanSlot, o i valori nuovi proposti da Claude) come testo, per le modifiche.
+  def slot_field_text(slot, field)
+    value = slot.is_a?(EditorialPlanSlot) ? slot.public_send(field) : slot[field]
+    case field
+    when :publish_at then l(value, format: "%a %-d %b, %H:%M")
+    when :platforms then value.map { |platform| SocialPage::PLATFORMS.fetch(platform, platform) }.join(" e ")
+    when :format then EditorialPlanSlot::FORMATS.fetch(value, [ value ]).first
+    when :rubric then value.presence || "nessuna"
+    else value
+    end
+  end
+
   def plan_period(plan)
     return "date da definire" unless plan.period
 

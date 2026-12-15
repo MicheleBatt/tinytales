@@ -48,6 +48,13 @@ Rails.application.routes.draw do
     resources :editorial_plans, path: "piani-editoriali", only: %i[index show create] do
       patch :approve, path: "approva", on: :member
       patch :cancel, path: "annulla", on: :member
+      # Durante il piano: la revisione di Claude chiesta adesso, e le modifiche che propone (applicarle o scartarle).
+      post :review, path: "revisione", on: :member
+      patch :apply_changes, path: "modifiche/applica", on: :member
+      delete :discard_changes, path: "modifiche", on: :member
+      # A piano concluso: il bilancio di Claude (scriverlo o rifarlo) e il suo PDF.
+      post :final_report, path: "bilancio", on: :member
+      get :final_report_pdf, path: "bilancio.pdf", on: :member
       # Le caselle del calendario: si collegano al post che le realizza (o si scollegano).
       resources :slots, path: "caselle", controller: "editorial_plan_slots", only: [] do
         patch :link, path: "collega", on: :member

@@ -169,7 +169,7 @@ class EditorialPlanConversationTest < ActionDispatch::IntegrationTest
     assert_select ".assistente-intro[hidden]"
   end
 
-  test "la proposta finale compare con «Approva e avvia», che avvia il piano e chiude la conversazione" do
+  test "la proposta finale compare con «Approva e avvia», che avvia il piano; la conversazione continua durante il piano" do
     FakePlanRunner.reply = "Ecco il piano.\n```tappa\n6\n```"
     FakePlanRunner.file = { "titolo" => "Farsi conoscere", "inizio" => "2026-12-14", "fine" => "2026-12-27",
                             "documento" => "## Strategia\nUna **rubrica** a settimana.", "scelte_divergenti" => "- Niente reel, per scelta.",
@@ -193,12 +193,23 @@ class EditorialPlanConversationTest < ActionDispatch::IntegrationTest
     assert_equal 50, @plan.goals.first.baseline
     follow_redirect!
     assert_select ".avviso", /avviato/
-    assert_select ".assistente", 0
-    assert_select ".conversazione-piano summary", /2 messaggi/
+    assert_select ".assistente[data-assistant-refresh-frame-value=?]", "piano-in-corso"
+    assert_select ".assistente .msg-assistant", 1
+    assert_select "turbo-frame#piano-in-corso .revisioni-piano"
 
+    FakePlanRunner.file = nil
+    FakePlanRunner.reply = "Ho capito, va bene così."
     post organization_assistant_messages_path(@creola), params: { token: @token, plan_id: @plan.id, message: "Ancora una cosa" }
+    assert_response :success
+    assert_equal "Ho capito, va bene così.", @plan.assistant_conversation.messages.last.content
+
+    @plan.cancel!
+    post organization_assistant_messages_path(@creola), params: { token: @token, plan_id: @plan.id, message: "E ora?" }
     assert_response :unprocessable_content
-    assert_match(/non è più in preparazione/, response.parsed_body["error"])
+    assert_match(/Il piano è chiuso/, response.parsed_body["error"])
+    get organization_editorial_plan_path(@creola, @plan)
+    assert_select ".assistente", 0
+    assert_select ".conversazione-piano summary", /4 messaggi/
   end
 
   test "non si approva un piano senza proposta o con l'inizio passato; l'ospite non scrive a Claude né approva" do

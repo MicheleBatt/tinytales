@@ -42,4 +42,12 @@ class InstagramVideoTest < ActiveSupport::TestCase
     assert_equal [ "h264", "yuv420p", 1080, "aac" ], info.values_at(:codec, :pix_fmt, :width, :audio)
     assert InstagramVideo.downloadable?(info)
   end
+
+  test "un video lungo che supererebbe i 300 MB di Instagram va in una copia che ci sta" do
+    info = { codec: "h264", pix_fmt: "yuv420p", audio: "aac", width: 1080, kbps: 9000, seconds: 600, bytes: 650 * 1024 * 1024 }
+    assert_not InstagramVideo.downloadable?(info)
+    assert_operator InstagramVideo.download_kbps(info) * 600 / 8 / 1024, :<, 290, "la copia sta sotto il limite"
+    assert_equal InstagramVideo::DOWNLOAD_COPY_KBPS, InstagramVideo.download_kbps(info.merge(seconds: 60))
+    assert InstagramVideo.downloadable?(info.merge(seconds: 60, bytes: 70 * 1024 * 1024))
+  end
 end

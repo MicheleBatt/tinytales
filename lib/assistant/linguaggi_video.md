@@ -17,7 +17,7 @@ e non conta.
 > **Sa fare:** dare forza a un'idea, a un valore o a un elenco di cose belle: sono le parole a scandire il ritmo.
 - **Materiale:** poche parole forti; bastano 2–4 foto, anche non perfette, usate come accenti.
 - **Come si costruisce:** campiture di colore della tavolozza su cui le parole entrano una alla volta (un livello per parola
-  o per riga), grandi, con un carattere di carattere (Bodoni, DM Serif, Playfair in grande); fra un gruppo di parole e
+  o per riga), grandi, con un carattere di carattere fra quelli adatti al registro dell'organizzazione; fra un gruppo di parole e
   l'altro una foto a tutto schermo con una sola parola. Fra due campiture il passaggio può essere un taglio a tempo
   di musica; fra due foto restano le dissolvenze.
 - **Regole di qualità:** ogni parola resta il tempo di essere letta due volte; al massimo 3–4 parole per campitura;
@@ -30,8 +30,8 @@ e non conta.
 - **Materiale:** **una** foto bellissima e ad alta risoluzione (un luogo, un'opera, un dettaglio ricco), o due o tre della stessa
   scena. Con foto piccole o mosse non funziona: i dettagli ingranditi si sgranano.
 - **Come si costruisce:** scene ricavate da ritagli diversi della stessa foto, ognuna con un movimento lento, legate da
-  dissolvenze lunghe (2–2,5 s); una frase che si compone scena dopo scena, in un corsivo elegante (Cormorant Garamond),
-  con un velo morbido dietro.
+  dissolvenze lunghe (2–2,5 s); una frase che si compone scena dopo scena, in un carattere che invita alla calma, adatto al registro
+  dell'organizzazione, con un velo morbido dietro.
 - **Regole di qualità:** scene lunghe (9–10 s); ritagli mai ingranditi più di due volte; testo sempre leggibile sui dettagli.
 - **Logo:** in filigrana, piccolo e fermo per tutto il video, in un livello a parte (non nella foto che si muove: lo zoom
   lo taglierebbe); grande in chiusura.
@@ -74,7 +74,7 @@ e non conta.
 ### Il dato protagonista
 > **Sa fare:** rendere memorabile un fatto con un numero: un traguardo, un percorso, una misura.
 - **Materiale:** **numeri veri** e significativi (almeno due o tre); qualche foto per le pause. Senza numeri veri, non usarlo.
-- **Come si costruisce:** il numero enorme su una campitura (DM Serif, Bodoni), che si completa con livelli (una freccia,
+- **Come si costruisce:** il numero enorme su una campitura, in un carattere pieno e robusto adatto al registro, che si completa con livelli (una freccia,
   un secondo numero, una riga di spiegazione); fra un dato e l'altro una foto a tutto schermo come respiro.
 - **Regole di qualità:** un dato per scena; la spiegazione in una riga sola, sotto o accanto; il numero non tocca i bordi.
 - **Logo:** piccolo in alto nelle scene dei numeri, grande in chiusura.

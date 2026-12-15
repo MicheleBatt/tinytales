@@ -10,6 +10,9 @@
 # Ogni SHORT_STATS_EVERY rilegge anche le statistiche delle storie ancora visibili: Instagram le dà solo per 24 ore,
 # e chi non apre l'app in quelle ore le perderebbe.
 #
+# A ogni giro chiude i piani editoriali finiti e fa partire le revisioni settimanali arrivate al loro giorno e i bilanci
+# finali dei piani appena chiusi (PlanReviews).
+#
 # Se per sbaglio girano due server sullo stesso database, un lock di PostgreSQL fa lavorare un giro alla volta:
 # niente doppie pubblicazioni. Non solleva mai errori: i problemi finiscono nel log.
 class SocialScheduler
@@ -53,6 +56,7 @@ class SocialScheduler
       end
       Post.promote_due_scheduled!(now)
       refresh_story_stats(now)
+      PlanReviews.start_due!(now.to_date, now)
     end
   rescue StandardError => error
     log(:error, "giro non riuscito: #{error.class}: #{error.message}")

@@ -81,8 +81,11 @@ class PostsController < ApplicationController
     sort = @q.sorts.map { |sort| "#{sort.name} #{sort.dir}" }.join(", ")
     # Con i video l'archivio pesa anche più di un GB: si scrive su disco e si manda a pezzi (send_file), senza tenerlo
     # in memoria. Non si può cancellare prima che sia partito: lo fa l'esportazione successiva, passata un'ora.
+    # L'ora si misura con l'orologio vero del computer, non con Time.current (che nei test è spostato indietro e
+    # lasciava lì gli archivi per sempre).
     folder = Rails.root.join("tmp", "archivi").tap(&:mkpath)
-    folder.glob("*.zip").each { |old| old.delete if old.mtime < 1.hour.ago }
+    an_hour_ago = Process.clock_gettime(Process::CLOCK_REALTIME) - 3600
+    folder.glob("*.zip").each { |old| old.delete if old.mtime.to_f < an_hour_ago }
     path = folder.join("#{SecureRandom.uuid}.zip")
     PostsArchive::Exporter.new(posts, organization: @organization, filters: filters_summary, sort:).write(path)
     send_file path, type: "application/zip", disposition: "attachment",

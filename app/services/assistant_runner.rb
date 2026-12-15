@@ -256,7 +256,8 @@ class AssistantRunner
       Questa pagina crea o modifica una **storia**, non un post. Una storia:
       - **non ha testo**: non usare mai `proposta:testo`. Tutto ciò che va letto sta dentro le immagini e i video;
       - è fatta di una o più **immagini o video verticali 9:16 (1080×1920)**, che sui social escono uno dopo l'altro,
-        nell'ordine degli allegati: le immagini restano per qualche secondo (circa 5), un video dura **al massimo 60 secondi**[[limite instagram]].
+        nell'ordine degli allegati: le immagini restano per qualche secondo (circa 5), un video dura **al massimo 60 secondi**[[limite instagram]],
+        anche se la persona chiede di più (nella ricetta del video metti `"storia": true`).
         Di solito bastano 1–4 parti, e ogni parte porta una sola idea;
       - resta visibile **24 ore** e **non si programma**: la persona la pubblica con «Pubblica Ora» il giorno previsto
         (con `proposta:data` indichi quel giorno e l'ora migliore);
@@ -373,7 +374,9 @@ class AssistantRunner
         "della freschezza.\n\n#{profile.gsub(/^#/, '####')}"
     else
       "Non c'è ancora (si crea con «Analizza il contesto con Claude» nella scheda dell'organizzazione): ricava tono, " \
-        "stile e aspetto dal contesto, guardandolo con attenzione prima di scrivere."
+        "stile e aspetto dal contesto, guardandolo con attenzione prima di scrivere. In particolare i caratteri delle " \
+        "grafiche e dei video: prendili dal sito dell'organizzazione, se c'è (#{ASSISTANT_BIN} sito aspetto), con le " \
+        "stesse famiglie o le più vicine fra quelle disponibili, e scrivi nella risposta quali hai scelto e perché."
     end
     "### Profilo comunicativo di «#{organization.name}»\n\n#{text}\n\n"
   end

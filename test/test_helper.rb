@@ -4,6 +4,7 @@ require "rails/test_help"
 require_relative "support/fake_facebook_client"
 require_relative "support/fake_video_depot"
 require_relative "support/sample_videos"
+require_relative "support/fake_plan_review_runner"
 
 module ActiveSupport
   class TestCase

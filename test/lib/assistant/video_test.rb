@@ -134,7 +134,14 @@ class Assistant::VideoTest < ActiveSupport::TestCase
   test "limiti di durata, scene e transizioni" do
     refused({ "uscita" => "x.mp4", "scene" => [] }, "scene")
     refused({ "uscita" => "x.mp4", "scene" => [ scene("durata" => 20) ] }, "durata")
-    refused({ "uscita" => "x.mp4", "scene" => Array.new(5) { scene("durata" => 14, "transizione" => "taglio") } }, "massimo è 60")
+    long = Array.new(5) { scene("durata" => 14, "transizione" => "taglio") }
+    assert_equal 70, Assistant::Video.new(recipe({ "uscita" => "x.mp4", "scene" => long })).duration, "oltre i 60 secondi si può"
+    refused({ "uscita" => "x.mp4", "storia" => true, "scene" => long }, "in una storia un video dura al massimo 60 s")
+    refused({ "uscita" => "x.mp4", "storia" => "sì", "scene" => [ scene ] }, "«storia»")
+    refused({ "uscita" => "x.mp4", "scene" => Array.new(20) { scene("durata" => 15) } + [ { "video" => LOGO.sub(".png", ".mp4"), "durata" => 700 } ] },
+            /massimo è 15 minuti|scene|File non trovato/)
+    assert_equal 300, Assistant::Video.timeout(60)
+    assert_equal 1800, Assistant::Video.timeout(600)
     refused({ "uscita" => "x.mp4", "scene" => [ scene("transizione" => { "tipo" => "fade", "durata" => 2 }), scene ] },
             "più corta")
     refused({ "uscita" => "x.mp4", "scene" => [ scene("video" => LOGO) ] }, "uno solo dei due")
@@ -191,5 +198,58 @@ class Assistant::VideoTest < ActiveSupport::TestCase
   test "una traccia come file solo se allegata nella chat" do
     refused({ "uscita" => "x.mp4", "musica" => { "file" => Rails.root.join("test/fixtures/files/brano.mp3").to_s },
               "scene" => [ scene ] }, /solo file del contesto|solo tracce allegate/)
+  end
+
+  # Il volume medio (dB) di un tratto del video, letto con ffmpeg.
+  def loudness(path, from, length)
+    log = IO.popen([ "ffmpeg", "-v", "info", "-nostdin", "-ss", from.to_s, "-t", length.to_s, "-i", path.to_s,
+                     "-af", "volumedetect", "-vn", "-f", "null", "-" ], err: [ :child, :out ], &:read)
+    log[/mean_volume: (-?[\d.]+) dB/, 1]&.to_f || -120.0
+  end
+
+  test "uno spezzone può tenere il suo audio: silenzio nelle foto, voce nello spezzone, dissolvenze allineate" do
+    clip = SampleVideos.make(@outbox.join("coro.mp4"), kbps: 1000).to_s
+    v = Assistant::Video.new(recipe({ "uscita" => "voci.mp4", "dissolvenza_finale" => 0,
+                                      "scene" => [ scene("durata" => 2, "transizione" => "taglio"),
+                                                   { "video" => clip, "durata" => 2, "audio" => true, "volume" => 0.8,
+                                                     "transizione" => { "tipo" => "fade", "durata" => 0.5 } },
+                                                   scene("durata" => 2) ] }))
+    graph = v.command[v.command.index("-filter_complex") + 1]
+    assert_match "acrossfade=d=0.5", graph
+    assert_match "concat=n=2:v=0:a=1", graph
+    assert_match "volume=0.8", graph
+    assert_includes v.command, "[a]"
+    assert_equal 5.5, v.duration
+
+    v.render!
+    out = @outbox.join("voci.mp4")
+    assert_match "audio originale di 1 spezzone", v.summary
+    assert_operator loudness(out, 2.3, 1), :>, -40, "nello spezzone si sente"
+    assert_operator loudness(out, 0.2, 1.5), :<, -70, "sulla foto prima c'è silenzio"
+  end
+
+  test "con l'audio dello spezzone la musica si abbassa sotto le voci" do
+    audio = Rails.root.join("test/fixtures/files/brano.mp3").to_s
+    Assistant::Video.music_resolver = ->(_id) { { path: audio, ext: ".mp3", title: "Giornata felice" } }
+    clip = SampleVideos.make(@outbox.join("coro.mp4"), kbps: 1000).to_s
+    v = Assistant::Video.new(recipe({ "uscita" => "x.mp4", "musica" => { "brano" => 1 },
+                                      "scene" => [ scene, { "video" => clip, "durata" => 2, "audio" => true } ] }))
+    graph = v.command[v.command.index("-filter_complex") + 1]
+    assert_match "sidechaincompress", graph
+    assert_match "amix=inputs=2", graph
+  ensure
+    Assistant::Video.music_resolver = nil
+  end
+
+  test "audio degli spezzoni: solo per i video, solo se ce l'hanno; gli spezzoni possono durare fino a 60 secondi" do
+    clip = SampleVideos.make(@outbox.join("coro.mp4"), kbps: 1000).to_s
+    mute = @outbox.join("muto.mp4").to_s
+    system("ffmpeg", "-v", "error", "-y", "-i", clip, "-an", "-c", "copy", mute, exception: true)
+    refused({ "uscita" => "x.mp4", "scene" => [ scene("audio" => true) ] }, "solo per le scene con un «video»")
+    refused({ "uscita" => "x.mp4", "scene" => [ { "video" => mute, "durata" => 2, "audio" => true } ] }, "non ha audio")
+    refused({ "uscita" => "x.mp4", "scene" => [ { "video" => clip, "durata" => 2, "audio" => "sì" } ] }, "true per tenere")
+    refused({ "uscita" => "x.mp4", "scene" => [ { "video" => clip, "durata" => 2, "volume" => 0.5 } ] }, "solo con «audio»: true")
+    assert Assistant::Video.new(recipe({ "uscita" => "x.mp4", "scene" => [ { "video" => clip, "durata" => 40 } ] }))
+    refused({ "uscita" => "x.mp4", "scene" => [ scene("durata" => 20) ] }, "fra 0,5 e 15")
   end
 end

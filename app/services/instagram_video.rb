@@ -24,6 +24,9 @@ class InstagramVideo
   DOWNLOAD_MAX_WIDTH = 1920
   DOWNLOAD_MAX_KBPS = 24_000
   DOWNLOAD_COPY_KBPS = 12_000
+  # Un reel di Instagram pesa al massimo 300 MB: oltre, la copia si fa con i kbit/s che stanno in DOWNLOAD_TARGET_MB.
+  DOWNLOAD_MAX_BYTES = 290 * 1024 * 1024
+  DOWNLOAD_TARGET_MB = 260
 
   # Le caratteristiche del video: { codec:, pix_fmt:, width:, height:, kbps: } (kbps: di tutto il file).
   def self.probe(path)
@@ -40,7 +43,8 @@ class InstagramVideo
     end
 
     { codec: stream["codec_name"], pix_fmt: stream["pix_fmt"], width: stream["width"].to_i, height: stream["height"].to_i,
-      kbps: data.dig("format", "bit_rate").to_i / 1000, audio: audio_codec(path) }
+      kbps: data.dig("format", "bit_rate").to_i / 1000, audio: audio_codec(path),
+      seconds: data.dig("format", "duration").to_f, bytes: File.size(path) }
   rescue JSON::ParserError
     raise Error, "il video non si legge"
   end
@@ -60,7 +64,15 @@ class InstagramVideo
   # Va bene così com'è per Instagram che lo scarica dal deposito: dentro le specifiche dei reel.
   def self.downloadable?(info)
     info[:codec] == "h264" && %w[yuv420p yuvj420p].include?(info[:pix_fmt]) && [ nil, "aac" ].include?(info[:audio]) &&
-      info[:width] <= DOWNLOAD_MAX_WIDTH && info[:kbps].between?(1, DOWNLOAD_MAX_KBPS)
+      info[:width] <= DOWNLOAD_MAX_WIDTH && info[:kbps].between?(1, DOWNLOAD_MAX_KBPS) &&
+      info[:bytes].to_i <= DOWNLOAD_MAX_BYTES
+  end
+
+  # I kbit/s del video nella copia per il deposito: di solito DOWNLOAD_COPY_KBPS, meno se un video lungo supererebbe
+  # il peso massimo di Instagram (192 kbit/s vanno all'audio).
+  def self.download_kbps(info)
+    fitting = (DOWNLOAD_TARGET_MB * 8 * 1024 / [ info[:seconds], 1 ].max).floor - 192
+    [ DOWNLOAD_COPY_KBPS, fitting ].min.clamp(500, DOWNLOAD_COPY_KBPS)
   end
 
   # Scrive in target la copia e restituisce target; nil se l'originale va già bene.
@@ -69,7 +81,7 @@ class InstagramVideo
     if mode == :download
       return if downloadable?(info)
 
-      encode(source, target, width: DOWNLOAD_MAX_WIDTH, crf: 18, video_kbps: DOWNLOAD_COPY_KBPS, audio: "192k")
+      encode(source, target, width: DOWNLOAD_MAX_WIDTH, crf: 18, video_kbps: download_kbps(info), audio: "192k")
     else
       return if light?(info)
 

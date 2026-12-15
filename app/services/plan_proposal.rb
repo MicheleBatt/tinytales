@@ -63,7 +63,7 @@ class PlanProposal
       day = (Date.iso8601(raw["giorno"].to_s) rescue nil)
       time = raw["ora"].to_s.strip.tr(".", ":")
       publish_at = Time.zone.parse("#{day} #{time}") if day && time.match?(/\A([01]?\d|2[0-3]):[0-5]\d\z/)
-      { day:, time:, publish_at:, platforms: Array(raw["social"]).map { |p| p.to_s.downcase.strip }.uniq,
+      { id: raw["id"], day:, time:, publish_at:, platforms: Array(raw["social"]).map { |p| p.to_s.downcase.strip }.uniq,
         format: raw["formato"].to_s.downcase.strip, rubric: raw["rubrica"].to_s.squish.presence, idea: raw["idea"].to_s.strip }
     end
   end
@@ -129,24 +129,25 @@ class PlanProposal
     list = slots
     errors << "Manca il calendario: serve almeno una casella." if list.empty?
     errors << "Troppe caselle (al massimo #{MAX_SLOTS})." if list.size > MAX_SLOTS
-    list.each_with_index do |slot, index|
-      where = "Casella #{index + 1}"
-      if slot[:day].nil? then errors << "#{where}: giorno mancante o non valido (AAAA-MM-GG)."
-      elsif starts_on && ends_on && !(starts_on..ends_on).cover?(slot[:day])
-        errors << "#{where}: il #{slot[:day]} è fuori dal periodo del piano (#{starts_on} – #{ends_on})."
-      end
-      errors << "#{where}: ora mancante o non valida (HH:MM)." if slot[:day] && slot[:publish_at].nil?
-      errors << "#{where}: il #{slot[:day]} alle #{slot[:time]} è già passato." if slot[:publish_at]&.<=(Time.current)
-      errors << "#{where}: mancano i social." if slot[:platforms].empty?
-      unknown = slot[:platforms] - pages.keys
-      errors << "#{where}: social sconosciuti (#{unknown.join(', ')}). Si usano: #{pages.keys.join(', ')}." if unknown.any?
-      unless EditorialPlanSlot::FORMATS.key?(slot[:format])
-        errors << "#{where}: formato «#{slot[:format]}» sconosciuto. Si usano: #{EditorialPlanSlot::FORMATS.keys.join(', ')}."
-      end
-      errors << "#{where}: Instagram non pubblica post di solo testo." if slot[:format] == "testo" && slot[:platforms].include?("instagram")
-      errors << "#{where}: manca l'idea." if slot[:idea].blank?
-      errors << "#{where}: l'idea è troppo lunga (al massimo #{MAX_IDEA} caratteri)." if slot[:idea].length > MAX_IDEA
+    list.each_with_index { |slot, index| check_slot(slot, "Casella #{index + 1}") }
+  end
+
+  def check_slot(slot, where)
+    if slot[:day].nil? then errors << "#{where}: giorno mancante o non valido (AAAA-MM-GG)."
+    elsif starts_on && ends_on && !(starts_on..ends_on).cover?(slot[:day])
+      errors << "#{where}: il #{slot[:day]} è fuori dal periodo del piano (#{starts_on} – #{ends_on})."
     end
+    errors << "#{where}: ora mancante o non valida (HH:MM)." if slot[:day] && slot[:publish_at].nil?
+    errors << "#{where}: il #{slot[:day]} alle #{slot[:time]} è già passato." if slot[:publish_at]&.<=(Time.current)
+    errors << "#{where}: mancano i social." if slot[:platforms].empty?
+    unknown = slot[:platforms] - pages.keys
+    errors << "#{where}: social sconosciuti (#{unknown.join(', ')}). Si usano: #{pages.keys.join(', ')}." if unknown.any?
+    unless EditorialPlanSlot::FORMATS.key?(slot[:format])
+      errors << "#{where}: formato «#{slot[:format]}» sconosciuto. Si usano: #{EditorialPlanSlot::FORMATS.keys.join(', ')}."
+    end
+    errors << "#{where}: Instagram non pubblica post di solo testo." if slot[:format] == "testo" && slot[:platforms].include?("instagram")
+    errors << "#{where}: manca l'idea." if slot[:idea].blank?
+    errors << "#{where}: l'idea è troppo lunga (al massimo #{MAX_IDEA} caratteri)." if slot[:idea].length > MAX_IDEA
   end
 
   def pages = (@pages ||= @plan.organization.social_pages.index_by(&:platform))

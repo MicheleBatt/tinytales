@@ -3,6 +3,7 @@
 #   bin/assistant posts                       elenco dei post (sola lettura)
 #   bin/assistant post 12                     un post completo, con i percorsi dei file (sola lettura)
 #   bin/assistant video RICETTA.json          monta un video dalla ricetta (vedi lib/assistant/video.rb)
+#   bin/assistant oscura-video RICETTA.json   oscura i volti di uno spezzone video (vedi lib/assistant/face_blur.rb)
 #   bin/assistant grafica PAGINA.html NOME.jpg [4:5|verticale|quadrato] [trasparente]
 #                                             fotografa con Chrome una grafica scritta in HTML e CSS (lib/assistant/graphic.rb)
 #   bin/assistant fotogrammi VIDEO.mp4 [N]    un foglio con N fotogrammi del video (9 se non indicato)
@@ -10,6 +11,7 @@
 #   bin/assistant galleria CARTELLA           un foglio con le immagini e 4 fotogrammi dei video degli ultimi post
 #   bin/assistant statistiche                 i numeri letti dai social: pagine e contenuti pubblicati (sola lettura)
 #   bin/assistant piano FILE.json             controlla la proposta di piano editoriale, senza salvarla
+#   bin/assistant piano bilancio.md           controlla il bilancio finale di un piano concluso
 #   bin/assistant musica                      i brani della musicoteca (tabella music_tracks), con la loro scheda
 #   bin/assistant novita                      che cosa è cambiato nel contesto (cartella o sito) dall'ultimo giro di proposte
 #   bin/assistant facebook                    foto e video pubblicati sulla pagina Facebook della scuola
@@ -20,21 +22,22 @@
 #   bin/assistant sito scarica CARTELLA URL N [N…]       scarica foto o video della pagina nella cartella di lavoro (fino a 10)
 #   bin/assistant sito aspetto CARTELLA URL              fotografie della pagina (computer e telefono), caratteri e colori
 # I file della ricetta e i video devono stare nella cartella di lavoro della chat, dove finiscono anche i risultati.
-USAGE = "Uso: bin/assistant posts | post ID | statistiche | piano FILE.json | galleria CARTELLA | video RICETTA.json | " \
+USAGE = "Uso: bin/assistant posts | post ID | statistiche | piano FILE.json|bilancio.md | galleria CARTELLA | video RICETTA.json | " \
+        "oscura-video RICETTA.json | " \
         "grafica PAGINA.html NOME.jpg [4:5|verticale|quadrato] [trasparente] | fotogrammi VIDEO.mp4 [N] | " \
         "fotogramma VIDEO.mp4 SECONDI | musica | novita | facebook [anteprime|scarica CARTELLA ID…] | " \
         "sito pagina URL | sito anteprime|scarica CARTELLA URL N… | sito aspetto CARTELLA URL".freeze
 command, *args = ARGV
 
 case command
-when "posts", "post", "statistiche", "piano", "musica", "novita", "video"
+when "posts", "post", "statistiche", "piano", "musica", "novita", "video", "oscura-video"
   # Questi comandi usano il database: passano da Rails.
   abort USAGE unless args.size == (%w[posts statistiche musica novita].include?(command) ? 0 : 1)
   Dir.chdir(File.expand_path("..", __dir__))
   ENV.delete("DATABASE")
-  rails = [ "bin/rails", "assistant:#{command}" ]
+  rails = [ "bin/rails", "assistant:#{command == 'oscura-video' ? 'oscura_video' : command}" ]
   rails << "ID=#{args.first}" if command == "post"
-  rails << "RICETTA=#{args.first}" if command == "video"
+  rails << "RICETTA=#{args.first}" if %w[video oscura-video].include?(command)
   rails << "FILE=#{args.first}" if command == "piano"
   exec(*rails)
 when "grafica"
