@@ -516,18 +516,15 @@ export default class extends Controller {
     this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight
   }
 
-  // Un markdown minimo: paragrafi, **grassetto**, `codice`, _corsivo_, blocchi di codice e proposte.
+  // Un markdown minimo: paragrafi, titoli (#, ##, ###), elenchi (- e 1.), tabelle semplici (| a | b |), **grassetto**,
+  // `codice`, _corsivo_, blocchi di codice e proposte.
   // A risposta completa (final), con almeno due proposte, aggiunge il pulsante per applicarle tutte.
   renderInto(container, raw, withProposals, final = true) {
     container.replaceChildren()
     const parts = raw.split(/```/)
     parts.forEach((part, index) => {
       if (index % 2 === 0) {
-        part.split(/\n{2,}/).filter((p) => p.trim()).forEach((paragraph) => {
-          const p = document.createElement("p")
-          p.innerHTML = this.inline(paragraph.trim())
-          container.append(p)
-        })
+        part.split(/\n{2,}/).filter((p) => p.trim()).forEach((block) => this.renderBlock(container, block))
         return
       }
       const newline = part.indexOf("\n")
@@ -576,6 +573,65 @@ export default class extends Controller {
     })
     bar.append(button)
     return bar
+  }
+
+  // Un blocco fra due righe vuote: righe di titolo, gruppi di righe di elenco o di tabella, il resto come paragrafo.
+  renderBlock(container, block) {
+    const groups = []
+    for (const line of block.replace(/^\n+|\s+$/g, "").split("\n")) {
+      const type = /^#{1,4}\s+\S/.test(line) ? "heading"
+        : /^\s*\|.*\|\s*$/.test(line) ? "table"
+        : /^\s*[-*]\s+\S/.test(line) ? "ul"
+        : /^\s*\d+[.)]\s+\S/.test(line) ? "ol"
+        : "text"
+      const last = groups[groups.length - 1]
+      // Una riga rientrata subito dopo una voce d'elenco la continua.
+      if (type === "text" && last && (last.type === "ul" || last.type === "ol") && /^\s{2,}\S/.test(line)) {
+        last.lines[last.lines.length - 1] += `\n${line.trim()}`
+      } else if (last && last.type === type && type !== "heading") last.lines.push(line)
+      else groups.push({ type, lines: [ line ] })
+    }
+    for (const { type, lines } of groups) {
+      if (type === "heading") {
+        const level = lines[0].match(/^#+/)[0].length
+        const h = document.createElement(level <= 2 ? "h4" : "h5")
+        h.className = "msg-titolo"
+        h.innerHTML = this.inline(lines[0].replace(/^#+\s+/, "").replace(/\s+#+\s*$/, ""))
+        container.append(h)
+      } else if (type === "ul" || type === "ol") {
+        const list = document.createElement(type)
+        for (const line of lines) {
+          const li = document.createElement("li")
+          li.innerHTML = this.inline(line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, ""))
+          list.append(li)
+        }
+        container.append(list)
+      } else if (type === "table" && lines.length >= 2 && /^[\s|:-]+$/.test(lines[1])) {
+        container.append(this.table(lines))
+      } else {
+        const p = document.createElement("p")
+        p.innerHTML = this.inline(lines.join("\n").trim())
+        container.append(p)
+      }
+    }
+  }
+
+  // Una tabella markdown: la prima riga è l'intestazione, la seconda la riga di trattini; in un riquadro che scorre
+  // in orizzontale se la chat è stretta.
+  table(lines) {
+    const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim())
+    const wrap = document.createElement("div")
+    wrap.className = "msg-tabella"
+    const table = document.createElement("table")
+    const head = table.createTHead().insertRow()
+    cells(lines[0]).forEach((cell) => { const th = document.createElement("th"); th.innerHTML = this.inline(cell); head.append(th) })
+    const body = table.createTBody()
+    lines.slice(2).forEach((line) => {
+      const row = body.insertRow()
+      cells(line).forEach((cell) => { row.insertCell().innerHTML = this.inline(cell) })
+    })
+    wrap.append(table)
+    return wrap
   }
 
   inline(text) {

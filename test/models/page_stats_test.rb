@@ -28,6 +28,17 @@ class PageStatsTest < ActiveSupport::TestCase
     assert_equal 120, stats.reach_last_week
   end
 
+  test "una pagina con meno giorni di attività del periodo: un punto al giorno, non un punto solo settimanale" do
+    other = social_pages(:instagram)
+    (0...5).each { |i| other.page_metrics.create!(measured_on: @last - 4 + i, views: [ 0, 75, 121, 129, 261 ][i], reach: 10, engagements: 1) }
+    other.page_metrics.create!(measured_on: @last - 60, views: 0, reach: 0, engagements: 0) # i giorni a zero prima dell'apertura
+    stats = PageStats.new(other, period: "90")
+    assert_equal 5, stats.days_count
+    assert stats.daily?
+    assert_equal [ 0, 75, 121, 129, 261 ], stats.series(:views).map(&:last)
+    assert_in_delta 117.2, stats.daily_average(:views)
+  end
+
   test "il periodo si sceglie fra quelli previsti; uno sconosciuto vale 3 mesi" do
     assert_equal "90", PageStats.period("mille")
     assert_equal "365", PageStats.period("365")
@@ -81,13 +92,14 @@ class PageStatsTest < ActiveSupport::TestCase
     assert_match(/\Adal 22 novembre 2026 al 1 dicembre 2026\z/, stats.period_label)
   end
 
-  test "le date uguali a un periodo pronto valgono quel periodo; oltre 31 giorni per settimane" do
+  test "le date uguali a un periodo pronto valgono quel periodo; oltre 31 giorni di dati per settimane" do
+    @page.page_metrics.create!(measured_on: @last - 40, followers: 39, views: 10, reach: 4, engagements: 1)
     preset = PageStats.new(@page, period: "90")
     same = PageStats.new(@page, period: "90", from: preset.first_day, to: preset.last_day)
     assert_not same.custom?
     assert_match(/\Aultimi 3 mesi \(dal/, same.period_label)
     assert_not same.daily?
     assert_equal stats_days = same.rows.map { |row| row[:day] }, same.weekly(:views).map(&:first)
-    assert_equal 3, stats_days.size
+    assert_equal 4, stats_days.size, "le 3 settimane con i dati più quella del 40° giorno prima"
   end
 end

@@ -58,6 +58,7 @@ class PlanFinalReportTest < ActiveSupport::TestCase
     assert_match "Mancano le sezioni: «## Che cosa ha funzionato», «## Che cosa non ha funzionato»", errors.join
     assert_match "La sezione «Lezioni per il prossimo piano» è vuota", errors.join
     assert_match "troppo lungo", PlanFinalReport.check(REPORT + "x" * 12_000).join
+    assert_match "Niente tabelle", PlanFinalReport.check(REPORT + "\n| Obiettivo | Risultato |\n| --- | --- |\n").join
     assert_equal "- Più video il sabato mattina (3 su 3, dato solido).", PlanFinalReport.lessons(REPORT)
   end
 
@@ -110,6 +111,8 @@ class PlanFinalReportTest < ActiveSupport::TestCase
     assert_match "facebook followers: 50 → 60; risultato 57 — non raggiunto", prompt
     assert_match "Il video del sabato → in preparazione, post #{posts(:mensa).id} «La nostra mensa» [facebook: 240 visualizzazioni, 180 persone, 21 reazioni, 3 condivisioni]", prompt
     assert_match "Il bilancio va scritto in", prompt
+    assert_match "La strategia del piano (il documento approvato, con le modifiche applicate durante il piano):\n## Strategia\nVideo.", prompt
+    assert_match "Le scelte che si sono discostate dalla tua raccomandazione:\nnessuna.", prompt
 
     @plan.save_final_report!(REPORT)
     older = @creola.editorial_plans.create!(title: "Il primo", status: "completed", starts_on: Date.new(2026, 9, 1), ends_on: Date.new(2026, 9, 30),

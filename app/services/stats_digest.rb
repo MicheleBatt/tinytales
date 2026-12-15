@@ -47,7 +47,7 @@ class StatsDigest
     title = "## Pagina #{page.platform_label}: #{page.name}#{' (non abilitata alla pubblicazione)' unless page.connected?}"
     return "#{title}\nNessuna statistica della pagina letta finora." unless stats.data?
 
-    rows = stats.rows.last(WEEKS).map do |row|
+    rows = stats.rows(per_week: true).last(WEEKS).map do |row|
       day = row[:day]
       [ "#{I18n.l(day - 6, format: '%-d/%m/%Y')}–#{I18n.l(day, format: '%-d/%m/%Y')}", *row.values_at(:followers, :views, :reach, :engagements, :page_visits) ]
     end

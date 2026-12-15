@@ -83,7 +83,7 @@ class PostsController < ApplicationController
     # in memoria. Non si può cancellare prima che sia partito: lo fa l'esportazione successiva, passata un'ora.
     # L'ora si misura con l'orologio vero del computer, non con Time.current (che nei test è spostato indietro e
     # lasciava lì gli archivi per sempre).
-    folder = Rails.root.join("tmp", "archivi").tap(&:mkpath)
+    folder = Rails.root.join("tmp", Rails.env.test? ? "archivi-test" : "archivi").tap(&:mkpath)
     an_hour_ago = Process.clock_gettime(Process::CLOCK_REALTIME) - 3600
     folder.glob("*.zip").each { |old| old.delete if old.mtime.to_f < an_hour_ago }
     path = folder.join("#{SecureRandom.uuid}.zip")

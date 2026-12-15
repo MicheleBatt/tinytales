@@ -9,6 +9,8 @@
 #   punto è la somma dei 7 giorni fino a quel giorno, un punto ogni 7 giorni a ritroso dall'ultimo, così nessuna
 #   settimana è a metà. Le persone raggiunte in 7 giorni le conta il social (reach_week): non si sommano i giorni.
 # - I post più visti: quelli pubblicati sulla pagina nel periodo, per visualizzazioni all'ultima lettura.
+# - Se la pagina ha meno giorni di attività del periodo scelto, conta quanti ne ha (days_count): così una pagina
+#   appena aperta ha un punto al giorno anche nel periodo «3 mesi», invece di un solo punto settimanale.
 # - Le statistiche partono dal primo giorno con un po' di attività (visualizzazioni, persone, interazioni o visite):
 #   per una pagina appena aperta Facebook riempie lo storico chiesto (fino a 2 anni) con follower inventati e tutto il
 #   resto a zero, e quei giorni non vanno mostrati.
@@ -67,7 +69,10 @@ class PageStats
     custom? ? range : "ultimi #{PERIODS.fetch(period).first} (#{range})"
   end
 
-  def days_count = any? ? (last_day - first_day).to_i + 1 : 0
+  # I giorni con i dati: dal primo giorno del periodo, o dal primo con attività se la pagina è più giovane del periodo
+  # (una pagina con 5 giorni di numeri, nel periodo «3 mesi», ha 5 giorni: un punto al giorno, non un punto solo per la
+  # sua unica settimana).
+  def days_count = any? ? (last_day - @metrics.first.measured_on).to_i + 1 : 0
   def daily? = days_count <= DAILY_UP_TO
 
   # [[Date, follower], …]
@@ -125,12 +130,13 @@ class PageStats
 
   # Le righe della tabella dei dati (PDF): giorno per giorno o per settimane, come i grafici, senza quelle tutte vuote.
   # [{ day:, followers:, views:, reach:, engagements:, page_visits: }, …]
-  def rows
+  # per_week: true per avere sempre le settimane (il riepilogo per Claude, StatsDigest).
+  def rows(per_week: !daily?)
     by_day = @metrics.index_by(&:measured_on)
-    days = daily? ? @metrics.map(&:measured_on) : week_ends
+    days = per_week ? week_ends : @metrics.map(&:measured_on)
     days.map do |day|
       { day:, followers: by_day[day]&.followers,
-        **%i[views reach engagements page_visits].index_with { |field| daily? ? by_day[day]&.public_send(field) : week_value(field, day) } }
+        **%i[views reach engagements page_visits].index_with { |field| per_week ? week_value(field, day) : by_day[day]&.public_send(field) } }
     end.reject { |row| row.except(:day).values.all?(&:nil?) } # le settimane senza nessun dato non servono
   end
 

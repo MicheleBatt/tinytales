@@ -176,6 +176,17 @@ class PlanReviewTest < ActiveSupport::TestCase
     assert_equal 1, @plan.reviews.reload.size
   end
 
+  test "lo stato del piano per Claude regge le misure intere (i follower) e un errore interno arriva alla revisione" do
+    social_pages(:facebook).page_metrics.create!(measured_on: Date.new(2026, 12, 5), followers: 55)
+    prompt = PlanRunner.new(@conversation).prompt("Ciao")
+    assert_match "facebook followers: 50 → 60; finora 55 (50% della strada)", prompt
+
+    FakePlanReviewRunner.file = ->(_conversation) { raise ArgumentError, "rotto" }
+    review = PlanReviews.start!(@plan, trigger: "manual")
+    assert review.failed?
+    assert_equal "errore interno dell'app (ArgumentError: rotto)", review.error
+  end
+
   test "il Claude del piano in corso riceve andamento, calendario con id e caselle bloccate, revisioni e modifiche in attesa" do
     @plan.reviews.create!(trigger: "auto", covered_from: Date.new(2026, 12, 1), covered_to: Date.new(2026, 12, 7), status: "done")
     @plan.propose_changes!(file)

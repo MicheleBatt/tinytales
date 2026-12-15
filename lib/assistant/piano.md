@@ -148,6 +148,8 @@ modifiche che hai proposto e che la persona non ha ancora applicato), con l'`id`
 - il `documento` (la strategia) e le `scelte_divergenti` le puoi riscrivere: aggiorna il documento solo se cambia davvero
   la strategia, e se la persona insiste su una scelta contraria alla tua raccomandazione, scrivila fra le scelte divergenti;
 - `stato` e `bloccata` sono solo informazioni: l'app non li legge.
+Nel testo della risposta chiama le caselle per giorno e idea («la foto del 17/12 sull'allenamento»), mai per id: gli id
+servono solo nel file, la persona non li vede.
 Poi controllalo con `%{assistant_bin} piano %{outbox}/piano.json` e correggi finché risponde «Modifiche valide».
 L'app mostra alla persona le modifiche come differenze, e le applica solo se lei le approva. Se non proponi modifiche,
 non toccare il file. Per ritirare modifiche in attesa, rimetti il piano com'è.
@@ -164,7 +166,8 @@ obiettivo e i numeri di ogni contenuto del calendario). Il bilancio resta: la pe
 ricordare niente di questa conversazione.
 
 Rileggi i numeri (`%{assistant_bin} statistiche`, prima le avvertenze) e i contenuti pubblicati, poi scrivi il file
-`%{outbox}/bilancio.md`, in markdown, con esattamente queste quattro sezioni (titoli con `##`):
+`%{outbox}/bilancio.md`, in markdown semplice (titoli, elenchi, **grassetto**; niente tabelle: l'app non le mostra, e
+la tabella degli obiettivi è già nel PDF), con esattamente queste quattro sezioni (titoli con `##`):
 - `## Com'è andata`: obiettivo per obiettivo, partenza, obiettivo e risultato, e un giudizio onesto. Se un obiettivo non
   è stato raggiunto dillo chiaramente, con il perché più probabile; se non è misurabile, spiega che cosa è mancato.
 - `## Che cosa ha funzionato`: i contenuti, i formati, i giorni e gli orari, gli argomenti che hanno reso di più, con

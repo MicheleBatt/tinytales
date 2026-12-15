@@ -20,6 +20,9 @@ module PlanFinalReport
     missing = SECTIONS.reject { |title| headings(text).include?(normalize(title)) }
     errors << "Mancano le sezioni: #{missing.map { |title| "«## #{title}»" }.join(', ')}." if missing.any?
     errors << "La sezione «#{LESSONS}» è vuota." if missing.exclude?(LESSONS) && section(text, LESSONS).blank?
+    if text.lines.any? { |line| line.match?(/\A\s*\|.*\|\s*\z/) }
+      errors << "Niente tabelle: l'app non le sa mostrare (i numeri degli obiettivi sono già in tabella nel PDF). Usa elenchi."
+    end
     errors
   end
 

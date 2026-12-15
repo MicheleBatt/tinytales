@@ -127,6 +127,9 @@ class PlanRunner < AssistantRunner
     end
     reviews = plan.reviews.reject(&:final?).reject(&:running?)
     lines.push("", "Revisioni fatte durante il piano: " + (reviews.any? ? reviews.map { |r| "#{r.created_at.to_date} (#{r.trigger_label}#{', non riuscita' if r.failed?})" }.join("; ") : "nessuna") + ".")
+    lines.push("", "La strategia del piano (il documento approvato, con le modifiche applicate durante il piano):", plan.document.to_s.strip)
+    lines.push("", "Le scelte che si sono discostate dalla tua raccomandazione:", plan.deviations.presence&.strip || "nessuna.")
+    lines << ""
     lines << (plan.final_report.present? ? "C'è già un bilancio salvato: è in #{@conversation.outbox.join(PlanFinalReport::FILE)}. Aggiornalo lì." :
                                            "Il bilancio va scritto in #{@conversation.outbox.join(PlanFinalReport::FILE)}.")
     lines.join("\n")
@@ -174,5 +177,6 @@ class PlanRunner < AssistantRunner
     end
   end
 
-  def value(number) = number.nil? ? "—" : number.to_s("F").sub(/\.0\z/, "")
+  # Un numero per Claude: 57, 12.5, — (le misure arrivano come interi, decimali o BigDecimal).
+  def value(number) = number.nil? ? "—" : number.to_d.to_s("F").sub(/\.0\z/, "")
 end

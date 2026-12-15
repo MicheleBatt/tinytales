@@ -31,6 +31,10 @@ module AssistantReply
         job.emit(event)
       end
     end
+  rescue StandardError => error
+    # L'errore lo registra ClaudeTask; qui serve che chi aspetta la risposta (per esempio una revisione) sappia che cos'è.
+    done = { type: "done", error: "errore interno dell'app (#{error.class}: #{error.message.truncate(200)})" }
+    raise
   ensure
     reply << "\n\n_(risposta interrotta)_" if job.stopped? && reply.present?
     saved = ClaudeTask.app { save(conversation, reply, known) }

@@ -6,6 +6,10 @@ require_relative "support/fake_video_depot"
 require_relative "support/sample_videos"
 require_relative "support/fake_plan_review_runner"
 
+# Gli archivi ZIP esportati nei test hanno una cartella loro (vedi PostsController#export): si svuota alla fine della
+# suite, dopo tutti i processi paralleli (cancellarli test per test toglieva i file ad altri test ancora in corso).
+Minitest.after_run { FileUtils.rm_rf(Rails.root.join("tmp/archivi-test")) }
+
 module ActiveSupport
   class TestCase
     # Run tests in parallel with specified workers
