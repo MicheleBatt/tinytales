@@ -1,8 +1,8 @@
 require "test_helper"
 
-# All'avvio dell'app si eliminano le chat senza post ferme da più di 30 giorni (aperte su «Nuovo post» e mai salvate).
+# All'avvio dell'app si eliminano le chat senza post ferme da più di 7 giorni (aperte su «Nuovo post» e mai salvate).
 class AssistantConversationCleanupTest < ActiveSupport::TestCase
-  def chat(post: nil, idle: 31.days)
+  def chat(post: nil, idle: 8.days)
     conversation = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, post:)
     message = conversation.messages.create!(role: "assistant", content: "Ecco la grafica")
     message.files.attach(io: file_fixture("sample.jpg").open, filename: "grafica.jpg", content_type: "image/jpeg")
@@ -10,9 +10,9 @@ class AssistantConversationCleanupTest < ActiveSupport::TestCase
     conversation
   end
 
-  test "elimina con messaggi e file le chat senza post ferme da più di 30 giorni, e solo quelle" do
+  test "elimina con messaggi e file le chat senza post ferme da più di 7 giorni, e solo quelle" do
     old = chat
-    recent = chat(idle: 10.days)
+    recent = chat(idle: 5.days)
     with_post = chat(post: posts(:mensa))
     busy = chat
     CLAUDE_TASKS_LOCK.synchronize { CLAUDE_TASKS_LIVE[AssistantMessagesController.task_key(busy.token)] = :al_lavoro }
@@ -29,8 +29,8 @@ class AssistantConversationCleanupTest < ActiveSupport::TestCase
   end
 
   test "il margine si può cambiare (bin/rails assistant:cleanup GIORNI=…)" do
-    recent = chat(idle: 10.days)
+    recent = chat(idle: 5.days)
     assert_empty AssistantConversation.cleanup_orphans!
-    assert_equal [ recent.token ], AssistantConversation.cleanup_orphans!(older_than: 7.days)
+    assert_equal [ recent.token ], AssistantConversation.cleanup_orphans!(older_than: 3.days)
   end
 end

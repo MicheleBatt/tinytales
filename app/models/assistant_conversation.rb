@@ -39,7 +39,7 @@ class AssistantConversation < ApplicationRecord
   def self.accepted_extensions = UPLOAD_KINDS.values.flatten
 
   # Le chat senza post si tengono per questo tempo dall'ultima attività, poi si eliminano con i loro file.
-  ORPHAN_RETENTION = 30.days
+  ORPHAN_RETENTION = 7.days
 
   # Elimina le chat senza post (aperte su «Nuovo post» e mai salvate) ferme da più di older_than, con messaggi e file;
   # salta quelle in cui Claude sta ancora lavorando. Restituisce i token eliminati. Gira all'avvio dell'app

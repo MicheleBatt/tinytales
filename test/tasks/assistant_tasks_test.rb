@@ -73,21 +73,21 @@ class AssistantTasksTest < ActiveSupport::TestCase
     ENV.delete("FILE")
   end
 
-  test "la pulizia cancella solo le chat senza post ferme da più del limite (30 giorni, come all'avvio dell'app)" do
-    vecchia = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, updated_at: 40.days.ago)
-    media = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, updated_at: 20.days.ago)
-    recente = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, updated_at: 2.days.ago)
+  test "la pulizia cancella solo le chat senza post ferme da più del limite (7 giorni, come all'avvio dell'app)" do
+    vecchia = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, updated_at: 10.days.ago)
+    media = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, updated_at: 5.days.ago)
+    recente = organizations(:creola).assistant_conversations.create!(token: SecureRandom.uuid, updated_at: 1.day.ago)
     output = perform_enqueued_jobs { run_task("assistant:cleanup") }
 
-    assert_match(/ferme da più di 30 giorni eliminate: 1/, output)
+    assert_match(/ferme da più di 7 giorni eliminate: 1/, output)
     assert_match vecchia.token, output
     assert_not AssistantConversation.exists?(vecchia.id)
     assert AssistantConversation.exists?(media.id)
     assert AssistantConversation.exists?(recente.id)
     assert AssistantConversation.exists?(@conversation.id), "quelle legate a un post restano"
 
-    ENV["GIORNI"] = "14"
-    assert_match(/ferme da più di 14 giorni eliminate: 1/, perform_enqueued_jobs { run_task("assistant:cleanup") })
+    ENV["GIORNI"] = "3"
+    assert_match(/ferme da più di 3 giorni eliminate: 1/, perform_enqueued_jobs { run_task("assistant:cleanup") })
     assert_not AssistantConversation.exists?(media.id)
     assert AssistantConversation.exists?(recente.id)
   ensure
