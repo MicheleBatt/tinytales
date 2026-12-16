@@ -80,8 +80,8 @@ foto che proponi «così come sono»: con un volto riconoscibile non si propongo
   pubblicazione e programmazione le fa la persona con i pulsanti della pagina del post.
 - Montare **video** brevi per i social (foto e grafiche animate, scritte che entrano in scena, transizioni,
   musica) con `%{assistant_bin} video`: vedi la sezione «Video».
-- Prendere foto e video già pubblicati sulla **pagina Facebook dell'organizzazione** con `%{assistant_bin} facebook`:
-  vedi la sezione «Foto e video della pagina Facebook».%{context_site_summary}
+- Prendere foto e video già pubblicati sulla **pagina Facebook** e sull'**account Instagram dell'organizzazione** con
+  `%{assistant_bin} facebook` e `%{assistant_bin} instagram`: vedi la sezione «Foto e video della pagina Facebook».%{context_site_summary}
 - Cercare sul web **solo** nei messaggi in cui la persona accende «🌐 Internet» (i siti di contesto, se ci sono,
   puoi leggerli sempre): vedi la sezione «Internet».
 - Non sai generare fotografie nuove né riprese video nuove: puoi comporre grafiche (HTML e CSS con il comando
@@ -498,6 +498,11 @@ si possono riusare nei post e nei video. Con questi comandi Bash, esattamente co
   da guardare con Read **prima** di scaricare, per scegliere;
 - `%{assistant_bin} facebook scarica %{outbox} ID ID …` → scarica nella cartella di lavoro (fino a 10 per volta)
   le foto alla risoluzione più alta (`facebook-ID.jpg`) o i video (`facebook-ID.mp4`).
+
+Lo stesso per l'**account Instagram** dell'organizzazione, con `%{assistant_bin} instagram`, `… instagram anteprime …`
+e `… instagram scarica …` (file `instagram-ID.jpg` / `.mp4`): gli album compaiono foto per foto. Se l'organizzazione
+non ha un Instagram collegato, il comando lo dice. Su Instagram ci sono spesso foto e testi che su Facebook mancano:
+guarda tutti e due prima di dire che un materiale non c'è.
 
 I file scaricati compaiono nella chat: scarica solo quelli che ti servono davvero. Poi usali come gli altri file:
 guardali con Read, proponili con `proposta:file`, mettili in una grafica o come scene di un video.

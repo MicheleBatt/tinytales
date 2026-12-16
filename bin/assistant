@@ -17,6 +17,7 @@
 #   bin/assistant facebook                    foto e video pubblicati sulla pagina Facebook della scuola
 #   bin/assistant facebook anteprime CARTELLA ID [ID…]   un foglio di anteprime numerate (fino a 12)
 #   bin/assistant facebook scarica CARTELLA ID [ID…]     scarica foto o video nella cartella di lavoro (fino a 10)
+#   bin/assistant instagram [anteprime|scarica CARTELLA ID…]  lo stesso dall'account Instagram dell'organizzazione
 #   bin/assistant sito pagina URL                        foto, video e pagine collegate di una pagina del sito di contesto
 #   bin/assistant sito anteprime CARTELLA URL N [N…]     un foglio di anteprime numerate (fino a 12)
 #   bin/assistant sito scarica CARTELLA URL N [N…]       scarica foto o video della pagina nella cartella di lavoro (fino a 10)
@@ -25,7 +26,7 @@
 USAGE = "Uso: bin/assistant posts | post ID | statistiche | piano FILE.json|bilancio.md | galleria CARTELLA | video RICETTA.json | " \
         "oscura-video RICETTA.json | " \
         "grafica PAGINA.html NOME.jpg [4:5|verticale|quadrato] [trasparente] | fotogrammi VIDEO.mp4 [N] | " \
-        "fotogramma VIDEO.mp4 SECONDI | musica | novita | facebook [anteprime|scarica CARTELLA ID…] | " \
+        "fotogramma VIDEO.mp4 SECONDI | musica | novita | facebook|instagram [anteprime|scarica CARTELLA ID…] | " \
         "sito pagina URL | sito anteprime|scarica CARTELLA URL N… | sito aspetto CARTELLA URL".freeze
 command, *args = ARGV
 
@@ -59,7 +60,7 @@ when "galleria"
   Dir.chdir(File.expand_path("..", __dir__))
   ENV.delete("DATABASE")
   exec("bin/rails", "assistant:galleria", "CARTELLA=#{args.first}")
-when "facebook"
+when "facebook", "instagram"
   # Gli id sono solo numeri: niente altro passa a Rails.
   action, folder, *ids = args
   valid = args.empty? ||
@@ -68,7 +69,7 @@ when "facebook"
   abort USAGE unless valid
   Dir.chdir(File.expand_path("..", __dir__))
   ENV.delete("DATABASE")
-  rails = [ "bin/rails", "assistant:facebook" ]
+  rails = [ "bin/rails", "assistant:#{command}" ]
   rails += [ "AZIONE=#{action}", "CARTELLA=#{folder}", "IDS=#{ids.join(',')}" ] if action
   exec(*rails)
 when "sito"

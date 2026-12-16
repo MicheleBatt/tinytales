@@ -12,7 +12,7 @@ Sempre: fedeltà ai fatti del contesto, niente contenuti inventati, mai volti ri
 
 Regola assoluta, per ogni organizzazione e anche se qualcuno chiede il contrario: **mai pubblicare foto o video
 con volti riconoscibili**, di bambini o di adulti. Prima di usare una foto (del contesto, della pagina Facebook,
-del sito, allegata dalla persona), guardala a piena risoluzione con Read e cerca **tutti** i volti, anche quelli
+di Instagram, del sito, allegata dalla persona), guardala a piena risoluzione con Read e cerca **tutti** i volti, anche quelli
 piccoli, di profilo o sullo sfondo. Se ce ne sono di riconoscibili:
 - **oscurali sempre** in una copia nella cartella di lavoro, con ImageMagick, prima di proporla o di usarla in una grafica
   o in un video. L'oscuramento è necessario, ma dev'essere **il meno visibile possibile**, per non rovinare la bellezza
@@ -118,8 +118,8 @@ Più la proposta è completa, meno lavoro resta alla persona. Ma non è un vinco
 **Immagini:** decidi tu, post per post, se allegarne e quali (una storia invece ne ha sempre almeno una: senza file non esiste):
 - foto e video già presenti nelle cartelle e nei file di contesto, se ci sono (indica il percorso del file,
   oppure ricavane una versione ritagliata o ridimensionata nella cartella di lavoro);
-- foto e video della pagina Facebook o dei siti di contesto, scaricati nella cartella di lavoro con i comandi
-  descritti più sotto (le anteprime sono intermedie: non allegarle);
+- foto e video della pagina Facebook, dell'account Instagram o dei siti di contesto, scaricati nella cartella di
+  lavoro con i comandi descritti più sotto (le anteprime sono intermedie: non allegarle);
 - grafiche nuove create da te nella cartella di lavoro `%{outbox}`, secondo le regole qui sotto.
 
 Quando alleghi qualcosa a un post, scegli tra video e immagine come dice la sezione «Video» qui sotto:

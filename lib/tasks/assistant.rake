@@ -147,6 +147,24 @@ namespace :assistant do
     abort "Errore: #{e.message}"
   end
 
+  desc "Foto e video dell'account Instagram dell'organizzazione (per l'assistente): elenco, anteprime o scaricamento"
+  task instagram: :environment do
+    media = InstagramMedia.for(assistant_organization)
+    ids = ENV.fetch("IDS", "").split(",")
+    case ENV["AZIONE"]
+    when nil, "" then puts media.listing
+    when "anteprime" then puts media.previews!(ENV.fetch("CARTELLA"), ids)
+    when "scarica"
+      saved = media.download!(ENV.fetch("CARTELLA"), ids)
+      puts "Scaricati nella cartella di lavoro:", *saved.map { |path| "- #{path}" }
+    else abort "AZIONE sconosciuta: #{ENV['AZIONE']}"
+    end
+  rescue KeyError
+    abort "Indica la cartella di lavoro: CARTELLA=/percorso"
+  rescue FacebookMedia::Error => e
+    abort "Errore: #{e.message}"
+  end
+
   desc "Foto e video dei siti di contesto dell'organizzazione (per l'assistente): una pagina, anteprime o scaricamento"
   task sito: :environment do
     site = ContextSite.new(assistant_organization)

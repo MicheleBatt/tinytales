@@ -9,6 +9,7 @@ require "open3"
 # - solo dai server di Meta (fbcdn.net, e cdninstagram.com per i post importati da Instagram), in https, senza rimandi;
 # - solo immagini e video, riconosciuti dal contenuto del file, entro un limite di dimensione;
 # - si scrive solo nella cartella di lavoro di una chat (o di una richiesta di proposte).
+# InstagramMedia fa lo stesso con l'account Instagram dell'organizzazione (bin/assistant instagram).
 class FacebookMedia
   class Error < StandardError; end
 
@@ -38,21 +39,27 @@ class FacebookMedia
     @client = client || FacebookGraph::Client.new(page.access_token)
   end
 
+  # Il nome del social, nei nomi dei file e nei messaggi.
+  def source_name = "facebook"
+  def source_label = "della pagina Facebook «#{@page.name}»"
+
   # Foto e video della pagina, dai più recenti.
   def items
     @items ||= (photos + videos).sort_by { |item| item.created_at || Time.at(0) }.reverse.first(MAX_ITEMS)
   end
 
   def listing
-    return "La pagina Facebook non ha foto né video." if items.empty?
+    return "Niente foto né video #{source_label}." if items.empty?
 
     lines = items.map do |item|
-      size = item.video? ? "#{item.duration.to_f.round} s" : "#{item.width}×#{item.height}"
+      size = if item.video? then item.duration ? "#{item.duration.to_f.round} s" : "-"
+             else item.width ? "#{item.width}×#{item.height}" : "-"
+             end
       date = item.created_at ? I18n.l(item.created_at.to_date, format: :default) : "?"
       text = item.text.to_s.squish.truncate(90).presence || "(senza testo)"
       "#{item.kind} #{item.id} | #{date} | #{size} | #{text}"
     end
-    "#{items.count { |i| !i.video? }} foto e #{items.count(&:video?)} video della pagina «#{@page.name}», dai più recenti " \
+    "#{items.count { |i| !i.video? }} foto e #{items.count(&:video?)} video #{source_label}, dai più recenti " \
       "(tipo id | data | dimensioni | testo del post):\n#{lines.join("\n")}"
   end
 
@@ -62,9 +69,9 @@ class FacebookMedia
     chosen = find!(ids, MAX_PREVIEWS)
     thumbs = []
     chosen.each_with_index do |item, i|
-      thumbs << fetch_media(item.preview, File.join(outbox, "_anteprima-facebook-#{i + 1}"), MAX_IMAGE_SIZE, images_only: true)
+      thumbs << fetch_media(item.preview, File.join(outbox, "_anteprima-#{source_name}-#{i + 1}"), MAX_IMAGE_SIZE, images_only: true)
     end
-    sheet = File.join(outbox, "_anteprime-facebook.jpg")
+    sheet = File.join(outbox, "_anteprime-#{source_name}.jpg")
     labels = chosen.each_with_index.flat_map { |item, i| [ "-label", "#{i + 1} · #{item.kind} #{item.id}", thumbs[i] ] }
     run_montage([ "montage", "-font", FONT, "-pointsize", "14", *labels, "-tile", "4x", "-geometry", "260x260>+8+8",
                   "-background", "white", "jpg:#{sheet}" ])
@@ -74,11 +81,12 @@ class FacebookMedia
     thumbs&.each { |path| File.delete(path) if File.exist?(path) }
   end
 
-  # Scarica le foto (alla risoluzione più alta) o i video nella cartella di lavoro: facebook-<id>.jpg / .mp4.
+  # Scarica le foto (alla risoluzione più alta) o i video nella cartella di lavoro: facebook-<id>.jpg / .mp4
+  # (instagram-<id>… per Instagram).
   def download!(dir, ids)
     outbox = self.class.outbox!(dir)
     find!(ids, MAX_DOWNLOADS).map do |item|
-      base = File.join(outbox, "facebook-#{item.id}")
+      base = File.join(outbox, "#{source_name}-#{item.id}")
       fetch_media(item.source, base, item.video? ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE)
     end
   end
@@ -141,14 +149,14 @@ class FacebookMedia
     raise Error, "Gli id sono numeri, come compaiono nell'elenco." unless ids.all? { |id| id.match?(ID) }
 
     ids.map do |id|
-      items.find { |item| item.id == id } or raise Error, "L'id #{id} non è fra le foto e i video della pagina della scuola."
+      items.find { |item| item.id == id } or raise Error, "L'id #{id} non è fra le foto e i video #{source_label}."
     end
   end
 
   # Scarica nel file «base + estensione giusta»; prima in un file «_…» provvisorio, rinominato solo se va bene.
   def fetch_media(url, base, max_size, images_only: false)
     uri = URI(url.to_s)
-    raise Error, "Facebook non ha dato l'indirizzo del file." unless uri.is_a?(URI::HTTPS) && uri.host.to_s.match?(CDN_HOST)
+    raise Error, "#{source_name.capitalize} non ha dato l'indirizzo del file." unless uri.is_a?(URI::HTTPS) && uri.host.to_s.match?(CDN_HOST)
 
     partial = File.join(File.dirname(base), "_scarico-#{File.basename(base)}")
     (fetcher || method(:http_fetch)).call(uri, partial, max_size)
