@@ -450,6 +450,12 @@ h1, h2, h3 { font-family: var(--titoli); font-weight: 600; line-height: 1.25; te
 .evento-published { --colore-stato: var(--verde); --sfondo-stato: var(--verde-chiaro); }
 .evento-late { --colore-stato: var(--rosso); --sfondo-stato: var(--rosso-chiaro); }
 
+/* Trascinamento su un altro giorno (controller calendar-move): i giorni passati si spengono, quello sotto la card si accende. */
+.evento[draggable="true"] { cursor: grab; }
+.evento-trascinato, .evento-in-spostamento { opacity: .45; }
+.calendario-in-trascinamento .giorno[data-giorno]:not([data-accetta]) { opacity: .45; cursor: not-allowed; }
+.giorno.giorno-bersaglio { background: var(--blu-chiaro); box-shadow: inset 0 0 0 2px var(--blu); }
+
 .calendario-senza-data { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 8px 12px; border-top: 1px solid var(--linea); }
 .calendario-senza-data-titolo { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tenue); margin-right: 4px; }
 .calendario-senza-data .evento { max-width: 260px; }

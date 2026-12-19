@@ -24,6 +24,7 @@ class SuggestionRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "## Grafiche: idea, impatto e bellezza"
     assert_includes prompt, "### 3. Freschezza: ogni post sorprende", "anche le regole d'oro"
     assert_includes prompt, "galleria #{@batch.outbox}", "la galleria nella cartella delle proposte"
+    assert_includes prompt, "**Mai foto dentro un arco.** Nelle grafiche e nei video"
     assert_includes prompt, "### Il ritocco delle foto", "anche il ritocco delle foto"
     assert_includes prompt, "e per quelle che alleghi da sole al post", "anche le foto senza grafica"
     assert_includes prompt, "-level 1%,97%,1.15", "il %% del modello diventa %"

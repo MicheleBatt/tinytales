@@ -9,7 +9,7 @@ class PostsController < ApplicationController
                           "video" => "con almeno un video", "none" => "senza immagini né video" }.freeze
 
   before_action :promote_due_scheduled, only: %i[index show preview report stats]
-  before_action :set_post, only: %i[show preview edit update destroy publish schedule unpublish resync publish_missed]
+  before_action :set_post, only: %i[show preview edit update destroy publish schedule unpublish reschedule resync publish_missed]
   before_action :set_social_pages, only: %i[index new create edit update]
   before_action :set_assistant, only: %i[new create edit update]
 
@@ -195,6 +195,25 @@ class PostsController < ApplicationController
       notice += " Su #{app_scheduled_platforms(@post)} #{@post.story? ? 'la' : 'lo'} pubblica l'app: a quell'ora tienila accesa."
     end
     sync(notice:, failure: "Programmazione non riuscita") { |s| s.schedule! }
+  end
+
+  # Dal calendario: il post trascinato su un altro giorno (giorno=AAAA-MM-GG), da oggi in poi; l'ora resta la stessa
+  # (una bozza senza data prende Post::DEFAULT_TIME).
+  # Un programmato si sposta anche sui social; se un social rifiuta, resta alla data di prima.
+  def reschedule
+    return refuse_imported if @post.imported?
+
+    failure = "Spostamento non riuscito"
+    day = (Date.iso8601(params[:giorno].to_s) rescue nil)
+    return fail_with("Il giorno scelto non è valido.", title: failure) unless day
+    return fail_with("Non si può spostare in un giorno passato.", title: failure) if day < Date.current
+
+    time = @post.publish_at_on(day)
+    notice = "#{@post.kind_label} «#{@post.title}» spostat#{@post.story? ? 'a' : 'o'} a #{I18n.l(time, format: :long)}" \
+             "#{', anche sui social' if @post.scheduled?}."
+    notice += " L'ora è quella predefinita: se serve, cambiala con «Modifica»." unless @post.publish_at
+    notice += " Quell'ora però è già passata: prima di programmare cambiala." if @post.draft? && time <= Time.current
+    sync(notice:, failure:) { |s| s.reschedule!(time) }
   end
 
   # Le pagine dove un programmato non è uscito perché l'app era spenta: si pubblica adesso, su richiesta.

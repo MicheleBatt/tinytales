@@ -87,10 +87,12 @@ document.addEventListener("turbo:submit-start", (event) => {
 // Se no: un form con errori (422) torna con la pagina e i suoi messaggi, e il velo sparisce;
 // per un'azione dal popup senza risposta utile (rete, errore del server) il velo mostra l'errore.
 document.addEventListener("turbo:submit-end", (event) => {
-  if (event.detail.success || !overlay?.isConnected) return
+  // data-busy-errors: un form senza una pagina sua in cui mostrare l'errore (il trascinamento nel calendario).
+  const ownErrors = event.target.hasAttribute?.("data-busy-errors")
+  if (event.detail.success || !(overlay?.isConnected || ownErrors)) return
 
   const status = event.detail.fetchResponse?.statusCode
-  if (fromPopup && status !== 422) {
+  if ((fromPopup || ownErrors) && status !== 422) {
     showError(status ? `Il server ha risposto con un errore (${status}). Riprova tra poco; se succede ancora, apri il post e riprova da lì.`
                      : "La richiesta non è arrivata: controlla la connessione e riprova.")
   } else {

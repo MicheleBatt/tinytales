@@ -203,9 +203,9 @@ class PostStatusTest < ActionDispatch::IntegrationTest
 
   test "il calendario apre i post in un popup, con anteprima, bottoni e link ai social" do
     get organization_posts_path(organizations(:creola)), params: { vista: "calendario", mese: "2026-11" }
-    assert_select ".calendario[data-controller=post-preview] dialog.popup-anteprima"
-    assert_select ".giorno a.evento[data-action='post-preview#open'][data-preview-url='#{preview_organization_post_path(organizations(:creola), posts(:mensa))}']"
-    assert_select ".calendario-senza-data a.evento[data-action='post-preview#open']"
+    assert_select ".calendario[data-controller~=post-preview] dialog.popup-anteprima"
+    assert_select ".giorno a.evento[data-action^='post-preview#open'][data-preview-url='#{preview_organization_post_path(organizations(:creola), posts(:mensa))}']"
+    assert_select ".calendario-senza-data a.evento[data-action^='post-preview#open']"
 
     back = "/organizzazioni/#{organizations(:creola).id}/posts?vista=calendario&mese=2026-11"
     get preview_organization_post_path(organizations(:creola), posts(:promemoria)), params: { return_to: back }

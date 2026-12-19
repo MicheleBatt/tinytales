@@ -1,6 +1,8 @@
 <%# Vista a calendario: un mese alla volta, a settimane da lunedì a domenica.
-    Ogni giorno è un riquadro con i suoi post, colorati per stato. %>
-<section class="calendario" data-controller="post-preview" aria-label="Calendario dei post di <%= l(@month, format: "%B %Y") %>">
+    Ogni giorno è un riquadro con i suoi post, colorati per stato. Chi può modificare i contenuti trascina bozze e
+    programmati su un altro giorno, da oggi in poi (controller calendar-move), anche le bozze senza data; i pubblicati non si spostano. %>
+<% can_move = can?(:edit_content, @organization) %>
+<section class="calendario" data-controller="post-preview<%= " calendar-move" if can_move %>" aria-label="Calendario dei post di <%= l(@month, format: "%B %Y") %>">
   <div class="calendario-barra">
     <div class="calendario-nav">
       <%= link_to "‹", calendar_month_path(@month.prev_month), class: "bottone bottone-icona", title: "Mese precedente",
@@ -38,12 +40,15 @@
       <% posts = @calendar_posts.fetch(day, []) %>
       <div role="gridcell" class="giorno <%= 'fuori-mese' unless day.month == @month.month %> <%= 'oggi' if day == Date.current %>
                   <%= 'fine-settimana' if day.saturday? || day.sunday? %>"
+           <% if can_move %>data-calendar-move-target="day" data-giorno="<%= day.iso8601 %>" <%= "data-accetta" if day >= Date.current %>
+           data-action="dragenter->calendar-move#over dragover->calendar-move#over dragleave->calendar-move#leave drop->calendar-move#drop"<% end %>
            aria-label="<%= l(day, format: :long) %>: <%= pluralize(posts.size, "post", plural: "post") %>">
         <div class="giorno-numero"><%= day.day == 1 ? l(day, format: "%-d %b") : day.day %></div>
         <% posts.each do |post| %>
           <%= link_to [ @organization, post ], class: "evento evento-#{post.overdue? && post.scheduled? ? 'late' : post.status} evento-#{post.kind}",
                       title: "#{post.kind_label}: #{post.title} · #{status_label(post.status, story: post.story?)} · #{l(post.publish_at, format: :short)}",
-                      data: { action: "post-preview#open", preview_url: preview_organization_post_path(@organization, post) }, "aria-haspopup": "dialog" do %>
+                      draggable: (can_move && post.movable?).to_s,
+                      data: calendar_event_data(post, movable: can_move && post.movable?), "aria-haspopup": "dialog" do %>
             <span class="evento-ora"><%= post.publish_at.strftime("%H.%M") %></span>
             <span class="evento-titolo"><%= post.title %></span>
           <% end %>
@@ -57,11 +62,21 @@
       <span class="calendario-senza-data-titolo">Senza data</span>
       <% @undated_posts.each do |post| %>
         <%= link_to [ @organization, post ], class: "evento evento-#{post.status} evento-#{post.kind}", title: "#{post.kind_label}: #{post.title}",
-                    data: { action: "post-preview#open", preview_url: preview_organization_post_path(@organization, post) }, "aria-haspopup": "dialog" do %>
+                    draggable: (can_move && post.movable?).to_s,
+                    data: calendar_event_data(post, movable: can_move && post.movable?), "aria-haspopup": "dialog" do %>
           <span class="evento-titolo"><%= post.title %></span>
         <% end %>
       <% end %>
     </div>
+  <% end %>
+
+  <% if can_move %>
+    <%# Il form dello spostamento: indirizzo, giorno e ritorno li mette calendar-move al rilascio della card. %>
+    <%= form_with url: organization_posts_path(@organization), method: :patch, html: { hidden: true },
+                  data: { calendar_move_target: "form", busy_errors: "", action: "turbo:submit-end->calendar-move#finished" } do %>
+      <%= hidden_field_tag :giorno, nil, id: nil %>
+      <%= hidden_field_tag :return_to, nil, id: nil %>
+    <% end %>
   <% end %>
 
   <dialog class="popup-anteprima" data-post-preview-target="dialog" data-action="click->post-preview#backdrop" aria-label="Anteprima del post">

@@ -182,6 +182,17 @@ module PostsHelper
     organization_posts_path(@organization, request.query_parameters.except("vista", "mese").merge(vista: "calendario", mese: month.strftime("%Y-%m")))
   end
 
+  # Gli attributi di una card del calendario: il clic apre l'anteprima e, se si può spostare, il trascinamento.
+  # Solo un programmato ha il messaggio del velo: una bozza non è ancora sui social, e si sposta subito.
+  def calendar_event_data(post, movable:)
+    data = { action: "post-preview#open", preview_url: preview_organization_post_path(@organization, post) }
+    return data unless movable
+
+    data.merge(action: "post-preview#open dragstart->calendar-move#start dragend->calendar-move#end",
+               move_url: reschedule_organization_post_path(@organization, post),
+               move_busy: ("Spostamento #{post.story? ? 'della storia' : 'del post'} #{social_pages_phrase(post)} in corso…" if post.scheduled?)).compact
+  end
+
   WEEKDAYS = %w[lun mar mer gio ven sab dom].freeze
 
   # Gli attributi per aprire un file del post nell'anteprima a tutto schermo (controller lightbox).

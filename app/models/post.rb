@@ -160,6 +160,16 @@ class Post < ApplicationRecord
   # lo pubblica l'app all'ora stabilita (SocialScheduler), se in quel momento è accesa.
   def publishable?(_now = Time.current) = draft? && !imported?
   def schedulable?(now = Time.current) = draft? && !imported? && publish_at.present? && publish_at > now
+  # Si può spostare a un altro giorno dal calendario: una bozza (anche senza data), o un programmato non ancora uscito.
+  def movable?(now = Time.current) = !imported? && (draft? || (scheduled? && publish_at > now))
+  # L'ora di una bozza senza data quando dal calendario riceve un giorno.
+  DEFAULT_TIME = { hour: 18, min: 30 }.freeze
+  # La stessa ora in un altro giorno (l'ora italiana, anche a cavallo del cambio dell'ora legale); senza data, DEFAULT_TIME.
+  def publish_at_on(day)
+    return day.in_time_zone.change(DEFAULT_TIME) unless publish_at
+
+    publish_at.in_time_zone.change(year: day.year, month: day.month, day: day.day)
+  end
   # Una bozza con la data passata: per programmarla bisogna sceglierne una nuova.
   def date_expired?(now = Time.current) = draft? && publish_at.present? && publish_at <= now
 

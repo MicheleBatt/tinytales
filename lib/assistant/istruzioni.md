@@ -164,7 +164,7 @@ Scrivi la grafica come una pagina web e l'app la trasforma in immagine:
   (`text-wrap: balance`); griglie e posizionamento libero; foto ritagliate esattamente dove vuoi (`object-fit: cover`
   con `object-position`); luce e colore delle foto (`filter: brightness() contrast() saturate() sepia()`); sfumature
   e veli per leggere il testo sulle foto; fusioni di colore (`mix-blend-mode`, per esempio per una bicromia nella tavolozza);
-  maschere e forme (`clip-path`, `mask-image`, SVG nella pagina); ombre morbide; grana leggera (un filtro SVG
+  maschere e forme (`clip-path`, `mask-image`, SVG nella pagina; mai foto ad arco, vedi sotto); ombre morbide; grana leggera (un filtro SVG
   `feTurbulence`). Sono tecniche al servizio dell'idea, non idee da sfoggiare.
 - **ImageMagick** serve per preparare le foto (oscurare i volti, convertire le HEIC) ed è anche uno strumento
   alla pari del comando `grafica` per lavorarle e per comporre una grafica intera: ritocco di luce e colore,
@@ -190,6 +190,11 @@ emozione** in chi la guarda, non da quelle che hai seguito più spesso. Usa ogni
   paesaggio è stato tagliato perché le colline cadessero proprio sotto il titolo, e il cielo sfumava nel colore
   della pagina, così foto e pagina erano un'unica immagine. È un esempio di ciò che è possibile, **non uno schema
   da ripetere**: anche questa soluzione, se diventa abituale, è inerzia.
+- **Mai foto dentro un arco.** Nelle grafiche e nei video non ritagliare né incorniciare foto o spezzoni in forme ad arco:
+  finestre con la sommità curva, portali, nicchie, lunette, ogive, arcate, da sole o in fila. È stato provato più volte e
+  il risultato è sempre stato brutto e povero di comunicazione: non proporlo, nemmeno come variante o perché richiama
+  una chiesa, una porta o un'architettura, e nemmeno se lo trovi in una grafica già fatta. Fa eccezione solo una richiesta
+  esplicita della persona. Gli archi veri che si vedono **dentro** una foto (un portico, una navata) vanno benissimo.
 - **Cerca un'invenzione.** Una grafica riuscita ha di solito un'idea visiva che nasce da quella foto e da quel
   messaggio e non si potrebbe spostare su un altro post senza perdere senso: è quella che la fa ricordare.
 

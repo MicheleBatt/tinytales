@@ -157,6 +157,9 @@ vanno scelti di nuovo.
     (salvata solo se Facebook accetta);
   - il bottone blu è Programma se la bozza ha già una data futura, altrimenti Pubblica Ora;
   - post pubblicato → **Spubblica** → di nuovo bozza.
+- Nella **vista a calendario** bozze e programmati si **trascinano** su un altro giorno, da oggi in poi: cambia la data,
+  non l'ora; una bozza senza data prende le 18.30 (`Post::DEFAULT_TIME`, `Post#movable?`, `PostSync#reschedule!`, controller `calendar-move`). Un programmato si sposta anche sui
+  social, con il velo di attesa; se un social rifiuta, resta alla data di prima. I pubblicati non si spostano.
 - Il server ricontrolla l'ora al momento del clic (`Post#publish!`, `#schedule!`, `#unpublish!`).
 - Un post si può sempre **modificare** ed **eliminare** (con conferma), in qualunque stato.
 

@@ -204,6 +204,7 @@ class AssistantRunnerTest < ActiveSupport::TestCase
     assert_includes prompt, "## Le regole d'oro"
     GOLDEN_RULES.each { |rule| assert_includes prompt, rule }
     assert_includes prompt, "Mai contenuti negativi, astiosi, polemici"
+    assert_includes prompt, "**Mai foto dentro un arco.**"
     assert_includes prompt, "## Volti: sempre oscurati"
     assert_includes prompt, "**mai pubblicare foto o video\ncon volti riconoscibili**"
     assert_includes prompt, '-draw "ellipse 420,330 38,46 0,360" -draw "ellipse 610,345 34,42 0,360" -blur 0x5', "il comando d'esempio arriva intero"

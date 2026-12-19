@@ -3,6 +3,7 @@
 # - publish! e schedule! creano il post su ogni pagina e solo dopo cambiano lo stato;
 #   se una pagina rifiuta, quelle già fatte vengono annullate e il post resta bozza.
 # - update! riporta sui social le modifiche di un post programmato o pubblicato.
+# - reschedule! cambia la data di una bozza o di un programmato; se un social rifiuta, tutto torna alla data di prima.
 # - unpublish! e destroy! tolgono il post dai social; il primo lo tiene come bozza, il secondo lo cancella.
 #   Su un programmato, unpublish! annulla la programmazione.
 #
@@ -54,6 +55,24 @@ class PostSync
       publication.update!(sync_error: error.message)
       [ "#{publication.social_page.name}: la modifica è salvata qui ma non sul social. #{error.message}" ]
     end
+  end
+
+  # Una nuova data. Una bozza non è sui social: cambia solo nell'app. Un programmato si sposta anche dove è già
+  # programmato; al contrario di update!, qui un rifiuto annulla tutto: un post che nell'app ha una data e su Facebook
+  # un'altra uscirebbe nel giorno sbagliato. La data nuova si salva per prima, così intanto SocialScheduler non
+  # pubblica all'ora vecchia.
+  def reschedule!(time)
+    previous = nil
+    post.with_lock do
+      ensure_transition!(post.movable?(@now), "Si possono spostare solo le bozze e i programmati non ancora usciti.")
+      ensure_transition!(post.draft? || time > @now, "L'ora di pubblicazione (#{time.strftime('%H.%M')}) oggi è già passata: " \
+                                                     "scegli un altro giorno, oppure cambia l'ora con «Modifica».")
+      previous = post.publish_at
+      post.update!(publish_at: time)
+    end
+    return [] if post.draft?
+
+    move_everywhere(previous)
   end
 
   def unpublish!
@@ -170,6 +189,24 @@ class PostSync
       publication.update!(sync_error: error.message)
       undo(done)
       raise Error, "#{publication.social_page.name}: #{error.message}"
+    end
+  end
+
+  # Solo Facebook programma da sé, e un'organizzazione ha una sola pagina per social: si sposta al più una copia.
+  def move_everywhere(previous)
+    publications.flat_map do |publication|
+      next pending_update(publication) unless publication.on_social?
+
+      result = publisher_for(publication).update(publication, post, now: @now)
+      publication.record_result!(result, post, now: @now)
+      result.warnings.map { |w| "#{publication.social_page.name}: #{w}" }
+    rescue StandardError => error
+      # Facebook tiene la versione di prima finché non accetta la nuova: si riallinea l'app. update_columns, perché la
+      # data di prima era valida e non deve ripassare dai controlli.
+      post.update_columns(publish_at: previous, updated_at: Time.current)
+      raise unless error.is_a?(SocialPublishers::PublishError)
+
+      raise Error, "#{publication.social_page.name}: #{error.message} La data resta quella di prima."
     end
   end
 

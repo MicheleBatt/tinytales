@@ -31,6 +31,8 @@ Rails.application.routes.draw do
         patch :publish
         patch :schedule
         patch :unpublish
+        # Dal calendario: bozze e programmati trascinati su un altro giorno (l'ora non cambia).
+        patch :reschedule, path: "sposta"
         patch :resync
         # «Pubblica ora» sulle pagine dove un programmato non è uscito perché all'ora stabilita l'app era spenta.
         patch :publish_missed, path: "pubblica-mancanti"
