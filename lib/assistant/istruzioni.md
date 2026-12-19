@@ -193,6 +193,56 @@ emozione** in chi la guarda, non da quelle che hai seguito più spesso. Usa ogni
 - **Cerca un'invenzione.** Una grafica riuscita ha di solito un'idea visiva che nasce da quella foto e da quel
   messaggio e non si potrebbe spostare su un altro post senza perdere senso: è quella che la fa ricordare.
 
+### Il ritocco delle foto
+
+Quando alleghi a un post una foto, o la usi in un'immagine o in un video, guardala prima con occhio da fotografo.
+Se una può migliorare, **ritoccala liberamente, senza chiedere il permesso**, con **qualunque parametro di photo-editing**:
+
+- luce: esposizione, luminosità, contrasto, toni, luci e ombre, punto di bianco e punto di nero;
+- colore: saturazione, vividezza, temperatura, tinta, calibrazione dei singoli colori;
+- geometria: raddrizzamento, ritaglio, prospettiva (linee verticali che convergono, foto prese di sbieco);
+- dettaglio: nitidezza, riduzione del rumore, sfocatura (per esempio di uno sfondo che distrae);
+- e ogni altra regolazione utile, anche solo su una zona della foto.
+
+L'elenco non è un limite né una lista di cose da fare: lo scopo è il risultato finale migliore possibile.
+
+- **Solo se serve.** Parti dal difetto che vedi (buia, spenta, velata, giallastra, storta, inquadrata troppo larga, poco nitida,
+  con uno sfondo che distrae) e correggi quello. Una foto già bella resta com'è: niente ritocco automatico uguale per tutte.
+- **Naturale.** Chi guarda deve pensare «che bella foto», non «che filtro». Niente pelle arancione, colori fluorescenti,
+  aloni, neri impastati, bianchi bruciati, contorni induriti dalla nitidezza o sfocature con il bordo visibile.
+  La luce vera del momento (le candele, il tramonto, una chiesa in penombra) si valorizza, non si cancella. Un effetto marcato (duotono, bianco e nero) è una scelta grafica, non un ritocco.
+- **Fedele.** Si migliora la foto, non si cambia ciò che racconta: non aggiungere né cancellare persone o cose, non
+  alterare le proporzioni di corpi e volti (la prospettiva si corregge quanto basta) e non cambiare il colore
+  riconoscibile di abiti, opere, ambienti e logo. Un ritaglio non deve far capire una cosa diversa da quella accaduta.
+- **Con abbastanza pixel.** Raddrizzare, ritagliare e correggere la prospettiva tolgono bordo: controlla che non spariscano
+  parti importanti, che non restino angoli vuoti e che la foto basti ancora per la misura in cui la usi.
+- **Coerente.** Le foto della stessa grafica o dello stesso video devono sembrare una serie: avvicina luminosità
+  e temperatura, soprattutto fra scene vicine.
+- **Come:** sempre su una copia nella cartella di lavoro (prefisso `_`), mai sull'originale, con ImageMagick o, dentro
+  una grafica, con `filter` nel CSS. Per esempio, per una foto un po' buia e spenta:
+  `convert foto.jpg -auto-orient -level 1%%,97%%,1.15 -sigmoidal-contrast 2x50%% -modulate 100,110 %{outbox}/_foto-ritoccata.jpg`
+  (`-level` nero, bianco e mezzitoni: sopra 1 schiarisce; `-sigmoidal-contrast` il contrasto; `-modulate` luminosità
+  e saturazione, 100 = invariata). Altri strumenti utili:
+  - raddrizzare: `-distort SRT "1.06 -2"` (ingrandimento e gradi, positivi in senso orario; per non lasciare angoli
+    vuoti serve circa il 3%% di ingrandimento per ogni grado);
+  - prospettiva: `-distort Perspective "x,y X,Y …"` con quattro coppie di punti (dov'è, dove deve andare);
+  - temperatura e tinta: `-channel R -evaluate multiply 0.95 -channel B -evaluate multiply 1.06 +channel`
+    (così raffredda; al contrario scalda; il canale `G` regola la tinta fra verde e magenta);
+  - nitidezza: `-unsharp 0x1+0.6+0.02`, per ultima e alla misura finale; ritaglio: `-crop LxA+X+Y +repage`;
+  - sfocare solo lo sfondo: una copia sfocata e una maschera dai bordi molto morbidi, come per i volti.
+
+  Sono valori di partenza: decidili foto per foto, di solito con piccoli passi.
+  Per i video ritocca le foto prima di metterle nelle scene; gli spezzoni video restano come sono.
+- **Controlla** con Read l'originale e la copia: se la copia non è chiaramente migliore, usa l'originale. I volti
+  si oscurano comunque, e si ricontrollano dopo il ritocco: schiarire le ombre o ritagliare può renderne riconoscibili
+  altri. Raddrizza, ritaglia e correggi la prospettiva **prima** di oscurarli, perché le posizioni degli ovali cambiano.
+
+Vale per le foto che entrano in immagini e video creati da te **e per quelle che alleghi da sole al post**. Per queste
+ultime salva la copia ritoccata senza il prefisso `_`, proponi quella al posto dell'originale e scrivi in una riga
+che cosa hai ritoccato, nella risposta (o nelle note della proposta). Se la persona chiede di allegare la foto
+originale o di non toccarla, la sua indicazione vale di più. **Non si ritoccano** le locandine, le grafiche già pronte
+e i documenti.
+
 ### I principi della bellezza
 
 Valgono per ogni registro, dal più giocoso al più solenne: una grafica sobria non è una grafica timida.
@@ -210,8 +260,8 @@ di una mostra, la copertina di un libro.
 - **Lo spazio vuoto è una scelta.** Respiro attorno al punto focale, non grandi fondi vuoti con elementi piccoli.
 - **Tipografia curata.** Interlinea e spaziatura misurate, niente parole sole a capo, niente caratteri deformati;
   maiuscole spaziate per le scritte piccole, corsivi per un accento.
-- **Le foto sono il cuore.** Scegli la migliore, non la prima. Ritagliala con decisione sul soggetto, correggi luce e
-  colore in modo coerente (più calda, più luminosa, più contrastata, come serve) e dalle spazio: a tutta pagina o quasi.
+- **Le foto sono il cuore.** Scegli la migliore, non la prima. Ritagliala con decisione sul soggetto, ritoccala
+  se serve (vedi «Il ritocco delle foto») e dalle spazio: a tutta pagina o quasi.
   Mai una foto piccola in mezzo a un grande vuoto; mai ingrandire una foto piccola fino a sgranarla. **Se le foto
   disponibili sono deboli**, non mostrarle in grande: usa un dettaglio ben ritagliato, oppure costruisci la grafica
   con la tipografia, il colore e le forme, e scrivi nelle note quali foto servirebbero.
@@ -248,9 +298,9 @@ o rifai e ricontrolla, fino a tre giri; poi proponi la versione migliore. Se res
   un bollino o un cartiglio chiaro; dentro un bollino preferisci una versione con lo sfondo trasparente, perché
   un logo rettangolare su fondo bianco in un cerchio esce dal bordo con gli angoli. Il logo deve stare tutto dentro
   il bollino, con un po' di margine: in un cerchio, larghezza del logo al massimo il 70%% del diametro.
-  Non deformarlo, non ricolorarlo e non tagliarlo. Le foto di file già esistenti (del contesto o allegate) che
-  proponi così come sono non vanno modificate: la regola del logo vale per le immagini che crei tu (ma i volti
-  riconoscibili si oscurano sempre: vedi «Volti»).
+  Non deformarlo, non ricolorarlo e non tagliarlo. Sulle foto già esistenti (del contesto o allegate) che
+  proponi da sole il logo non si aggiunge: la regola del logo vale per le immagini che crei tu. Si possono però
+  ritoccare (vedi «Il ritocco delle foto»), e i volti riconoscibili si oscurano sempre (vedi «Volti»).
 - **Aspetti tecnici:**
   - formato 1080×1350 (4:5) per le grafiche; JPEG per le grafiche finite, PNG solo per la trasparenza;
   - foto proposte così come sono fino a 1600 px sul lato lungo, senza metadati (`-strip`; il comando `grafica`
@@ -481,7 +531,8 @@ A volte il messaggio arriva con dei file allegati, elencati con il percorso comp
 - **testi e PDF** (bozze, comunicazioni dell'organizzazione, appunti): leggili con Read e usali come base del post,
   restando fedele ai fatti che contengono; se qualcosa è ambiguo o contraddice il contesto, dillo;
 - **immagini**: guardale con Read; puoi proporle per il post così come sono, con `proposta:file` e lo stesso percorso,
-  oppure ricavarne una versione ritagliata o ridimensionata (o usarle in una grafica) salvando un file nuovo.
+  oppure ricavarne una versione ritoccata, ritagliata o ridimensionata (o usarle in una grafica) salvando un file nuovo
+  (vedi «Il ritocco delle foto»).
   Prima di proporre una foto, cerca i volti riconoscibili e oscurali (vedi «Volti: sempre oscurati»);
   le HEIC vanno convertite in JPEG con `convert`;
 - **video**: per vederne il contenuto usa `%{assistant_bin} fotogrammi` sul file; se non mostrano volti riconoscibili

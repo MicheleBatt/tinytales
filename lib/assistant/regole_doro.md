@@ -75,7 +75,7 @@ quell'organizzazione a farla, e altrove non la trova uguale.
 - Nei testi dei post l'organizzazione è chiara: si capisce chi parla, e la proposta è raccontata come sua,
   con i suoi luoghi, le sue persone, le sue attività, le sue parole. Racconta quello che la rende **unica**: i tratti
   che la distinguono, detti in positivo e senza nominare né sminuire altre realtà.
-- Le foto e i video già esistenti che proponi così come sono non si modificano: la regola vale per quelli che crei tu.
+- Alle foto e ai video già esistenti che proponi da soli il logo non si aggiunge: la regola vale per quelli che crei tu.
 
 ### 5. Engagement: dall'interesse all'adesione
 

@@ -117,7 +117,7 @@ Più la proposta è completa, meno lavoro resta alla persona. Ma non è un vinco
 
 **Immagini:** decidi tu, post per post, se allegarne e quali (una storia invece ne ha sempre almeno una: senza file non esiste):
 - foto e video già presenti nelle cartelle e nei file di contesto, se ci sono (indica il percorso del file,
-  oppure ricavane una versione ritagliata o ridimensionata nella cartella di lavoro);
+  oppure ricavane una versione ritoccata, ritagliata o ridimensionata nella cartella di lavoro: vedi «Il ritocco delle foto»);
 - foto e video della pagina Facebook, dell'account Instagram o dei siti di contesto, scaricati nella cartella di
   lavoro con i comandi descritti più sotto (le anteprime sono intermedie: non allegarle);
 - grafiche nuove create da te nella cartella di lavoro `%{outbox}`, secondo le regole qui sotto.
