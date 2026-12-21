@@ -37,6 +37,8 @@ Rails.application.routes.draw do
         # «Pubblica ora» sulle pagine dove un programmato non è uscito perché all'ora stabilita l'app era spenta.
         patch :publish_missed, path: "pubblica-mancanti"
         get :preview, path: "anteprima"
+        # «Esporta PDF» nella pagina di un post: la sua scheda, come nel report dell'elenco.
+        get :pdf
       end
     end
 

@@ -1,6 +1,6 @@
 class PostsController < ApplicationController
   include OrganizationScoped
-  self.read_only_actions = %i[index show preview report export stats import_social]
+  self.read_only_actions = %i[index show preview report pdf export stats import_social]
 
   SEARCH_FIELDS = %i[title_or_body_or_notes_cont status_eq kind_eq social_pages_id_eq origin_kind with_media
                      publish_at_gteq publish_at_lteq notes_present s].freeze
@@ -8,8 +8,8 @@ class PostsController < ApplicationController
   MEDIA_FILTER_LABELS = { "any" => "con immagini o video", "image" => "con almeno un'immagine",
                           "video" => "con almeno un video", "none" => "senza immagini né video" }.freeze
 
-  before_action :promote_due_scheduled, only: %i[index show preview report stats]
-  before_action :set_post, only: %i[show preview edit update destroy publish schedule unpublish reschedule resync publish_missed]
+  before_action :promote_due_scheduled, only: %i[index show preview report pdf stats]
+  before_action :set_post, only: %i[show preview pdf edit update destroy publish schedule unpublish reschedule resync publish_missed]
   before_action :set_social_pages, only: %i[index new create edit update]
   before_action :set_assistant, only: %i[new create edit update]
 
@@ -67,9 +67,18 @@ class PostsController < ApplicationController
     SocialImport.refresh(@organization)
     posts = filtered_posts.includes(publications: :social_page)
     PostMetrics.refresh(posts.flat_map(&:publications))
-    pdf = PostsReport.new(posts, organization: @organization, filters: filters_summary).to_pdf
-    send_data pdf, type: "application/pdf", disposition: "attachment",
-                   filename: "report-post-#{@organization.name.parameterize}-#{Date.current.iso8601}.pdf"
+    report = PostsReport.new(posts, organization: @organization, filters: filters_summary)
+    send_data report.to_pdf, type: "application/pdf", disposition: "attachment", filename: report.filename
+  rescue PostsReport::Error => error
+    render json: { error: error.message }, status: :internal_server_error
+  end
+
+  # «Esporta PDF» nella pagina di un post o di una storia: la sua scheda, la stessa pagina che ha nel report,
+  # con le statistiche aggiornate dai social se è pubblicato.
+  def pdf
+    PostMetrics.refresh(@post.publications) if @post.published?
+    report = PostsReport.new([ @post ], organization: @organization, single: true)
+    send_data report.to_pdf, type: "application/pdf", disposition: "attachment", filename: report.filename
   rescue PostsReport::Error => error
     render json: { error: error.message }, status: :internal_server_error
   end

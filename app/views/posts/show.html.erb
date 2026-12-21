@@ -67,7 +67,7 @@
     <span hidden data-controller="stats-refresh" data-stats-refresh-url-value="<%= stats_refresh_url(@post.id, 'pagina') %>"></span>
   <% end %>
 
-  <%= render "azioni", post: @post %>
+  <%= render "azioni", post: @post, export: true %>
 </header>
 
 <% unconnected = @post.publications.map(&:social_page).reject(&:connected?) %>

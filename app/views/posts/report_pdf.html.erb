@@ -3,12 +3,14 @@
 <% cards = @report.cards %>
 <% dated = cards.map(&:post).select(&:publish_at) %>
 <% organization = @report.organization %>
-<% footer = "Report dei post · #{organization.name} · documento interno" %>
+<% single = @report.single? %>
+<% footer = single ? "#{cards.first.post.story? ? 'Storia' : 'Post'} · #{organization.name} · situazione al #{l(@report.generated_at, format: '%d/%m/%Y %H.%M')} · documento interno" :
+                     "Report dei post · #{organization.name} · documento interno" %>
 <!doctype html>
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Report dei post · <%= organization.name %></title>
+<title><%= single ? cards.first.post.title : "Report dei post" %> · <%= organization.name %></title>
 <style>
   /* Caratteri di sistema (Lato, Noto Serif): già installati, quindi le misure per stare in una pagina sono esatte. */
   :root {
@@ -28,7 +30,8 @@
     @bottom-left { content: "<%= raw footer.gsub(/["\\<>{};\n]/, "") %>"; font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
     @bottom-right { content: "Pagina " counter(page) " di " counter(pages); font: 7.5pt "Lato", sans-serif; color: #8A94A3; }
   }
-  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  <%# Il frontespizio non ha piè di pagina; la scheda di un post solo sì (è la prima e unica pagina). %>
+  <% unless single %>@page :first { @bottom-left { content: none; } @bottom-right { content: none; } }<% end %>
 
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -184,6 +187,7 @@
 </head>
 <body>
 
+<% unless single %>
 <%# ---------- frontespizio ---------- %>
 <section class="copertina">
   <div class="intestazione">
@@ -276,6 +280,7 @@
     <% end %>
   </table>
 </section>
+<% end %>
 
 <%# ---------- una pagina per post ---------- %>
 <% cards.each do |card| %>
@@ -284,7 +289,7 @@
   <section class="scheda" id="<%= card.anchor %>">
     <div class="scheda-testa">
       <div>
-        <div class="scheda-num">Scheda <%= card.number %> di <%= @report.total %> <%= kind_badge(post) %></div>
+        <div class="scheda-num"><%= "Scheda #{card.number} di #{@report.total} " unless single %><%= kind_badge(post) %></div>
         <h2><%= post.title %></h2>
       </div>
       <div class="quando-scheda <%= 'provvisoria' if post.draft? %>">

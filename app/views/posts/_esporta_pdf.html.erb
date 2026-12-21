@@ -1,0 +1,10 @@
+<%# «Esporta PDF» nella pagina di un post o di una storia: la sua scheda, la stessa pagina che ha nel report dell'elenco.
+    Lo vedono tutti, anche gli ospiti (è in sola lettura). %>
+<button type="button" class="bottone bottone-secondario bottone-esporta"
+        title="La scheda <%= post.story? ? 'della storia' : 'del post' %> in PDF, la stessa pagina che ha nel report dell'elenco"
+        data-controller="report-export" data-action="report-export#download"
+        data-report-export-url-value="<%= pdf_organization_post_path(@organization, post) %>"
+        data-report-export-message-value="Esportazione <%= post.story? ? 'della storia' : 'del post' %> in PDF…"
+        data-report-export-wait-value="Sto preparando la scheda con stato, data, testo, allegati<%= ' e statistiche' if post.published? %>. Di solito bastano pochi secondi: il file si scaricherà da solo."
+        data-report-export-slow-value="Ci sta mettendo più del solito: con tante foto o video serve qualche secondo in più."
+        data-report-export-fallback-name-value="<%= post.story? ? 'storia' : 'post' %>.pdf">⤓ Esporta PDF</button>

@@ -89,7 +89,8 @@ class PermissionsTest < ActionDispatch::IntegrationTest
     get organization_post_path(@creola, posts(:mensa))
     assert_response :success
     assert_select "a[href=?]", edit_organization_post_path(@creola, posts(:mensa)), count: 0
-    assert_select ".azioni-post", count: 0
+    assert_select ".azioni-post form", count: 0, message: "niente pubblica, programma, spubblica, elimina"
+    assert_select ".azioni-post .bottone", count: 1, text: "⤓ Esporta PDF", message: "solo «Esporta PDF», che è in sola lettura"
     get organization_music_tracks_path(@creola)
     assert_response :success
     assert_select "a[href=?]", new_organization_music_track_path(@creola), count: 0

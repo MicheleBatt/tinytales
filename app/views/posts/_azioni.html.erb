@@ -2,8 +2,11 @@
     return_to: dove tornare dopo l'azione (per esempio il calendario); senza, si torna alla pagina del post.
     inline_confirm: true nel popup, dove le conferme si aprono a fisarmonica sotto i bottoni invece che in un'altra
     finestra sopra il popup (confirm_dialog.js); nella pagina del post restano le finestre. %>
-<%# Solo per chi può modificare i contenuti dell'organizzazione (editor e admin): gli ospiti non vedono bottoni. %>
-<% if can?(:edit_content, @organization) %>
+<%# Solo per chi può modificare i contenuti dell'organizzazione (editor e admin): gli ospiti vedono soltanto
+    «Esporta PDF», se c'è (export: true, nella pagina del post). %>
+<% if !can?(:edit_content, @organization) %>
+  <% if local_assigns[:export] %><div class="azioni-post"><%= render "posts/esporta_pdf", post: post %></div><% end %>
+<% else %>
 <% return_to = local_assigns[:return_to].presence %>
 <% back = return_to ? { return_to: } : {} %>
 <% inline = local_assigns[:inline_confirm] %>
@@ -12,6 +15,7 @@
   <% if post.imported? %>
     <%# Pubblicato direttamente sul social: si pubblica, modifica ed elimina da lì; qui solo titolo e note. %>
     <%= link_to "Modifica titolo e note", edit_organization_post_path(@organization, post), class: "bottone bottone-secondario" %>
+    <%= render "posts/esporta_pdf", post: post if local_assigns[:export] %>
     <span class="aiuto">Pubblicato direttamente su <%= post.origin_label %>: per cambiarlo o eliminarlo usa <%= post.origin_label %>,
       e l'app si aggiorna da sola.</span>
   <% else %>
@@ -74,6 +78,8 @@
   <% end %>
 
   <span class="azioni-separatore" aria-hidden="true"></span>
+  <%# Nella pagina del post, a destra con Modifica ed Elimina. %>
+  <%= render "posts/esporta_pdf", post: post if local_assigns[:export] %>
   <%= link_to "Modifica", edit_organization_post_path(@organization, post), class: "bottone bottone-secondario" %>
   <% noun = the_kind(post, capitalize: true) %>
   <% confirm = post.draft? || post.story_expired? ? "#{noun} «#{post.title}» verrà cancellat#{post.story? ? 'a' : 'o'} definitivamente, con le sue immagini e i suoi video. L'azione è irreversibile." :

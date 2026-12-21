@@ -4,6 +4,7 @@ import { showBusy, showBusyError, hideBusy } from "busy_overlay"
 // «Esporta PDF» (ed «Esporta ZIP») nell'elenco dei post e nelle statistiche delle pagine social: come «Filtra» invia il form dei filtri
 // così come è compilato ora, anche se non è stato applicato, ma chiede il risultato in PDF. Copre la pagina con il velo
 // d'attesa mentre il server lo prepara e, quando è pronto, lo scarica da solo. I testi del velo si possono cambiare.
+// Senza form (la pagina di un post) si chiede l'indirizzo così com'è.
 export default class extends Controller {
   static values = {
     url: String,
@@ -42,6 +43,7 @@ export default class extends Controller {
 
   // L'indirizzo del report con i valori attuali del form (solo i filtri compilati).
   reportUrl() {
+    if (!this.element.form) return this.urlValue
     const filters = [ ...new FormData(this.element.form) ].filter(([ name, value ]) => name.startsWith("q[") && value !== "")
     const query = new URLSearchParams(filters).toString()
     return query ? `${this.urlValue}?${query}` : this.urlValue

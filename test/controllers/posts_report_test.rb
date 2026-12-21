@@ -64,6 +64,52 @@ class PostsReportControllerTest < ActionDispatch::IntegrationTest
     assert_includes html, "stato: bozza · al giovedì 12 novembre 2026"
   end
 
+  test "nella pagina di un post «Esporta PDF» sta con Modifica ed Elimina e chiede la sua scheda" do
+    post = posts(:mensa)
+    get organization_post_path(organizations(:creola), post)
+    assert_select ".azioni-post button.bottone-esporta[type=button][data-controller=report-export]" \
+                  "[data-action='report-export#download'][data-report-export-url-value=?]", pdf_organization_post_path(organizations(:creola), post)
+    assert_select ".azioni-post button.bottone-esporta:not([form])"
+    buttons = css_select(".azioni-post > .bottone, .azioni-post > form .bottone").map { |b| b.text.strip }
+    assert_equal buttons.index("Modifica") - 1, buttons.index("⤓ Esporta PDF")
+  end
+
+  test "anche l'ospite esporta la scheda in PDF, senza gli altri bottoni" do
+    sign_in users(:ospite)
+    get organization_post_path(organizations(:creola), posts(:mensa))
+    assert_select ".azioni-post .bottone", 1
+    assert_select ".azioni-post button.bottone-esporta", text: "⤓ Esporta PDF"
+    get pdf_organization_post_path(organizations(:creola), posts(:mensa))
+    assert_response :success
+  end
+
+  test "il PDF di un post è solo la sua scheda: niente frontespizio, premessa e indice, un solo passaggio" do
+    get pdf_organization_post_path(organizations(:creola), posts(:mensa))
+    assert_response :success
+    assert_equal "application/pdf", response.media_type
+    assert_match(/attachment; filename="post-la-nostra-mensa-2026-11-16.pdf"/, response.headers["Content-Disposition"])
+    assert_equal 1, @printed.size
+    html = @printed.last
+    assert_equal 1, html.scan('<section class="scheda"').size
+    assert_includes html, "La nostra mensa"
+    %w[copertina premessa indice].each { |part| assert_not_includes html, %(id="#{part}") }
+    assert_not_includes html, %(class="copertina")
+    assert_not_includes html, "Scheda 1 di 1"
+    assert_includes html, "Post · Scuola dell'Infanzia Santa Maria Goretti · situazione al 16/11/2026 10.00"
+    assert_not_includes html, "Open Day di novembre", "solo il post scelto"
+  end
+
+  test "il PDF di una storia si chiama storia-…" do
+    story = organizations(:creola).posts.create!(kind: "story", title: "Ricordiamo la festa", user: users(:michele),
+                                                 social_pages: [ social_pages(:facebook) ])
+    get pdf_organization_post_path(organizations(:creola), story)
+    assert_match(/filename="storia-ricordiamo-la-festa-2026-11-16.pdf"/, response.headers["Content-Disposition"])
+    assert_includes @printed.last, "Storia · "
+    story.update!(title: "Storia della festa")
+    get pdf_organization_post_path(organizations(:creola), story)
+    assert_match(/filename="storia-della-festa-2026-11-16.pdf"/, response.headers["Content-Disposition"], "niente «storia-storia-…»")
+  end
+
   test "se il PDF non si può fare, arriva un errore leggibile" do
     PostsReport.printer = ->(_html, _pdf) { raise PostsReport::Error, "Chrome non è stato trovato." }
     get report_organization_posts_path(organizations(:creola))

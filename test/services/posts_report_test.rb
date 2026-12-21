@@ -150,6 +150,24 @@ class PostsReportTest < ActiveSupport::TestCase
     assert_match "Chrome", error.message
   end
 
+  test "con Chrome vero: il PDF di un post solo è una pagina, la sua scheda" do
+    skip "serve Google Chrome" unless system("command -v #{PostsReport::CHROME} > /dev/null 2>&1")
+    skip "serve pdftotext" unless system("command -v #{PostsReport::PDFTOTEXT} > /dev/null 2>&1")
+
+    pdf = report(organizations(:creola).posts.where(id: posts(:open_day)), single: true).to_pdf
+    text = Tempfile.create([ "scheda", ".pdf" ]) do |file|
+      file.binmode
+      file.write(pdf)
+      file.flush
+      `#{PostsReport::PDFTOTEXT} -enc UTF-8 #{file.path} -`
+    end
+    pages = text.split("\f").reject(&:blank?)
+    assert_equal 1, pages.size
+    assert_includes pages.first, "Open Day di novembre"
+    assert_includes pages.first, "Pagina 1 di 1"
+    assert_not_includes pages.first, "Premessa"
+  end
+
   test "con Chrome vero: una pagina esatta per post e indice numerato" do
     skip "serve Google Chrome" unless system("command -v #{PostsReport::CHROME} > /dev/null 2>&1")
     skip "serve pdftotext" unless system("command -v #{PostsReport::PDFTOTEXT} > /dev/null 2>&1")

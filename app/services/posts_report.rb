@@ -8,6 +8,9 @@ require "open3"
 # dal primo PDF si legge (con pdftotext) a che pagina comincia ogni scheda, e nel secondo
 # quei numeri vanno nell'indice. Le schede cominciano sempre su una pagina nuova e i numeri dell'indice
 # hanno larghezza fissa, quindi fra un passaggio e l'altro le pagine non si spostano.
+#
+# Con single: true («Esporta PDF» nella pagina di un post o di una storia) c'è solo la scheda di quel post, la stessa
+# pagina del report: niente frontespizio, premessa e indice, quindi basta un passaggio.
 class PostsReport
   class Error < StandardError; end
 
@@ -35,7 +38,8 @@ class PostsReport
 
   attr_reader :organization, :filters, :generated_at
 
-  def initialize(posts, organization:, filters: [], now: Time.current)
+  def initialize(posts, organization:, filters: [], now: Time.current, single: false)
+    @single = single
     @organization = organization
     @posts = posts.to_a
     @filters = filters
@@ -56,6 +60,19 @@ class PostsReport
   def stats_points(post)
     @stats_series ||= PostStats.series(@posts.select { |p| PostStats.shown?(p) }.map(&:id))
     PostStats.shown?(post) ? (@stats_series[post.id] || []) : []
+  end
+
+  def single? = @single
+
+  # Il nome del file: «report-post-<organizzazione>-<data>.pdf», o per un post solo «post-<titolo>-<data>.pdf» («storia-…»).
+  def filename
+    date = generated_at.to_date.iso8601
+    return "report-post-#{organization.name.parameterize}-#{date}.pdf" unless single?
+
+    post = cards.first.post
+    kind = post.story? ? "storia" : "post"
+    title = post.title.parameterize.presence || post.id.to_s
+    "#{title.start_with?("#{kind}-") ? title : "#{kind}-#{title}"}-#{date}.pdf"
   end
 
   def total = cards.size
@@ -175,6 +192,8 @@ class PostsReport
     WORK_ROOT.mkpath
     dir = Pathname(Dir.mktmpdir("report-", WORK_ROOT))
     prepare_files(dir)
+    return File.binread(print(html, dir, "scheda")) if single?
+
     first = print(html, dir, "bozza")
     pages = locate(first)
     File.binread(print(html(pages:), dir, "report"))
